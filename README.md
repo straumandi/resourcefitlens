@@ -6,6 +6,8 @@ Headroom is a proposed open-source local and CI tool that runs two application v
 
 > **Status: planning.** There is no installable application yet. All commands, configuration, and results below describe the proposed interface and are illustrative.
 
+**Publication plan:** incubate in a private repository. The owner will decide when useful functionality is ready for a public open-source release.
+
 ## The problem
 
 A release can pass functional tests while needing more memory, spending more CPU per request, or failing under the existing deployment budget. Teams can assemble container limits, load generators, and measurement scripts themselves, but maintaining comparable trials and interpreting the results is repetitive work.
