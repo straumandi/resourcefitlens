@@ -8,6 +8,8 @@ Headroom is a proposed open-source local and CI tool that runs two application v
 
 **Publication plan:** incubate in a private repository. The owner will decide when useful functionality is ready for a public open-source release.
 
+See the [full implementation plan](docs/IMPLEMENTATION_PLAN.md) for technology tradeoffs, experiment contracts, measurement policy, local backend interfaces, UI/UX, milestones, and acceptance criteria.
+
 ## The problem
 
 A release can pass functional tests while needing more memory, spending more CPU per request, or failing under the existing deployment budget. Teams can assemble container limits, load generators, and measurement scripts themselves, but maintaining comparable trials and interpreting the results is repetitive work.
@@ -82,9 +84,11 @@ flowchart TD
   Compare --> Report["CLI / JSON / local browser report"]
 ```
 
-Recommended starting stack:
+Selected core and frontend direction: Rust, with React + TypeScript. The owner chose this after comparing Rust, Go, and TypeScript/Node backends. Individual libraries and execution-adapter details remain subject to implementation validation.
 
-- **Rust + Tokio:** orchestration, process supervision, cancellation, trial scheduling, and deterministic report generation. Rust is a proposed implementation choice, not a requirement imposed on measured applications.
+Starting stack:
+
+- **Rust + Tokio:** orchestration, process supervision, cancellation, trial scheduling, and deterministic report generation. Rust is the selected implementation language; measured applications can use any supported language.
 - **Docker Engine API:** enforce limits, inspect container state, collect available stats, and manage labeled resources. Docker socket access is powerful; document its implications and support rootless setups where practical.
 - **k6 adapter:** reuse established workload scripts and thresholds. Keep the workload process outside the target's resource budget.
 - **React + TypeScript + Vite:** an accessible comparison matrix and per-trial evidence view, bundled for local use.
