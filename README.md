@@ -126,3 +126,7 @@ The project site builds to `apps/site/dist` at `/headroom/` (`PAGES_BASE` overri
 - [k6 custom summaries](https://grafana.com/docs/k6/latest/results-output/end-of-test/custom-summary/)
 
 [MIT](LICENSE). Copyright © 2026 Andreas Armanious.
+
+## Contributing and engineering
+
+Start with [AGENTS.md](AGENTS.md), the [shared engineering standard](docs/engineering/STANDARD.md), and [tooling decisions](docs/engineering/TOOLING.md). Run `pnpm check`, `pnpm check:ui`, and `pnpm check:security` for the documented PR baseline. Agents submit draft PRs; Andi merges.

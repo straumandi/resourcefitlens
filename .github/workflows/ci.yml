@@ -1,38 +1,113 @@
-name: Check Headroom
+name: Engineering quality
 on:
   push:
     branches: [main]
   pull_request:
 permissions:
   contents: read
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      engine: ${{ steps.risk.outputs.engine }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 24
           package-manager-cache: false
-      - run: npm install --global pnpm@11.25.0
-      - run: rustup update stable --no-self-update
-      - run: rustup component add rustfmt clippy
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 11.25.0
       - run: pnpm install --frozen-lockfile
-      - run: cargo fmt --all --check
-      - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked
-      - run: cargo build --locked
-      - run: pnpm demo:record
-      - run: pnpm typecheck
-      - run: pnpm format:check
-      - run: pnpm test:integration
-      - run: pnpm build
+      - id: risk
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node tools/engine-risk.mjs
+      - run: pnpm check
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
-      - uses: actions/upload-artifact@v4
+      - run: pnpm check:ui
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: browser-review
           path: test-results
           retention-days: 7
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 11.25.0
+      - run: pnpm install --frozen-lockfile
+      - run: node tools/install-security.mjs
+      - name: Security checks
+        env:
+          PATH_TOOLS: ${{ github.workspace }}/.tools/bin
+        run: |
+          export PATH="$PATH_TOOLS:$PATH"
+          pnpm check:security
+  engine:
+    needs: check
+    if: needs.check.outputs.engine == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: cargo build --locked
+      - run: docker build -t headroom-fixture:baseline --build-arg VARIANT=baseline fixtures/http
+      - run: docker build -t headroom-fixture:candidate --build-arg VARIANT=candidate fixtures/http
+      - run: docker pull grafana/k6:1.0.0
+      - name: Real engine smoke
+        shell: bash
+        run: |
+          set +e
+          target/debug/headroom run fixtures/headroom.plan.json --output experiment.json --trust
+          result=$?
+          set -e
+          test "$result" -le 1
+          python3 tools/verify-engine.py
+      - name: Recover owned resources
+        if: always()
+        shell: bash
+        run: |
+          if test -f experiment.owned.json; then
+            target/debug/headroom cleanup --ledger experiment.owned.json
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: engine-evidence
+          path: |
+            experiment.json
+            experiment.owned.json
+  quality-gate:
+    if: always()
+    needs: [check, security, engine]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - env:
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        run: node tools/quality-gate.mjs

@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import {
   ArrowRight,
-  CheckCircle2,
   AlertTriangle,
   Cpu,
   MemoryStick,
@@ -14,7 +13,7 @@ import {
   Search,
 } from 'lucide-react';
 import sample from '../contracts/demo.json';
-import type { Report, Cell, Group, EvaluatedTrial } from '../contracts';
+import type { Report, EvaluatedTrial } from '../contracts';
 import { AppHeader, Badge, Export, Import, Copy, useReport, useSearch } from './shared';
 const number = (v: number | null, unit: string) =>
   v === null ? 'Unavailable' : `${Number(v.toFixed(1))}${unit}`;

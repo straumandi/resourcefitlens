@@ -59,7 +59,10 @@ test('live Rust session imports evidence and preserves inconclusive state', asyn
     ).toBeVisible();
     expect(page.url()).not.toContain('session=');
     await page.getByRole('button', { name: 'Open evidence' }).click();
-    const data = JSON.parse(await readFile('fixtures/illustrative.json', 'utf8'));
+    const parsed: unknown = JSON.parse(await readFile('fixtures/illustrative.json', 'utf8'));
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
+      throw new Error('Expected object fixture');
+    const data: Record<string, unknown> = { ...parsed };
     data.source = 'test capture producer';
     data.trials = [];
     await page.getByLabel('Experiment bundle').setInputFiles({

@@ -150,7 +150,7 @@ export function Export({ report }: { report: unknown }) {
         Project names, paths, image identities, and captured diagnostic text may still be sensitive.
         Review before sharing.
       </p>
-      <pre className="export-code" tabIndex={0}>
+      <pre role="region" aria-label="Exported evidence" className="export-code" tabIndex={0}>
         {JSON.stringify(report, null, 2)}
       </pre>
       <button className="button primary" onClick={() => save(report, SLUG + '-comparison.json')}>
@@ -214,7 +214,7 @@ export function Import<T>({ token, onImport }: { token: string; onImport: (r: T)
             Start a local session to analyze your own evidence with the Rust engine. This static
             preview runs no backend and reads no repository files.
           </p>
-          <pre tabIndex={0}>
+          <pre role="region" aria-label="Commands" tabIndex={0}>
             {cache
               ? 'cargo run -- compare before.json after.json --open'
               : 'cargo run -- compare experiment.json --open'}
@@ -264,8 +264,17 @@ export function Import<T>({ token, onImport }: { token: string; onImport: (r: T)
                   headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
                   body: JSON.stringify(payload),
                 });
-                const result = await res.json();
-                if (!res.ok) throw new Error(result.error ?? 'Evidence could not be analyzed');
+                const result: unknown = await res.json();
+                if (!res.ok) {
+                  const message =
+                    typeof result === 'object' &&
+                    result !== null &&
+                    'error' in result &&
+                    typeof result.error === 'string'
+                      ? result.error
+                      : 'Evidence could not be analyzed';
+                  throw new Error(message);
+                }
                 onImport(result as T);
               } catch (e) {
                 setError(e instanceof Error ? e.message : 'Could not read evidence');

@@ -8,10 +8,14 @@ const bin = path.resolve('target/debug/headroom');
 async function session() {
   const child = spawn(bin, ['demo', '--no-browser'], { stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
+  let errors = '';
+  child.stderr.on('data', (data) => {
+    errors = (errors + data).slice(-16384);
+  });
   const url = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       child.kill('SIGINT');
-      reject(new Error('Session did not start'));
+      reject(new Error(`Session did not start: ${errors}`));
     }, 15000);
     child.stdout.on('data', (data) => {
       output += data;
@@ -24,7 +28,7 @@ async function session() {
     child.on('error', reject);
     child.on('exit', (code) => {
       clearTimeout(timer);
-      reject(new Error(`Session stopped (${code}): ${output}`));
+      reject(new Error(`Session stopped (${code}): ${output}\n${errors}`));
     });
   });
   return {

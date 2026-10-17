@@ -1,0 +1,25 @@
+{
+  "version": "1.0.0",
+  "mergeAuthority": "owner",
+  "verification": "risk-based",
+  "toolVersions": {
+    "oxlint": "1.88.0",
+    "oxlint-tsgolint": "7.0.2004",
+    "oxfmt": "0.73.0"
+  },
+  "sharedFiles": {
+    ".engineering/AGENTS.common.md": "ceeb1b7da32c0f672ccceffff01509a3bb2508c8eb297d892831750049ee9001",
+    ".oxlintrc.json": "d8acf3d96499a2c32564d30e7495d7c771bc4fbc65bcf2e968352acb7cfba6e9",
+    ".oxfmtrc.json": "d177df6a940c4a2ac8fa406b116edcd6d18e8764cde70e1ce3f5b0cdeea7b3f5",
+    "rust-toolchain.toml": "d13306be0ecda81ce779baa290ffb417380d525928477f16200884b5169cca33",
+    "tools/security-tools.json": "9e1299baf111b1f35427ad399ea90e8eae08c5c5bdb73ab1583bfc8ad9df637f",
+    "tools/check-policy.mjs": "26512f6496491d67220a6155a9d1eb528b5bbdeec3040309e12d752e3b4b9379",
+    "tools/check-contracts.mjs": "b603e832b382d426f5156a66508dfd60434ccd8182cf2df4c14a696b071499c5",
+    "tools/check-security.mjs": "776e64c675445c9269e7a54343cc400020561cb9edcf6963b5531672dc069e01",
+    "tools/install-security.mjs": "1c509611d86af61715b01ef61d9e9973ee1db4086c8246789e37e1e5caff6f64",
+    "tools/quality-gate.mjs": "3d4e0a8d5dee99fe08cfdc4ec708e89c3e118fd7e8e3442b23e6e9023572d264",
+    "tools/quality-gate.test.mjs": "2f3a55622e63415a1de6841e17f575bd892f0410d498e836599269f4992cdf68",
+    "docs/engineering/STANDARD.md": "b54b76042016a902f6a7fea4c14a85ae81bb6868325f7373a9a0900acfbab600",
+    "docs/engineering/TOOLING.md": "d815c45d4fea237854c1abc4495586b87552d87d76d7889f285c2b60b457b95f"
+  }
+}

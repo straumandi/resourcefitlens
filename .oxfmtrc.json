@@ -1,0 +1,19 @@
+{
+  "singleQuote": true,
+  "printWidth": 100,
+  "trailingComma": "all",
+  "ignorePatterns": [
+    "node_modules",
+    "**/dist",
+    "target",
+    "pnpm-lock.yaml",
+    "Cargo.lock",
+    "fixtures",
+    "packages/contracts/demo.json",
+    "packages/contracts/report.schema.json",
+    "test-results",
+    ".engineering/AGENTS.common.md",
+    ".engineering/AGENTS.project.md",
+    "AGENTS.md"
+  ]
+}

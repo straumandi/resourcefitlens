@@ -1,5 +1,8 @@
 import { defineConfig } from '@playwright/test';
 export default defineConfig({
+  forbidOnly: !!process.env.CI,
+  failOnFlakyTests: !!process.env.CI,
+  retries: 0,
   testDir: './tests/e2e',
   fullyParallel: false,
   workers: 1,
