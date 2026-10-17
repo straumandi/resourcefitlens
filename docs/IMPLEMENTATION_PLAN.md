@@ -1,6 +1,6 @@
 # Headroom implementation plan
 
-Status: design and planning; no application code has been implemented. Commands, schemas, paths, and endpoints below are proposed.
+Status: the initial evidence-comparison source preview is implemented; the Docker/k6 runner is experimental and awaits real-engine validation. See [STATUS.md](STATUS.md) for exact coverage. This document preserves the broader target; unimplemented commands and endpoints remain proposed.
 
 ## 1. Product contract
 
@@ -14,15 +14,15 @@ The product answers “what happened under these test conditions?” It cannot i
 
 ## 2. Owner decisions and remaining recommendations
 
-| Decision | Status | Consequence |
-| --- | --- | --- |
-| Repository visibility | Owner selected private incubation | Only the owner decides when useful functionality is ready to publish |
-| Runner and backend language | Owner selected Rust after comparing Go and TypeScript/Node | Rust powers orchestration, resource ownership, and shared report logic |
-| Frontend stack | Owner selected React + TypeScript | Use Vite, Tailwind, and shadcn/ui for the local browser interface |
-| First execution environment | Proposed: local Linux containers through Docker Engine | Declare Docker Desktop/VM context and supported resource capabilities |
-| First workload | Proposed: HTTP through a documented k6 contract | Reuse workload logic while enforcing measurable, comparable trial phases |
-| Application shape | Proposed: CLI + local browser UI | Same experiment and report engine for interactive use and CI |
-| Visual direction | Proposed: budget matrix + trial evidence | Lead with the observed release difference rather than a monitoring dashboard |
+| Decision                    | Status                                                     | Consequence                                                                  |
+| --------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Repository visibility       | Owner selected private incubation                          | Only the owner decides when useful functionality is ready to publish         |
+| Runner and backend language | Owner selected Rust after comparing Go and TypeScript/Node | Rust powers orchestration, resource ownership, and shared report logic       |
+| Frontend stack              | Owner selected React + TypeScript                          | Use Vite, Tailwind, and shadcn/ui for the local browser interface            |
+| First execution environment | Proposed: local Linux containers through Docker Engine     | Declare Docker Desktop/VM context and supported resource capabilities        |
+| First workload              | Proposed: HTTP through a documented k6 contract            | Reuse workload logic while enforcing measurable, comparable trial phases     |
+| Application shape           | Proposed: CLI + local browser UI                           | Same experiment and report engine for interactive use and CI                 |
+| Visual direction            | Proposed: budget matrix + trial evidence                   | Lead with the observed release difference rather than a monitoring dashboard |
 
 The owner selected Rust and the React frontend direction after reviewing alternatives. Docker/k6 integration details, individual library versions, measurement defaults, and release targets remain recommendations to validate after the first working trial.
 
@@ -72,20 +72,20 @@ flowchart TD
 
 Keep scheduling, Docker access, workload execution, and comparison policies behind independent interfaces. The frontend displays engine decisions rather than implementing a second set of regression rules.
 
-| Proposed path | Responsibility |
-| --- | --- |
-| `crates/model` | Experiment, trial, evidence, and report contracts |
-| `crates/config` | Configuration parsing, validation, and plan generation |
-| `crates/runner` | Scheduling, resource ledger, deadlines, cancellation |
-| `crates/docker` | Engine capability checks, lifecycle, and metrics adapter |
-| `crates/compare` | Trial validity and deterministic decision policies |
-| `crates/server` | Session API, progress stream, static UI serving |
-| `crates/cli` | Compare, inspect, report, and owned-resource cleanup commands |
-| `packages/contracts` | Generated frontend types and runtime validation |
-| `apps/web` | Budget matrix and trial inspection interface |
-| `workloads/k6` | Adapter contract and example workloads |
-| `fixtures/services` | Stable, memory-regression, and CPU-regression services |
-| `packaging` | Binary archives, runner assets, clean-machine checks |
+| Proposed path        | Responsibility                                                |
+| -------------------- | ------------------------------------------------------------- |
+| `crates/model`       | Experiment, trial, evidence, and report contracts             |
+| `crates/config`      | Configuration parsing, validation, and plan generation        |
+| `crates/runner`      | Scheduling, resource ledger, deadlines, cancellation          |
+| `crates/docker`      | Engine capability checks, lifecycle, and metrics adapter      |
+| `crates/compare`     | Trial validity and deterministic decision policies            |
+| `crates/server`      | Session API, progress stream, static UI serving               |
+| `crates/cli`         | Compare, inspect, report, and owned-resource cleanup commands |
+| `packages/contracts` | Generated frontend types and runtime validation               |
+| `apps/web`           | Budget matrix and trial inspection interface                  |
+| `workloads/k6`       | Adapter contract and example workloads                        |
+| `fixtures/services`  | Stable, memory-regression, and CPU-regression services        |
+| `packaging`          | Binary archives, runner assets, clean-machine checks          |
 
 Use Cargo and a small pnpm workspace. Build target fixture images separately; do not turn ordinary unit-test CI into an uncontrolled benchmark farm.
 
@@ -103,15 +103,15 @@ A `CellComparison` contains baseline/candidate trial summaries, individual outco
 
 ### Outcome vocabulary
 
-| Outcome | Meaning |
-| --- | --- |
-| Pass | Valid measured trials satisfy the declared policy |
-| Threshold failure | Valid trials violate latency, error, or other declared limits |
-| OOM termination | Available container/cgroup evidence supports an out-of-memory event |
-| Application failure | The target exited or failed health checks for another observed reason |
-| Invalid trial | Setup, generator saturation, phase errors, or interference invalidate interpretation |
-| Inconclusive | Insufficient valid evidence or unresolved variability prevents the required decision |
-| Cancelled | The operation ended before completing the planned experiment |
+| Outcome             | Meaning                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------ |
+| Pass                | Valid measured trials satisfy the declared policy                                    |
+| Threshold failure   | Valid trials violate latency, error, or other declared limits                        |
+| OOM termination     | Available container/cgroup evidence supports an out-of-memory event                  |
+| Application failure | The target exited or failed health checks for another observed reason                |
+| Invalid trial       | Setup, generator saturation, phase errors, or interference invalidate interpretation |
+| Inconclusive        | Insufficient valid evidence or unresolved variability prevents the required decision |
+| Cancelled           | The operation ended before completing the planned experiment                         |
 
 Keep “both versions fail” separate from “candidate regressed.” A baseline that already fails does not establish a newly introduced defect. Missing metrics and zero-request runs must not silently pass.
 
@@ -167,16 +167,16 @@ headroom export run-id --format html --output report.html
 headroom cleanup --run run-id
 ```
 
-| Operation | Proposed local API | Behavior |
-| --- | --- | --- |
-| Session | `GET /api/session` | Selected project, engine context, capabilities |
-| Validate plan | `POST /api/plans` | Return normalized matrix and warnings without starting containers |
-| Start | `POST /api/runs` | Execute an explicitly reviewed experiment plan |
-| State | `GET /api/runs/:id` | Progress, current trial, and partial outcomes |
-| Progress | `GET /api/runs/:id/events` | Authenticated bounded event stream |
-| Cancel | `DELETE /api/runs/:id` | Stop scheduling, terminate owned work, preserve evidence |
-| Trial | `GET /api/runs/:id/trials/:trialId` | Measurements, logs, validity and provenance |
-| Export | `POST /api/runs/:id/exports` | Write a reviewed report with the requested redaction |
+| Operation     | Proposed local API                  | Behavior                                                          |
+| ------------- | ----------------------------------- | ----------------------------------------------------------------- |
+| Session       | `GET /api/session`                  | Selected project, engine context, capabilities                    |
+| Validate plan | `POST /api/plans`                   | Return normalized matrix and warnings without starting containers |
+| Start         | `POST /api/runs`                    | Execute an explicitly reviewed experiment plan                    |
+| State         | `GET /api/runs/:id`                 | Progress, current trial, and partial outcomes                     |
+| Progress      | `GET /api/runs/:id/events`          | Authenticated bounded event stream                                |
+| Cancel        | `DELETE /api/runs/:id`              | Stop scheduling, terminate owned work, preserve evidence          |
+| Trial         | `GET /api/runs/:id/trials/:trialId` | Measurements, logs, validity and provenance                       |
+| Export        | `POST /api/runs/:id/exports`        | Write a reviewed report with the requested redaction              |
 
 Bind to loopback, require a random session credential, validate Host/Origin, and expose only approved plan/report/evidence IDs. Use authenticated fetch streaming or a reviewed cookie/CSRF design. Browser requests cannot choose arbitrary host commands, mounts, Docker contexts, or file paths.
 
@@ -204,15 +204,15 @@ flowchart TD
 
 ### Core screens
 
-| Screen | Primary information | Main action |
-| --- | --- | --- |
-| Setup | Baseline/candidate images, workload, engine context | Validate plan |
-| Plan review | CPU/memory budgets, repetitions, phases, total trials | Start comparison |
-| Progress | Active phase, trial completion, partial matrix, validity | Cancel safely |
-| Matrix | Before/after outcome per budget with textual labels | Open a changed cell |
-| Cell detail | Individual repetitions, latency/errors/memory and policy | Inspect a trial |
-| Trial detail | Phase boundaries, measurements, logs, termination evidence | Copy explanation or evidence |
-| Export/history | Run identity, environment, redaction, saved reports | Save/reopen report |
+| Screen         | Primary information                                        | Main action                  |
+| -------------- | ---------------------------------------------------------- | ---------------------------- |
+| Setup          | Baseline/candidate images, workload, engine context        | Validate plan                |
+| Plan review    | CPU/memory budgets, repetitions, phases, total trials      | Start comparison             |
+| Progress       | Active phase, trial completion, partial matrix, validity   | Cancel safely                |
+| Matrix         | Before/after outcome per budget with textual labels        | Open a changed cell          |
+| Cell detail    | Individual repetitions, latency/errors/memory and policy   | Inspect a trial              |
+| Trial detail   | Phase boundaries, measurements, logs, termination evidence | Copy explanation or evidence |
+| Export/history | Run identity, environment, redaction, saved reports        | Save/reopen report           |
 
 The matrix leads with the release question: “At which tested budgets did behavior change?” Show baseline and candidate explicitly, with unknown/invalid/cancelled outcomes distinct from threshold failure. Avoid a green cell that hides a failed repetition or missing data.
 
@@ -244,16 +244,16 @@ Keep reports local with no telemetry/uploads by default. Logs, URLs, headers, im
 
 ## 10. Milestones and acceptance gates
 
-| Milestone | Deliverable | Acceptance gate |
-| --- | --- | --- |
-| M0: Experiment proof | Stable and controlled memory/CPU regression fixtures | Limits are enforced, OOM differs from manual kill, generator bottlenecks are visible, repeated trials recover a known regression |
-| M1: Bootstrap and contracts | Cargo/pnpm setup, schemas, normalized config, resource ledger | Fresh checkout builds and invalid plans fail before side effects |
-| M2: Reliable terminal runner | One paired budget, readiness, phases, metrics, cancellation | Same workload and reset policy used for both variants; owned resources cleaned on normal/failure paths |
-| M3: Matrix and comparison | Budget scheduling, repetitions, validity, policies, JSON | Missing metrics cannot pass; per-trial results reproduce the displayed decision |
-| M4: Full local application | Setup, progress, matrix, evidence, themes, export | A user completes the successful journey with real backend data using keyboard and mouse |
-| M5: Reliability and CI | Crash recovery, owned cleanup, stable exit codes, CI artifacts | Cancelled/crashed runs preserve evidence and cannot prune unrelated resources |
-| M6: Packaging beta | Prebuilt binaries/UI, pinned workload runner, examples | Clean supported environments run a sample without Rust installed; engine prerequisites are explicit |
-| M7: Release readiness | Real-service trials and measured noise/overhead documentation | Findings reproduced in at least two target languages; publication remains the owner's choice |
+| Milestone                    | Deliverable                                                    | Acceptance gate                                                                                                                  |
+| ---------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| M0: Experiment proof         | Stable and controlled memory/CPU regression fixtures           | Limits are enforced, OOM differs from manual kill, generator bottlenecks are visible, repeated trials recover a known regression |
+| M1: Bootstrap and contracts  | Cargo/pnpm setup, schemas, normalized config, resource ledger  | Fresh checkout builds and invalid plans fail before side effects                                                                 |
+| M2: Reliable terminal runner | One paired budget, readiness, phases, metrics, cancellation    | Same workload and reset policy used for both variants; owned resources cleaned on normal/failure paths                           |
+| M3: Matrix and comparison    | Budget scheduling, repetitions, validity, policies, JSON       | Missing metrics cannot pass; per-trial results reproduce the displayed decision                                                  |
+| M4: Full local application   | Setup, progress, matrix, evidence, themes, export              | A user completes the successful journey with real backend data using keyboard and mouse                                          |
+| M5: Reliability and CI       | Crash recovery, owned cleanup, stable exit codes, CI artifacts | Cancelled/crashed runs preserve evidence and cannot prune unrelated resources                                                    |
+| M6: Packaging beta           | Prebuilt binaries/UI, pinned workload runner, examples         | Clean supported environments run a sample without Rust installed; engine prerequisites are explicit                              |
+| M7: Release readiness        | Real-service trials and measured noise/overhead documentation  | Findings reproduced in at least two target languages; publication remains the owner's choice                                     |
 
 M0 is the go/no-go gate: if the benchmark setup cannot distinguish a controlled regression from generator or host effects, narrow the supported experiment before building a polished dashboard.
 

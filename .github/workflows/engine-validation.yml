@@ -1,0 +1,38 @@
+name: Validate experimental Docker runner (manual)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - run: rustup update stable --no-self-update
+      - run: cargo build --locked
+      - run: docker build -t headroom-fixture:baseline --build-arg VARIANT=baseline fixtures/http
+      - run: docker build -t headroom-fixture:candidate --build-arg VARIANT=candidate fixtures/http
+      - run: docker pull grafana/k6:1.0.0
+      - name: Run controlled smoke experiment
+        shell: bash
+        run: |
+          set +e
+          target/debug/headroom run fixtures/headroom.plan.json --output experiment.json --trust
+          result=$?
+          set -e
+          test "$result" -le 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: engine-evidence
+          path: |
+            experiment.json
+            experiment.owned.json
+      - name: Recover any recorded owned resources
+        if: always()
+        shell: bash
+        run: |
+          if test -f experiment.owned.json; then
+            target/debug/headroom cleanup --ledger experiment.owned.json
+          fi

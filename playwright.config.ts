@@ -1,0 +1,41 @@
+import { defineConfig } from '@playwright/test';
+export default defineConfig({
+  testDir: './tests/e2e',
+  fullyParallel: false,
+  workers: 1,
+  timeout: 30000,
+  reporter: [['list']],
+  outputDir: 'test-results',
+  use: {
+    baseURL: 'http://127.0.0.1:5173',
+    viewport: { width: 1536, height: 1024 },
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    launchOptions: process.env.PREVIEW_BROWSER
+      ? {
+          executablePath: process.env.PREVIEW_BROWSER,
+          args: [
+            '--no-sandbox',
+            '--disable-dev-shm-usage',
+            '--single-process',
+            '--no-zygote',
+            '--in-process-gpu',
+            '--use-gl=angle',
+            '--use-angle=swiftshader',
+          ],
+        }
+      : {},
+  },
+  webServer: [
+    {
+      command: 'pnpm dev --port 5173 --strictPort',
+      url: 'http://127.0.0.1:5173',
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: 'pnpm dev:site --port 5174 --strictPort',
+      url: 'http://127.0.0.1:5174/headroom/',
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
+});

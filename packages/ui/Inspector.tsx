@@ -1,0 +1,477 @@
+import { useState, useEffect } from 'react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  AlertTriangle,
+  Cpu,
+  MemoryStick,
+  Activity,
+  FlaskConical,
+  Info,
+  ChevronRight,
+  ShieldCheck,
+  Layers,
+  Search,
+} from 'lucide-react';
+import sample from '../contracts/demo.json';
+import type { Report, Cell, Group, EvaluatedTrial } from '../contracts';
+import { AppHeader, Badge, Export, Import, Copy, useReport, useSearch } from './shared';
+const number = (v: number | null, unit: string) =>
+  v === null ? 'Unavailable' : `${Number(v.toFixed(1))}${unit}`;
+const labels: Record<string, string> = {
+  pass: 'Pass',
+  fail: 'Fail',
+  regression: 'Regression',
+  stable: 'Both pass',
+  both_fail: 'Both fail',
+  inconclusive: 'Inconclusive',
+  improved: 'Improved',
+  oom: 'OOM',
+  target_failed: 'Target exited',
+  threshold_failed: 'Threshold fail',
+  invalid: 'Invalid',
+};
+const tone = (s: string) =>
+  ['pass', 'stable', 'improved'].includes(s)
+    ? 'good'
+    : ['fail', 'regression', 'oom', 'target_failed', 'threshold_failed', 'both_fail'].includes(s)
+      ? 'bad'
+      : 'neutral';
+function Status({ value }: { value: string }) {
+  return <Badge tone={tone(value)}>{labels[value] ?? value}</Badge>;
+}
+export function Inspector({ embedded = false }: { embedded?: boolean }) {
+  const { report, token, setReport, error, loading } = useReport<Report>(sample as Report);
+  const e = report.experiment;
+  const [selected, setSelected] = useState(report.cells[0]?.budget.id ?? '');
+  const [filter, setFilter] = useState('all');
+  const [search, setSearch] = useState('');
+  const [variant, setVariant] = useState<'baseline' | 'candidate'>('candidate');
+  const [repetition, setRepetition] = useState(1);
+  const [tab, setTab] = useState('trials');
+  const searchRef = useSearch();
+  useEffect(() => {
+    setSelected(report.cells[0]?.budget.id ?? '');
+    setRepetition(1);
+  }, [report]);
+  const cell = report.cells.find((c) => c.budget.id === selected) ?? report.cells[0];
+  const visible = report.cells.filter(
+    (c) =>
+      (filter === 'all' || c.outcome === filter) &&
+      `${c.budget.memoryMiB} ${c.budget.cpu}`.includes(search),
+  );
+  const trial =
+    cell?.[variant].trials.find((t) => t.repetition === repetition) ?? cell?.[variant].trials[0];
+  const illustrative = e.source.includes('illustrative');
+  const Workspace = embedded ? 'section' : 'main';
+  return (
+    <div
+      className={'inspector headroom-app ' + (embedded ? 'embedded' : '')}
+      id={embedded ? 'sample-inspector' : 'top'}
+    >
+      {!embedded && (
+        <a className="skip" href="#workspace">
+          Skip to budget matrix
+        </a>
+      )}
+      <AppHeader
+        label={illustrative ? 'Illustrative sample · not measured' : 'Imported experiment evidence'}
+      >
+        <Import<Report> token={embedded ? '' : token} onImport={setReport} />
+        <Export report={report} />
+      </AppHeader>
+      <Workspace id="workspace">
+        <div className="workspace-title">
+          <div>
+            <div className="eyebrow">
+              RELEASE COMPARISON <span>/</span> RESOURCE BUDGETS
+            </div>
+            <h1>What does the next release need?</h1>
+            <p>Same workload. Explicit limits. Every trial visible.</p>
+          </div>
+          <Badge tone={illustrative ? 'warn' : 'accent'}>
+            {illustrative ? 'Illustrative sample' : 'Evidence imported'}
+          </Badge>
+        </div>
+        {loading && (
+          <p role="status" className="notice">
+            Loading experiment evidence…
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="notice error-text">
+            {error}
+          </p>
+        )}
+        {illustrative && (
+          <div className="sample-notice">
+            <FlaskConical size={17} />
+            <span>
+              These numbers demonstrate the interface and policy. They are not benchmark
+              measurements.
+            </span>
+          </div>
+        )}
+        <div className="release-pair">
+          <div>
+            <small>BASELINE</small>
+            <code>{e.baseline}</code>
+          </div>
+          <ArrowRight size={20} />
+          <div>
+            <small>CANDIDATE</small>
+            <code>{e.candidate}</code>
+          </div>
+          <div className="release-meta">
+            <Layers size={16} />
+            {report.cells.length} tested budgets <span>·</span> {e.trials.length} recorded trials
+          </div>
+        </div>
+        <div className="experiment-context">
+          <div>
+            <Activity size={17} />
+            <span>
+              <small>WORKLOAD</small>
+              {e.workload}
+            </span>
+          </div>
+          <div>
+            <Cpu size={17} />
+            <span>
+              <small>HOST CONTEXT</small>
+              {e.host}
+            </span>
+          </div>
+        </div>
+        <div className="headroom-summary">
+          <div>
+            <span className="summary-number">
+              {report.cells.filter((c) => c.outcome === 'regression').length}
+            </span>
+            <div>
+              <strong>changed to failure</strong>
+              <small>baseline pass → candidate fail</small>
+            </div>
+            <AlertTriangle size={19} />
+          </div>
+          <div>
+            <span className="summary-number">
+              {report.cells.filter((c) => c.outcome === 'stable').length}
+            </span>
+            <div>
+              <strong>still passing</strong>
+              <small>under this tested workload</small>
+            </div>
+            <ShieldCheck size={20} />
+          </div>
+          <div>
+            <span className="summary-number">
+              {report.cells.filter((c) => c.outcome === 'inconclusive').length}
+            </span>
+            <div>
+              <strong>inconclusive</strong>
+              <small>insufficient valid evidence</small>
+            </div>
+            <Info size={20} />
+          </div>
+        </div>
+        <div className="matrix-workspace">
+          <section className="matrix-panel" aria-label="Budget comparison">
+            <div className="panel-heading">
+              <div>
+                <span className="eyebrow">BUDGET MATRIX</span>
+                <h2>Where behavior changes</h2>
+              </div>
+              <Badge>{e.policy.minValidTrials} valid trials required</Badge>
+            </div>
+            <div className="matrix-controls">
+              <div className="filter-row" role="group" aria-label="Budget filter">
+                {[
+                  ['all', 'All budgets'],
+                  ['regression', 'Regressions'],
+                  ['inconclusive', 'Inconclusive'],
+                ].map(([v, l]) => (
+                  <button key={v} aria-pressed={filter === v} onClick={() => setFilter(v)}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+              <label className="search compact">
+                <Search size={15} />
+                <input
+                  ref={searchRef}
+                  value={search}
+                  onChange={(ev) => setSearch(ev.target.value)}
+                  placeholder="Budget…"
+                  aria-label="Search budgets"
+                />
+              </label>
+            </div>
+            <div
+              className="matrix-scroll"
+              tabIndex={0}
+              role="region"
+              aria-label="Scrollable budget table"
+            >
+              <table className="budget-table">
+                <caption className="sr-only">
+                  Baseline and candidate policy outcomes by memory and CPU budget. Select a budget
+                  for trial evidence.
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Memory / CPU</th>
+                    <th scope="col">Baseline</th>
+                    <th scope="col">Candidate</th>
+                    <th scope="col">Change</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((c) => (
+                    <tr
+                      key={c.budget.id}
+                      className={cell?.budget.id === c.budget.id ? 'selected' : ''}
+                    >
+                      <th scope="row">
+                        <button
+                          onClick={() => {
+                            setSelected(c.budget.id);
+                            setRepetition(1);
+                          }}
+                          aria-pressed={cell?.budget.id === c.budget.id}
+                          aria-label={`Inspect ${c.budget.memoryMiB} MiB / ${c.budget.cpu} CPU`}
+                        >
+                          <span>
+                            <MemoryStick size={16} />
+                            <strong>
+                              {c.budget.memoryMiB}
+                              <small> MiB</small>
+                            </strong>
+                          </span>
+                          <span>
+                            {c.budget.cpu} CPU
+                            <ChevronRight size={14} />
+                          </span>
+                        </button>
+                      </th>
+                      <td>
+                        <Status value={c.baseline.outcome} />
+                        <small>
+                          {number(c.baseline.medianTrialP95Ms, ' ms')}
+                          <span> median trial p95</span>
+                        </small>
+                      </td>
+                      <td>
+                        <Status value={c.candidate.outcome} />
+                        <small>
+                          {number(c.candidate.medianTrialP95Ms, ' ms')}
+                          <span> median trial p95</span>
+                        </small>
+                      </td>
+                      <td>
+                        <Status value={c.outcome} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!visible.length && (
+                <div className="empty">
+                  <Search size={25} />
+                  <h3>No matching budgets</h3>
+                  <p>Try all budgets or clear the search.</p>
+                  <button
+                    className="button"
+                    onClick={() => {
+                      setFilter('all');
+                      setSearch('');
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                </div>
+              )}
+            </div>
+            <div className="policy-strip">
+              <ShieldCheck size={16} />
+              <span>
+                Policy: p95 ≤ {e.policy.p95MaxMs} ms · errors ≤ {e.policy.errorRateMax * 100}% · ≤
+                {e.policy.allowedFailures} failed trials
+              </span>
+            </div>
+          </section>
+          {cell && (
+            <aside className="cell-panel" aria-label="Selected budget evidence">
+              <div className="panel-heading">
+                <div>
+                  <span className="eyebrow">SELECTED BUDGET</span>
+                  <h2>
+                    {cell.budget.memoryMiB} MiB <span>/</span> {cell.budget.cpu} CPU
+                  </h2>
+                </div>
+                <Status value={cell.outcome} />
+              </div>
+              <article className={'finding ' + (cell.outcome === 'stable' ? 'positive' : '')}>
+                <h3>{cell.title}</h3>
+                <p>{cell.explanation}</p>
+              </article>
+              <div className="tabs" role="tablist" aria-label="Budget evidence">
+                {[
+                  ['trials', 'Repetitions'],
+                  ['policy', 'Policy & context'],
+                ].map(([value, label]) => (
+                  <button
+                    id={`tab-${value}`}
+                    key={value}
+                    role="tab"
+                    aria-selected={tab === value}
+                    aria-controls="cell-evidence"
+                    onClick={() => setTab(value)}
+                    onKeyDown={(ev) => {
+                      if (['ArrowLeft', 'ArrowRight'].includes(ev.key)) {
+                        const next = tab === 'trials' ? 'policy' : 'trials';
+                        setTab(next);
+                        document.getElementById('tab-' + next)?.focus();
+                      }
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div id="cell-evidence" role="tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0}>
+                {tab === 'trials' ? (
+                  <>
+                    <div className="variant-select" role="group" aria-label="Trial version">
+                      {(['baseline', 'candidate'] as const).map((v) => (
+                        <button
+                          key={v}
+                          aria-pressed={variant === v}
+                          onClick={() => {
+                            setVariant(v);
+                            setRepetition(1);
+                          }}
+                        >
+                          {v === 'baseline' ? 'Baseline' : 'Candidate'}
+                          <Status value={cell[v].outcome} />
+                        </button>
+                      ))}
+                    </div>
+                    <div className="trial-buttons" role="group" aria-label="Repetitions">
+                      {cell[variant].trials.map((t) => (
+                        <button
+                          key={t.repetition}
+                          aria-pressed={trial?.repetition === t.repetition}
+                          onClick={() => setRepetition(t.repetition)}
+                        >
+                          <span>Trial {t.repetition}</span>
+                          <Status value={t.outcome} />
+                        </button>
+                      ))}
+                    </div>
+                    {trial ? (
+                      <TrialDetail trial={trial} />
+                    ) : (
+                      <div className="empty">
+                        <h3>No trial evidence</h3>
+                        <p>This version has no recorded repetitions for this budget.</p>
+                      </div>
+                    )}
+                    <Copy
+                      value={`${cell.budget.memoryMiB} MiB / ${cell.budget.cpu} CPU\n${cell.title}\n${cell.explanation}\nSource: ${e.source}`}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <h3>Transparent decision policy</h3>
+                    <div className="provenance">
+                      <span>Minimum valid trials</span>
+                      <strong>{e.policy.minValidTrials}</strong>
+                      <span>Allowed failed trials</span>
+                      <strong>{e.policy.allowedFailures}</strong>
+                      <span>p95 threshold</span>
+                      <strong>≤ {e.policy.p95MaxMs} ms</strong>
+                      <span>Error threshold</span>
+                      <strong>≤ {e.policy.errorRateMax * 100}%</strong>
+                      <span>Valid baseline / candidate</span>
+                      <strong>
+                        {cell.baseline.validTrials} / {cell.candidate.validTrials}
+                      </strong>
+                    </div>
+                    {report.warnings.map((w) => (
+                      <p className="limit" key={w}>
+                        <Info size={16} />
+                        {w}
+                      </p>
+                    ))}
+                  </>
+                )}
+              </div>
+            </aside>
+          )}
+        </div>
+        <div className="app-footer">
+          <span>
+            <span className="status-dot" />
+            Local analysis · no telemetry
+          </span>
+          <span>A tested budget is not a production recommendation.</span>
+        </div>
+      </Workspace>
+    </div>
+  );
+}
+function TrialDetail({ trial: t }: { trial: EvaluatedTrial }) {
+  return (
+    <div className="trial-detail">
+      <div className="trial-title">
+        <h3>Trial {t.repetition} evidence</h3>
+        <Badge tone={t.valid ? 'accent' : 'warn'}>
+          {t.valid ? 'Valid for policy' : 'Not valid for policy'}
+        </Badge>
+      </div>
+      <p className="trial-reason">{t.reason}</p>
+      <div className="metric-grid">
+        <div>
+          <small>REQUESTS</small>
+          <strong>{t.requests?.toLocaleString() ?? 'Unavailable'}</strong>
+        </div>
+        <div>
+          <small>TRIAL P95</small>
+          <strong>{number(t.p95Ms, ' ms')}</strong>
+        </div>
+        <div>
+          <small>ERROR RATE</small>
+          <strong>{number(t.errorRate === null ? null : t.errorRate * 100, '%')}</strong>
+        </div>
+        <div>
+          <small>PEAK OBSERVED MEMORY</small>
+          <strong>{number(t.peakMemoryMiB, ' MiB')}</strong>
+        </div>
+      </div>
+      <details className="state-evidence">
+        <summary>Container & collection evidence</summary>
+        <dl>
+          <div>
+            <dt>Limits verified</dt>
+            <dd>{t.limitsVerified ? 'Yes' : 'No'}</dd>
+          </div>
+          <div>
+            <dt>Generator healthy</dt>
+            <dd>{t.generatorHealthy === null ? 'Unknown' : t.generatorHealthy ? 'Yes' : 'No'}</dd>
+          </div>
+          <div>
+            <dt>OOMKilled</dt>
+            <dd>{t.oomKilled === null ? 'Unknown' : String(t.oomKilled)}</dd>
+          </div>
+          <div>
+            <dt>Target exit code</dt>
+            <dd>{t.exitCode ?? 'Unknown'}</dd>
+          </div>
+        </dl>
+        <p>{t.evidence}</p>
+        {t.error && <p className="error-text">{t.error}</p>}
+      </details>
+    </div>
+  );
+}

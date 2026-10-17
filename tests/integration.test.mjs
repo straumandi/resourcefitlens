@@ -1,0 +1,196 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { readFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { tmpdir } from 'node:os';
+const bin = path.resolve('target/debug/headroom');
+async function session() {
+  const child = spawn(bin, ['demo', '--no-browser'], { stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = '';
+  const url = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      child.kill('SIGINT');
+      reject(new Error('Session did not start'));
+    }, 15000);
+    child.stdout.on('data', (data) => {
+      output += data;
+      const m = output.match(/http:\/\/127\.0\.0\.1:\d+\/#session=[a-f0-9-]+/);
+      if (m) {
+        clearTimeout(timer);
+        resolve(m[0]);
+      }
+    });
+    child.on('error', reject);
+    child.on('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`Session stopped (${code}): ${output}`));
+    });
+  });
+  return {
+    child,
+    url: new URL(url),
+    close: () =>
+      new Promise((resolve) => {
+        child.once('exit', resolve);
+        child.kill('SIGINT');
+      }),
+  };
+}
+test('authenticated local API analyzes evidence and rejects cross-origin imports', async () => {
+  const s = await session();
+  const origin = s.url.origin;
+  const headers = { Authorization: `Bearer ${s.url.hash.slice(9)}` };
+  try {
+    assert.equal((await fetch(origin + '/api/report')).status, 401);
+    assert.equal(
+      (
+        await fetch(origin + '/api/report', {
+          headers: { ...headers, Origin: 'https://example.com' },
+        })
+      ).status,
+      403,
+    );
+    const { request } = await import('node:http');
+    const invalidHost = await new Promise((resolve, reject) => {
+      const req = request(
+        origin + '/api/report',
+        { headers: { ...headers, Host: 'evil.example' } },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode);
+        },
+      );
+      req.on('error', reject);
+      req.end();
+    });
+    assert.equal(invalidHost, 403);
+    const current = await fetch(origin + '/api/report', { headers });
+    assert.equal(current.status, 200);
+    const report = await current.json();
+    assert.equal(report.product, 'Headroom');
+    assert.ok(!JSON.stringify(report).includes(s.url.hash.slice(9)));
+    assert.match(current.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+    const payload = JSON.parse(await readFile('fixtures/illustrative.json', 'utf8'));
+    const comparison = await fetch(origin + '/api/compare', {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    assert.equal(comparison.status, 200);
+    const analyzed = await comparison.json();
+    assert.ok(analyzed.cells.some((c) => c.outcome === 'regression'));
+    assert.ok(analyzed.cells.some((c) => c.outcome === 'stable'));
+    assert.equal(
+      (
+        await fetch(origin + '/api/compare', {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: '{}',
+        })
+      ).status,
+      422,
+    );
+    assert.equal(
+      (
+        await fetch(origin + '/api/compare', {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: 'x'.repeat(8 * 1024 * 1024 + 1),
+        })
+      ).status,
+      413,
+    );
+  } finally {
+    await s.close();
+  }
+});
+test('portable export escapes imported markup and refuses accidental overwrite', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'headroom-test-'));
+  try {
+    const data = JSON.parse(await readFile('fixtures/illustrative.json', 'utf8'));
+    data.name = '<script>bad()</script>';
+    const input = path.join(dir, 'experiment.json');
+    await writeFile(input, JSON.stringify(data));
+    const out = path.join(dir, 'report.html');
+    const result = spawnSync(bin, ['compare', input, '--output', out, '--html'], {
+      encoding: 'utf8',
+    });
+    assert.ok([0, 1].includes(result.status), result.stderr);
+    const html = await readFile(out, 'utf8');
+    assert.ok(html.includes('&lt;script&gt;'));
+    assert.ok(!html.includes('<script>'));
+    assert.match(html, /No external resources/);
+    const second = spawnSync(bin, ['compare', input, '--output', out, '--html'], {
+      encoding: 'utf8',
+    });
+    assert.equal(second.status, 2);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('plan is side-effect free, runner uses immutable images and cleans only owned resources', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'headroom-runner-'));
+  try {
+    const { copyFile, chmod } = await import('node:fs/promises');
+    const executable = path.join(dir, 'docker');
+    await copyFile('tests/fake-docker.mjs', executable);
+    await chmod(executable, 0o755);
+    const state = path.join(dir, 'state.json');
+    const env = {
+      ...process.env,
+      PATH: dir + path.delimiter + process.env.PATH,
+      HEADROOM_FAKE_STATE: state,
+    };
+    const plan = JSON.parse(await readFile('fixtures/headroom.plan.json', 'utf8'));
+    plan.repetitions = 1;
+    plan.policy.minValidTrials = 1;
+    plan.warmupSeconds = 0;
+    plan.durationSeconds = 1;
+    const config = path.join(dir, 'plan.json');
+    await writeFile(config, JSON.stringify(plan));
+    const dry = spawnSync(bin, ['plan', config], { env, encoding: 'utf8' });
+    assert.equal(dry.status, 0, dry.stderr);
+    const { existsSync } = await import('node:fs');
+    assert.ok(!existsSync(state));
+    const denied = spawnSync(bin, ['run', config, '--output', path.join(dir, 'denied.json')], {
+      env,
+      encoding: 'utf8',
+    });
+    assert.equal(denied.status, 2);
+    assert.ok(!existsSync(state));
+    const out = path.join(dir, 'experiment.json');
+    const run = spawnSync(bin, ['run', config, '--output', out, '--trust'], {
+      env,
+      encoding: 'utf8',
+      timeout: 30000,
+    });
+    assert.equal(run.status, 0, run.stderr);
+    const captured = JSON.parse(await readFile(out, 'utf8'));
+    assert.equal(captured.trials.length, 2);
+    assert.ok(captured.trials.every((t) => t.limitsVerified));
+    const ledger = JSON.parse(await readFile(state, 'utf8'));
+    assert.deepEqual(ledger.containers, {});
+    assert.deepEqual(ledger.networks, {});
+    assert.ok(
+      ledger.calls.filter((a) => a[0] === 'create').every((a) => a.at(-1).startsWith('sha256:')),
+    );
+    assert.ok(!ledger.calls.some((a) => a.includes('prune')));
+    const failOut = path.join(dir, 'partial.json');
+    const failure = spawnSync(bin, ['run', config, '--output', failOut, '--trust'], {
+      env: { ...env, HEADROOM_FAKE_FAIL: 'measure' },
+      encoding: 'utf8',
+      timeout: 30000,
+    });
+    assert.equal(failure.status, 2);
+    const partial = JSON.parse(await readFile(failOut, 'utf8'));
+    assert.equal(partial.trials[0].limitsVerified, false);
+    assert.ok(partial.trials[0].error);
+    const clean = JSON.parse(await readFile(state, 'utf8'));
+    assert.deepEqual(clean.containers, {});
+    assert.deepEqual(clean.networks, {});
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

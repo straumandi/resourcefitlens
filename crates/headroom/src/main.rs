@@ -1,0 +1,190 @@
+mod model;
+mod runner;
+mod server;
+include!("common.rs");
+use anyhow::Result;
+use clap::{Parser, Subcommand};
+use std::path::PathBuf;
+#[derive(Parser)]
+#[command(
+    version,
+    about = "Compare releases under explicit resource budgets.",
+    after_help = "Start: headroom demo\nSource preview: pnpm install && pnpm build:web\nSample data is illustrative. Docker runner is experimental and opt-in."
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    /// Analyze a versioned evidence bundle without running its contents
+    Compare {
+        input: PathBuf,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        open: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        html: bool,
+        #[arg(long)]
+        no_browser: bool,
+        #[arg(long, default_value_t = 0)]
+        port: u16,
+    },
+    /// Open clearly labeled illustrative data
+    Demo {
+        #[arg(long)]
+        no_browser: bool,
+        #[arg(long, default_value_t = 0)]
+        port: u16,
+    },
+    /// Validate a Docker/k6 plan without starting anything
+    Plan {
+        config: PathBuf,
+    },
+    /// Experimental: execute a trusted plan against a local Docker engine
+    Run {
+        config: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long)]
+        trust: bool,
+    },
+    /// Recover only resources with matching names and ownership labels
+    Cleanup {
+        #[arg(long)]
+        ledger: PathBuf,
+    },
+    Schema,
+}
+#[tokio::main]
+async fn main() -> std::process::ExitCode {
+    match run(Cli::parse()).await {
+        Ok(code) => std::process::ExitCode::from(code),
+        Err(e) => {
+            eprintln!(
+                "\n  Headroom couldn't complete this request.\n\n  {}\n",
+                safe(&format!("{e:#}"))
+            );
+            std::process::ExitCode::from(2)
+        }
+    }
+}
+async fn run(cli: Cli) -> Result<u8> {
+    match cli.command {
+        Commands::Schema => {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&schemars::schema_for!(model::Report))?
+            );
+            Ok(0)
+        }
+        Commands::Demo { no_browser, port } => {
+            let r = model::analyze(read(
+                &server::workspace().join("fixtures/illustrative.json"),
+            )?)?;
+            server::serve(r, port, no_browser).await?;
+            Ok(0)
+        }
+        Commands::Compare {
+            input,
+            json,
+            open,
+            output,
+            html,
+            no_browser,
+            port,
+        } => {
+            let report = model::analyze(read(&input)?)?;
+            if let Some(path) = output {
+                write_report(&report, &path, html)?;
+            }
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?)
+            } else {
+                render(&report);
+            }
+            let code = if report.cells.iter().any(|c| c.outcome == "inconclusive") {
+                2
+            } else if report.cells.iter().any(|c| c.outcome == "regression") {
+                1
+            } else {
+                0
+            };
+            if open {
+                server::serve(report, port, no_browser).await?;
+            }
+            Ok(code)
+        }
+        Commands::Plan { config } => {
+            let p: runner::Plan = serde_json::from_value(read(&config)?)?;
+            runner::validate(&p)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(
+                    &serde_json::json!({"status":"validated (no Docker operations)","totalTrials":p.budgets.len()*p.repetitions*2,"plan":p,"limits":"CPU quotas, not dedicated cores. Experimental built-in HTTP workload; no external services or scripts."})
+                )?
+            );
+            Ok(0)
+        }
+        Commands::Run {
+            config,
+            output,
+            trust,
+        } => {
+            anyhow::ensure!(
+                trust,
+                "Review the plan and local images, then use --trust to allow Docker execution"
+            );
+            let p = serde_json::from_value(read(&config)?)?;
+            let e = runner::run(p, &output).await?;
+            let report = model::analyze(serde_json::to_value(e)?)?;
+            render(&report);
+            Ok(
+                if report.cells.iter().any(|c| c.outcome == "inconclusive") {
+                    2
+                } else if report.cells.iter().any(|c| c.outcome == "regression") {
+                    1
+                } else {
+                    0
+                },
+            )
+        }
+        Commands::Cleanup { ledger } => {
+            let value: runner::Ledger = serde_json::from_value(read(&ledger)?)?;
+            runner::cleanup(&value).await?;
+            println!("Owned resources cleaned. The ledger was retained for review.");
+            Ok(0)
+        }
+    }
+}
+fn render(r: &model::Report) {
+    use std::io::IsTerminal;
+    let color = std::io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none();
+    let accent = if color { "\x1b[38;5;117m" } else { "" };
+    let reset = if color { "\x1b[0m" } else { "" };
+    println!(
+        "\n  {accent}▥ Headroom{reset} · release budget comparison\n\n  {}\n  Source: {}\n",
+        safe(&r.experiment.name),
+        safe(&r.experiment.source)
+    );
+    for c in &r.cells {
+        println!(
+            "  {:>4} MiB / {:>3} CPU  {:<13} → {:<13}\n  {}\n",
+            c.budget.memory_mi_b, c.budget.cpu, c.baseline.outcome, c.candidate.outcome, c.title
+        );
+    }
+    println!(
+        "  Policy: {} valid trials, ≤{} failures, p95 ≤{}ms, error rate ≤{}%\n",
+        r.experiment.policy.min_valid_trials,
+        r.experiment.policy.allowed_failures,
+        r.experiment.policy.p95_max_ms,
+        r.experiment.policy.error_rate_max * 100.
+    );
+    for w in &r.warnings {
+        println!("  {}", safe(w));
+    }
+    println!();
+}

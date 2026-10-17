@@ -1,0 +1,1 @@
+Keep this repository private. Do not publish Pages automatically. Use actual tool evidence and label samples clearly. Imported reports must never execute commands. Run Rust formatting/clippy/tests, frontend checks/builds, integration tests and relevant browser checks. Do not claim unrun Docker experiments succeeded.
