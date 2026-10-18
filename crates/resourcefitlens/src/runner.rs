@@ -492,14 +492,16 @@ mod tests {
     #[test]
     fn plan_rejects_unbounded_runs() {
         let mut p: Plan =
-            serde_json::from_str(include_str!("../../../fixtures/resourcefitlens.plan.json")).unwrap();
+            serde_json::from_str(include_str!("../../../fixtures/resourcefitlens.plan.json"))
+                .unwrap();
         p.duration_seconds = 999;
         assert!(validate(&p).is_err());
     }
     #[test]
     fn script_escapes_path() {
         let mut p: Plan =
-            serde_json::from_str(include_str!("../../../fixtures/resourcefitlens.plan.json")).unwrap();
+            serde_json::from_str(include_str!("../../../fixtures/resourcefitlens.plan.json"))
+                .unwrap();
         p.request_path = "/quote\"path".into();
         assert!(script(&p, &p.request_path, 3, false).contains("quote\\\"path"));
     }
