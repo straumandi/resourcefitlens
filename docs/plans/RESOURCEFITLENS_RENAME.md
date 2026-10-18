@@ -1,0 +1,18 @@
+# ResourceFitLens rename
+
+Owner decision: 18 October 2026. WorkloadLens is already used by a SQL workload-analysis project; the owner selected ResourceFitLens as the alternative. Apply the rename to draft PR #2.
+
+## Acceptance criteria
+
+- Rename the displayed product, CLI/crate/workspace, project instructions, exports, docs, banner, tests, and fixture-plan file to ResourceFitLens/resourcefitlens.
+- Update workflow executable paths and fixture image names together; do not change measured or illustrative experiment values, report schemas, outcome rules, or runner scheduling.
+- Keep existing Docker ownership names and `dev.headroom.run` labels stable so recovery of earlier ledgers remains possible without broadening cleanup authority.
+- Keep GitHub links and default Pages routing tied to the actual private `straumandi/headroom` repository until its separate administrative rename.
+- Preserve identical reviewed shared engineering files/hashes. Historical names in standard 1.0.0 are intentional.
+- Remove previous-brand raster screenshots; new browser review artifacts must come from the running application.
+
+## Verification and handoff
+
+Local frozen install, shared-policy consistency, four engine-risk/quality-gate tests, Oxfmt, Oxlint, strict TypeScript, and both production builds passed. Dependency versions remain unchanged.
+
+Current-commit Rust, API/protocol integrations, browser checks, workflow/security checks, and the real Docker/k6 smoke must run in GitHub CI; the local environment lacks Rust, browser, and Docker executables. Earlier CI evidence is not evidence for the rename. Do not weaken or skip the real-engine gate. Keep PR #2 draft. No merge, deployment, public release, or visibility change is authorized by this rename.

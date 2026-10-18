@@ -47,7 +47,7 @@ pub async fn serve(report: crate::model::Report, port: u16, no_browser: bool) ->
         .with_state(state);
     let url = format!("http://{host}/#session={token}");
     println!(
-        "\n  Headroom · local evidence inspector\n\n  {url}\n\n  Read-only evidence. No commands run by the browser.\n  Ctrl+C closes the session.\n"
+        "\n  ResourceFitLens · local evidence inspector\n\n  {url}\n\n  Read-only evidence. No commands run by the browser.\n  Ctrl+C closes the session.\n"
     );
     if !no_browser {
         open(&url);

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "product": "Headroom",
+  "product": "ResourceFitLens",
   "experiment": {
     "schemaVersion": 1,
     "name": "Checkout API · release comparison",

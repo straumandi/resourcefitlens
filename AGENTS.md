@@ -51,7 +51,7 @@ Shared standard: 1.0.0. Tooling decisions: docs/engineering/TOOLING.md.
 - Turn recurring defects into a targeted test, lint, contract, or runbook improvement in the same or a linked follow-up PR.
 - Keep this file short; put detailed policy and decisions in linked repository documents.
 
-## Headroom invariants
+## ResourceFitLens invariants
 - No measured requests/required metrics, unknown limits, or unavailable generator validity may silently pass.
 - OOM needs explicit engine/cgroup evidence; exit 137 alone is not proof.
 - Both versions failing is not a newly introduced regression; per-trial p95 medians are not pooled percentiles.

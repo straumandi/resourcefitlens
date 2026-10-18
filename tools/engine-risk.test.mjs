@@ -15,12 +15,12 @@ test('UI/prose-only paths do not require Docker', () => {
 });
 test('runner, contracts, policy, fixtures, lockfiles and unknown paths require Docker', () => {
   for (const file of [
-    'crates/headroom/src/runner.rs',
+    'crates/resourcefitlens/src/runner.rs',
     'packages/contracts/index.ts',
     '.github/workflows/ci.yml',
     '.engineering/policy.json',
     'tools/engine-risk.mjs',
-    'fixtures/headroom.plan.json',
+    'fixtures/resourcefitlens.plan.json',
     'Cargo.lock',
     'pnpm-lock.yaml',
     'new-unknown-path',

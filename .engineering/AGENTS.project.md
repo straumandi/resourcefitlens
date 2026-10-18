@@ -1,4 +1,4 @@
-## Headroom invariants
+## ResourceFitLens invariants
 - No measured requests/required metrics, unknown limits, or unavailable generator validity may silently pass.
 - OOM needs explicit engine/cgroup evidence; exit 137 alone is not proof.
 - Both versions failing is not a newly introduced regression; per-trial p95 medians are not pooled percentiles.

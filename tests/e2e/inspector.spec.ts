@@ -44,7 +44,7 @@ test('matrix workflow, trial evidence, themes, export, and mobile', async ({ pag
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download JSON' }).click();
-  expect((await download).suggestedFilename()).toBe('headroom-comparison.json');
+  expect((await download).suggestedFilename()).toBe('resourcefitlens-comparison.json');
   await page.getByRole('button', { name: 'Close dialog' }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

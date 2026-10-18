@@ -1,4 +1,4 @@
-# Headroom engineering profile
+# ResourceFitLens engineering profile
 
 Pure policy evaluation and Docker/k6 orchestration are separate layers. Imported evidence contains producer assertions; analysis cannot independently prove past enforcement. Keep uncertainty visible and the sample explicitly illustrative.
 

@@ -9,7 +9,7 @@ use std::path::PathBuf;
 #[command(
     version,
     about = "Compare releases under explicit resource budgets.",
-    after_help = "Start: headroom demo\nSource preview: pnpm install && pnpm build:web\nSample data is illustrative. Docker runner is experimental and opt-in."
+    after_help = "Start: resourcefitlens demo\nSource preview: pnpm install && pnpm build:web\nSample data is illustrative. Docker runner is experimental and opt-in."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -65,7 +65,7 @@ async fn main() -> std::process::ExitCode {
         Ok(code) => std::process::ExitCode::from(code),
         Err(e) => {
             eprintln!(
-                "\n  Headroom couldn't complete this request.\n\n  {}\n",
+                "\n  ResourceFitLens couldn't complete this request.\n\n  {}\n",
                 safe(&format!("{e:#}"))
             );
             std::process::ExitCode::from(2)
@@ -166,7 +166,7 @@ fn render(r: &model::Report) {
     let accent = if color { "\x1b[38;5;117m" } else { "" };
     let reset = if color { "\x1b[0m" } else { "" };
     println!(
-        "\n  {accent}▥ Headroom{reset} · release budget comparison\n\n  {}\n  Source: {}\n",
+        "\n  {accent}▥ ResourceFitLens{reset} · release budget comparison\n\n  {}\n  Source: {}\n",
         safe(&r.experiment.name),
         safe(&r.experiment.source)
     );

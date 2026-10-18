@@ -1314,13 +1314,13 @@ summary {
   margin-bottom: 4px;
   color: var(--faint);
 }
-.headroom-summary {
+.resourcefitlens-summary {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 15px;
   padding: 22px 0;
 }
-.headroom-summary > div {
+.resourcefitlens-summary > div {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -1334,18 +1334,18 @@ summary {
   letter-spacing: -0.06em;
   font-weight: 550;
 }
-.headroom-summary strong {
+.resourcefitlens-summary strong {
   display: block;
   font-size: 12px;
   font-weight: 600;
 }
-.headroom-summary small {
+.resourcefitlens-summary small {
   display: block;
   font-size: 10px;
   color: var(--muted);
   margin-top: 5px;
 }
-.headroom-summary svg {
+.resourcefitlens-summary svg {
   color: var(--faint);
   margin-left: auto;
 }
@@ -2283,26 +2283,26 @@ summary {
   .experiment-context > div {
     font-size: 10px;
   }
-  .headroom-summary {
+  .resourcefitlens-summary {
     grid-template-columns: 1fr;
     gap: 9px;
     padding: 17px 0;
   }
-  .headroom-summary > div {
+  .resourcefitlens-summary > div {
     padding: 13px 15px;
     gap: 13px;
   }
   .summary-number {
     font-size: 27px;
   }
-  .headroom-summary strong {
+  .resourcefitlens-summary strong {
     font-size: 12px;
   }
-  .headroom-summary small {
+  .resourcefitlens-summary small {
     font-size: 9px;
     margin-top: 3px;
   }
-  .headroom-summary svg {
+  .resourcefitlens-summary svg {
     width: 18px;
   }
   .matrix-workspace {
@@ -2425,7 +2425,7 @@ summary {
   }
 }
 
-/* Headroom: cool instrument-panel palette, shared accessible interaction geometry. */
+/* ResourceFitLens: cool instrument-panel palette, shared accessible interaction geometry. */
 :root {
   --bg: #f0f4f8;
   --surface: #ffffff;
@@ -2470,17 +2470,17 @@ summary {
   --focus: #9ccaff;
   --shadow: 0 12px 30px #0002;
 }
-.headroom-app .finding:not(.positive) {
+.resourcefitlens-app .finding:not(.positive) {
   background: var(--bad-bg);
   border-color: var(--line);
 }
-.headroom-app .workspace-title h1 {
+.resourcefitlens-app .workspace-title h1 {
   font-weight: 550;
 }
-.headroom-app .summary-number {
+.resourcefitlens-app .summary-number {
   font-family: ui-monospace, monospace;
 }
-.headroom-app .budget-table td:last-child .badge {
+.resourcefitlens-app .budget-table td:last-child .badge {
   border: 1px solid var(--line);
   background: transparent;
 }

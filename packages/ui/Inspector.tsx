@@ -65,7 +65,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
   const Workspace = embedded ? 'section' : 'main';
   return (
     <div
-      className={'inspector headroom-app ' + (embedded ? 'embedded' : '')}
+      className={'inspector resourcefitlens-app ' + (embedded ? 'embedded' : '')}
       id={embedded ? 'sample-inspector' : 'top'}
     >
       {!embedded && (
@@ -142,7 +142,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             </span>
           </div>
         </div>
-        <div className="headroom-summary">
+        <div className="resourcefitlens-summary">
           <div>
             <span className="summary-number">
               {report.cells.filter((c) => c.outcome === 'regression').length}

@@ -12,14 +12,14 @@ jobs:
         with:
           persist-credentials: false
       - run: cargo build --locked
-      - run: docker build -t headroom-fixture:baseline --build-arg VARIANT=baseline fixtures/http
-      - run: docker build -t headroom-fixture:candidate --build-arg VARIANT=candidate fixtures/http
+      - run: docker build -t resourcefitlens-fixture:baseline --build-arg VARIANT=baseline fixtures/http
+      - run: docker build -t resourcefitlens-fixture:candidate --build-arg VARIANT=candidate fixtures/http
       - run: docker pull grafana/k6:1.0.0
       - name: Run controlled smoke experiment
         shell: bash
         run: |
           set +e
-          target/debug/headroom run fixtures/headroom.plan.json --output experiment.json --trust
+          target/debug/resourcefitlens run fixtures/resourcefitlens.plan.json --output experiment.json --trust
           result=$?
           set -e
           test "$result" -le 1
@@ -35,5 +35,5 @@ jobs:
         shell: bash
         run: |
           if test -f experiment.owned.json; then
-            target/debug/headroom cleanup --ledger experiment.owned.json
+            target/debug/resourcefitlens cleanup --ledger experiment.owned.json
           fi

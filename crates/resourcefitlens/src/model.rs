@@ -252,7 +252,7 @@ pub fn analyze(value: Value) -> Result<Report> {
     }
     Ok(Report {
         schema_version: 1,
-        product: "Headroom".into(),
+        product: "ResourceFitLens".into(),
         experiment: e,
         cells,
         warnings,
