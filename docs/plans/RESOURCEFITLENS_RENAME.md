@@ -7,7 +7,7 @@ Owner decision: 18 October 2026. WorkloadLens is already used by a SQL workload-
 - Rename the displayed product, CLI/crate/workspace, project instructions, exports, docs, banner, tests, and fixture-plan file to ResourceFitLens/resourcefitlens.
 - Update workflow executable paths and fixture image names together; do not change measured or illustrative experiment values, report schemas, outcome rules, or runner scheduling.
 - Keep existing Docker ownership names and `dev.headroom.run` labels stable so recovery of earlier ledgers remains possible without broadening cleanup authority.
-- Keep GitHub links and default Pages routing tied to the actual private `straumandi/headroom` repository until its separate administrative rename.
+- The owner renamed the GitHub repository to `straumandi/resourcefitlens`; align links, Pages routing, and browser checks with its new name.
 - Preserve identical reviewed shared engineering files/hashes. Historical names in standard 1.0.0 are intentional.
 - Remove previous-brand raster screenshots; new browser review artifacts must come from the running application.
 
@@ -18,3 +18,5 @@ Local frozen install, shared-policy consistency, four engine-risk/quality-gate t
 Current-commit Rust, API/protocol integrations, browser checks, workflow/security checks, and the real Docker/k6 smoke must run in GitHub CI; the local environment lacks Rust, browser, and Docker executables. Earlier CI evidence is not evidence for the rename. Do not weaken or skip the real-engine gate. Keep PR #2 draft. No merge, deployment, public release, or visibility change is authorized by this rename.
 
 Initial rename CI caught two Rust formatting differences caused by the longer fixture path. Applied the exact rustfmt line wrapping and reran the required checks on a follow-up commit; no behavior or gate changes.
+
+Owner repository rename confirmed on 18 October 2026. Follow-up updates repository URLs, Pages base, matching browser-test routes, and PR metadata. Both repositories remain private; no Pages deployment is performed. Current-commit CI is the validation authority for this follow-up.

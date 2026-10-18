@@ -22,7 +22,7 @@ Missing metrics, zero requests, unknown resource enforcement, or an unhealthy/un
 
 ## Naming
 
-ResourceFitLens is the product, CLI, and crate name (formerly Headroom). The private GitHub repository remains `straumandi/headroom`; links and Pages routing stay valid there. Shared standard 1.0.0 keeps its historical project names. Docker ownership names/labels remain stable for recovery of existing ledgers; see [runner lifecycle](docs/RUNNER.md#lifecycle-and-ownership).
+ResourceFitLens is the product, CLI, and crate name (formerly Headroom). The owner renamed the private GitHub repository to `straumandi/resourcefitlens`. Repository links and the default Pages base now use `/resourcefitlens/`. Shared standard 1.0.0 keeps its historical project names. Docker ownership names/labels remain stable for recovery of existing ledgers; see [runner lifecycle](docs/RUNNER.md#lifecycle-and-ownership).
 
 ## Get started
 
@@ -119,7 +119,7 @@ pnpm dev
 pnpm dev:site
 ```
 
-The project site builds to `apps/site/dist` at `/headroom/` (`PAGES_BASE` overrides it). It cannot run benchmarks in a visitor's browser. See [publishing](docs/PUBLISHING.md), [design](docs/DESIGN.md), [status](docs/STATUS.md), and [the full target implementation plan](docs/IMPLEMENTATION_PLAN.md).
+The project site builds to `apps/site/dist` at `/resourcefitlens/` (`PAGES_BASE` overrides it). It cannot run benchmarks in a visitor's browser. See [publishing](docs/PUBLISHING.md), [design](docs/DESIGN.md), [status](docs/STATUS.md), and [the full target implementation plan](docs/IMPLEMENTATION_PLAN.md).
 
 ## References and license
 

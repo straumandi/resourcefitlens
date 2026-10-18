@@ -82,7 +82,7 @@ test('live Rust session imports evidence and preserves inconclusive state', asyn
 });
 test('site explorer, accessibility and mobile', async ({ page }) => {
   if (process.env.PREVIEW_DIR) await mkdir(process.env.PREVIEW_DIR, { recursive: true });
-  await page.goto('http://127.0.0.1:5174/headroom/');
+  await page.goto('http://127.0.0.1:5174/resourcefitlens/');
   await expect(
     page.getByRole('heading', { name: 'Ship the change. Know its limits.' }),
   ).toBeVisible();

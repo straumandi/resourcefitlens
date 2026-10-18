@@ -15,8 +15,7 @@ import {
 } from 'lucide-react';
 export const PRODUCT = 'ResourceFitLens';
 export const SLUG: string = 'resourcefitlens';
-// GitHub repository administration is separate from the product rename.
-const REPOSITORY_SLUG = 'headroom';
+const REPOSITORY_SLUG = SLUG;
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 });
