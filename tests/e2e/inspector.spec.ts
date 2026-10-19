@@ -185,6 +185,9 @@ test('creator attribution is accessible on app and site with reduced motion', as
       await expect(credit).toHaveCSS('outline-style', 'solid');
       await credit.hover();
       await expect(credit.locator('.creator-heart')).toHaveCSS('animation-name', 'none');
+      const heartRed = colorScheme === 'dark' ? 'rgb(255, 59, 59)' : 'rgb(225, 29, 46)';
+      await expect(credit.locator('.creator-heart')).toHaveCSS('color', heartRed);
+      await expect(credit.locator('.creator-heart')).toHaveCSS('fill', heartRed);
       const box = await credit.boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(44);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(

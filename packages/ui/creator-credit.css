@@ -47,14 +47,14 @@
 }
 .creator-heart {
   flex: none;
-  color: #b23956;
+  color: #e11d2e;
   fill: currentColor;
   transform-origin: center;
   /* Stop within five seconds; sustained motion is user initiated. */
   animation: creator-heartbeat 2.4s ease-in-out 2;
 }
 :root[data-theme='dark'] .creator-heart {
-  color: #f29bb0;
+  color: #ff3b3b;
 }
 .creator-credit:is(:hover, :focus-visible) .creator-heart {
   animation: creator-heartbeat 1.5s ease-in-out infinite;
