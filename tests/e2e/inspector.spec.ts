@@ -173,7 +173,9 @@ test('creator attribution is accessible on app and site with reduced motion', as
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
       await page.setViewportSize({ width: colorScheme === 'light' ? 390 : 1536, height: 960 });
       await page.goto(url);
-      const credit = page.getByRole('link', { name: 'Made with love by Andi — GitHub profile' });
+      const credit = page.getByRole('link', {
+        name: 'Made with love by Andreas Armanious — GitHub profile',
+      });
       await expect(credit).toHaveCount(1);
       await expect(credit).toHaveAttribute('href', 'https://github.com/straumandi');
       await credit.scrollIntoViewIfNeeded();

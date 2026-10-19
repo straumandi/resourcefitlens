@@ -8,7 +8,7 @@ export function CreatorCredit() {
       href="https://github.com/straumandi"
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="Made with love by Andi — GitHub profile"
+      aria-label="Made with love by Andreas Armanious — GitHub profile"
     >
       <svg
         className="creator-github"
@@ -24,7 +24,7 @@ export function CreatorCredit() {
         Made with
         <Heart className="creator-heart" size={15} strokeWidth={1.8} aria-hidden="true" />
         <span>
-          by <strong>Andi</strong>
+          by <strong>Andreas Armanious</strong>
         </span>
       </span>
       <ArrowUpRight className="creator-arrow" size={14} strokeWidth={1.7} aria-hidden="true" />

@@ -135,4 +135,4 @@ Start with [AGENTS.md](AGENTS.md), the [shared engineering standard](docs/engine
 
 ---
 
-<p align="center">Made with ♥ by <a href="https://github.com/straumandi"><strong>Andi</strong></a> · Andreas Armanious<br/><sub>Independent developer tools. Built with care.</sub></p>
+<p align="center">Made with ♥ by <a href="https://github.com/straumandi"><strong>Andreas Armanious</strong></a><br/><sub>Independent developer tools. Built with care.</sub></p>

@@ -2,7 +2,7 @@
 
 Owner request: 19 October 2026. Extend the latest accessibility PR with a visible maker signature in the local application, project site, and README.
 
-Acceptance: one Andi credit per standalone page (avoid repeating it in embedded previews), profile link to https://github.com/straumandi, inline GitHub/heart icons, a subtle palette-aware pill, visible keyboard focus and 44px minimum target, responsive layout, brief initial motion and hover/focus feedback, and no animation with reduced motion. No tracking, remote icon requests, or dependencies added.
+Acceptance: one Andreas Armanious credit per standalone page (avoid repeating it in embedded previews), profile link to https://github.com/straumandi, inline GitHub/heart icons, a subtle palette-aware pill, visible keyboard focus and 44px minimum target, responsive layout, brief initial motion and hover/focus feedback, and no animation with reduced motion. No tracking, remote icon requests, or dependencies added.
 
 Preserve the current accessibility baseline and all comparison/evidence behavior. Verify formatting, lint, TypeScript, production builds, and browser journeys for light/dark, mobile, keyboard, and reduced motion. GitHub CI must validate the pushed head; report local and CI results separately. Keep the PR draft; do not merge or publish.
 
