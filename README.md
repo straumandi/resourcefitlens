@@ -54,9 +54,18 @@ CLI exit codes: **0** no newly observed regression under the policy, **1** at le
 
 ## Inspector
 
-Run `cargo run -- demo` for the interactive source preview, or `pnpm dev:site` for its matching site. Previous-brand raster captures have been removed; fresh browser captures should accompany the next reviewed UI update.
+Run `cargo run -- demo` for the interactive source preview, or `pnpm dev:site` for its matching site. The app and site share a glacier-blue fitted-frame identity with coordinated light and dark themes. The original vector mark is in [assets/logo.svg](assets/logo.svg).
 
-A resource-budget table leads to per-version repetitions, measured fields, validity reasons, termination state, and the policy behind each result. The cool blue/ink visual system includes both themes, keyboard search, semantic tables, visible focus, responsive layouts, and reviewed export.
+A resource-budget table leads to per-version repetitions, measured fields, validity reasons, termination state, and the policy behind each result. The experiment console leads from a readable comparison matrix to a focused finding and individual trial evidence. A sticky budget column and bounded table scrolling preserve the comparison on small screens. Passing, failing and inconclusive findings remain visually distinct. Both themes, keyboard search/tabs, visible focus and reviewed export are supported.
+
+![ResourceFitLens experiment console in dark mode, with a budget matrix and selected trial evidence](assets/inspector-preview.webp)
+
+<details>
+<summary>See the matching project site</summary>
+
+![ResourceFitLens project site and illustrative memory/CPU budget map](assets/site-preview.webp)
+
+</details>
 
 ## Experimental Docker/k6 runner
 
@@ -132,3 +141,7 @@ The project site builds to `apps/site/dist` at `/resourcefitlens/` (`PAGES_BASE`
 ## Contributing and engineering
 
 Start with [AGENTS.md](AGENTS.md), the [shared engineering standard](docs/engineering/STANDARD.md), and [tooling decisions](docs/engineering/TOOLING.md). Run `pnpm check`, `pnpm check:ui`, and `pnpm check:security` for the documented PR baseline. Agents submit draft PRs; Andi merges.
+
+---
+
+<p align="center">Made with ♥ by <a href="https://github.com/straumandi"><strong>Andreas Armanious</strong></a><br/><sub>Independent developer tools. Built with care.</sub></p>

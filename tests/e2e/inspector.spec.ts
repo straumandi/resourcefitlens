@@ -15,6 +15,8 @@ async function audit(page: import('@playwright/test').Page) {
   });
 }
 test('matrix workflow, trial evidence, themes, export, and mobile', async ({ page }) => {
+  // Without a stored choice the theme follows the system; these journeys start dark.
+  await page.emulateMedia({ colorScheme: 'dark' });
   if (process.env.PREVIEW_DIR) await mkdir(process.env.PREVIEW_DIR, { recursive: true });
   await page.goto('/');
   await expect(
@@ -76,11 +78,15 @@ test('live Rust session imports evidence and preserves inconclusive state', asyn
       page.getByRole('heading', { name: 'There is not enough valid evidence.' }),
     ).toBeVisible();
     await expect(page.getByText('Evidence imported', { exact: true })).toBeVisible();
+    await expect(page.locator('.finding.neutral')).toBeVisible();
+    await expect(page.locator('.finding.bad')).toHaveCount(0);
   } finally {
     await s.close();
   }
 });
 test('site explorer, accessibility and mobile', async ({ page }) => {
+  // Without a stored choice the theme follows the system; these journeys start dark.
+  await page.emulateMedia({ colorScheme: 'dark' });
   if (process.env.PREVIEW_DIR) await mkdir(process.env.PREVIEW_DIR, { recursive: true });
   await page.goto('http://127.0.0.1:5174/resourcefitlens/');
   await expect(
@@ -101,4 +107,163 @@ test('site explorer, accessibility and mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: preview('site-mobile.png'), fullPage: true });
+});
+async function smallestVisibleFontSize(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    let min = Infinity;
+    for (const el of document.querySelectorAll<HTMLElement>('body *')) {
+      const hasText = [...el.childNodes].some(
+        (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
+      );
+      if (!hasText || el.getClientRects().length === 0) continue;
+      const style = getComputedStyle(el);
+      if (style.visibility === 'hidden' || el.closest('.sr-only,[aria-hidden="true"]')) continue;
+      min = Math.min(min, parseFloat(style.fontSize));
+    }
+    return min;
+  });
+}
+test('accessibility baseline: text floor, keyboard tabs and plurals', async ({ page }) => {
+  await page.goto('/');
+  await expect(
+    page.getByRole('heading', { name: 'The candidate fails this tested budget.' }),
+  ).toBeVisible();
+  expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
+  await expect(page.getByText(/6 tested budgets/).first()).toBeVisible();
+  const first = page.getByRole('tab', { name: 'Repetitions' });
+  const last = page.getByRole('tab', { name: 'Policy & context' });
+  await expect(last).toHaveAttribute('tabindex', '-1');
+  await first.focus();
+  await page.keyboard.press('End');
+  await expect(last).toBeFocused();
+  await expect(last).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Home');
+  await expect(first).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(last).toBeFocused();
+});
+test('theme follows the system and survives blocked storage', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('Blocked', 'SecurityError');
+      },
+    });
+  });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(
+    page.getByRole('heading', { name: 'The candidate fails this tested budget.' }),
+  ).toBeVisible();
+});
+test('site keeps one heading outline and the text floor', async ({ page }) => {
+  await page.goto('http://127.0.0.1:5174/resourcefitlens/');
+  await expect(page.locator('h1')).toHaveCount(1);
+  await expect(
+    page.getByRole('heading', { level: 3, name: 'What does the next release need?' }),
+  ).toBeVisible();
+  expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
+});
+
+test('creator attribution is accessible on app and site with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const url of ['http://127.0.0.1:5173/', 'http://127.0.0.1:5174/resourcefitlens/']) {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+      await page.setViewportSize({ width: colorScheme === 'light' ? 390 : 1536, height: 960 });
+      await page.goto(url);
+      const credit = page.getByRole('link', {
+        name: 'Made with love by Andreas Armanious — GitHub profile',
+      });
+      await expect(credit).toHaveCount(1);
+      await expect(credit).toHaveAttribute('href', 'https://github.com/straumandi');
+      await credit.scrollIntoViewIfNeeded();
+      await expect(credit).toBeVisible();
+      await credit.focus();
+      await expect(credit).toBeFocused();
+      await expect(credit).toHaveCSS('outline-style', 'solid');
+      await credit.hover();
+      await expect(credit.locator('.creator-heart')).toHaveCSS('animation-name', 'none');
+      const heartRed = colorScheme === 'dark' ? 'rgb(255, 59, 59)' : 'rgb(225, 29, 46)';
+      await expect(credit.locator('.creator-heart')).toHaveCSS('color', heartRed);
+      await expect(credit.locator('.creator-heart')).toHaveCSS('fill', heartRed);
+      const box = await credit.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+      await page.screenshot({
+        path: preview(
+          'creator-resourcefitlens-' +
+            colorScheme +
+            (url.includes('5174') ? '-site.png' : '-app.png'),
+        ),
+        fullPage: false,
+      });
+    }
+  }
+});
+
+test('experiment console stays readable and scrollable across layouts', async ({ page }) => {
+  // Twelve app/site/theme/viewport combinations each include an axe audit.
+  test.setTimeout(60000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    for (const width of [360, 768, 1280]) {
+      await page.setViewportSize({ width, height: 1200 });
+      for (const url of ['http://127.0.0.1:5173/', 'http://127.0.0.1:5174/resourcefitlens/']) {
+        await page.goto(url);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+        expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+          `${colorScheme} ${width}px ${url}`,
+        ).toBeLessThanOrEqual(width);
+        const logo = page.locator('.brand .mark').first();
+        expect(
+          await logo.evaluate(
+            (el) => el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0,
+          ),
+        ).toBe(true);
+        const tableRegion = page.getByRole('region', { name: 'Scrollable budget table' });
+        if (width === 360) {
+          await tableRegion.focus();
+          await page.keyboard.press('ArrowRight');
+          await expect.poll(() => tableRegion.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+          const stickyBudgetVisible = await tableRegion.evaluate((el) => {
+            const budget = el.querySelector('tbody th')!.getBoundingClientRect();
+            const region = el.getBoundingClientRect();
+            return Math.abs(budget.left - region.left) < 2 && budget.right <= region.right;
+          });
+          expect(stickyBudgetVisible).toBe(true);
+          await tableRegion.evaluate((el) => {
+            el.scrollLeft = 0;
+          });
+          await page.getByRole('link', { name: 'Inspect selected budget evidence' }).click();
+          await expect(page.locator('#budget-detail')).toBeFocused();
+        }
+        await audit(page);
+        await page.goto(url);
+        await page.screenshot({
+          path: preview(
+            `redesign-${url.includes('5174') ? 'site' : 'app'}-${colorScheme}-${width}.png`,
+          ),
+          fullPage: true,
+        });
+        if (width === 1280 && url.includes('5174')) {
+          const hero = await page.locator('.hero').boundingBox();
+          if (!hero) throw new Error('Expected visible hero');
+          await page.screenshot({
+            path: preview(`hero-${colorScheme}.png`),
+            fullPage: true,
+            clip: { x: 0, y: 0, width, height: Math.ceil(hero.y + hero.height) },
+          });
+        }
+      }
+    }
+  }
 });
