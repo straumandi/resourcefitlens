@@ -1,167 +1,147 @@
-# Headroom
+![ResourceFitLens — Ship the change. Know its limits.](assets/banner.svg)
 
-**Check whether your next release needs more RAM or CPU.**
+<p align="center"><strong>Check what changes under your resource budget.</strong><br/>A Rust comparison engine and local browser inspector for before/after release experiments.</p>
 
-Headroom is a proposed open-source local and CI tool that runs two application versions under the same workload and a matrix of resource limits. It reports where each version passes, slows down, fails, or runs out of memory.
+<p align="center"><a href="#get-started">Get started</a> · <a href="docs/STATUS.md">What works</a> · <a href="docs/RUNNER.md">Experimental runner</a> · <a href="docs/IMPLEMENTATION_PLAN.md">Full roadmap</a></p>
 
-> **Status: planning.** There is no installable application yet. All commands, configuration, and results below describe the proposed interface and are illustrative.
+> **Working source preview.** The evidence comparison engine, CLI, authenticated local UI, exports, plan validator, and project site are implemented and tested. A Docker/k6 runner is implemented but **has not been validated against a real Docker engine** in this development environment. The sample is explicitly illustrative. There is no packaged release. The repository remains private; Pages publication stays manual.
 
-**Publication plan:** incubate in a private repository. The owner will decide when useful functionality is ready for a public open-source release.
+## One release question
 
-See the [full implementation plan](docs/IMPLEMENTATION_PLAN.md) for technology tradeoffs, experiment contracts, measurement policy, local backend interfaces, UI/UX, milestones, and acceptance criteria.
+A candidate can pass functional tests yet fail a deployment budget that worked before. ResourceFitLens compares paired trials under declared memory/CPU budgets, with a transparent threshold and repetition policy. Select a cell to inspect every trial behind its outcome.
 
-## The problem
+| Baseline                 | Candidate | Interpretation                                              |
+| ------------------------ | --------- | ----------------------------------------------------------- |
+| Pass                     | Fail      | Regression under this tested workload and budget            |
+| Fail                     | Fail      | Both versions fail; no newly introduced failure established |
+| Fail                     | Pass      | Improvement under the tested policy                         |
+| Pass                     | Pass      | Both pass; statistical equivalence is not established       |
+| Missing/invalid evidence | Any       | Inconclusive until enough valid repetitions exist           |
 
-A release can pass functional tests while needing more memory, spending more CPU per request, or failing under the existing deployment budget. Teams can assemble container limits, load generators, and measurement scripts themselves, but maintaining comparable trials and interpreting the results is repetitive work.
+Missing metrics, zero requests, unknown resource enforcement, or an unhealthy/unknown generator cannot pass. OOM requires explicit container-state evidence; exit code 137 alone is classified as target failure. A median of per-trial p95 values is named as such, never called a pooled percentile.
 
-Headroom should provide one reproducible answer: “Under this workload and these limits, what changed between our previous release and this one?”
+## Naming
 
-## Intended experience
+ResourceFitLens is the product, CLI, and crate name (formerly Headroom). The owner renamed the private GitHub repository to `straumandi/resourcefitlens`. Repository links and the default Pages base now use `/resourcefitlens/`. Shared standard 1.0.0 keeps its historical project names. Docker ownership names/labels remain stable for recovery of existing ledgers; see [runner lifecycle](docs/RUNNER.md#lifecycle-and-ownership).
+
+## Get started
+
+Requires Rust stable, Node 22.16+, and pnpm. Docker is **not required** to analyze evidence or explore the sample.
 
 ```sh
-# Proposed interface — not implemented
-headroom compare --config headroom.yaml --open
+pnpm install
+pnpm build:web
+cargo run -- demo
 ```
 
-```yaml
-# Proposed configuration — not an implemented schema
-version: 1
-baseline:
-  image: example/api:previous
-candidate:
-  image: example/api:candidate
-workload:
-  type: k6
-  script: ./load/smoke.js
-budgets:
-  memory: [256MiB, 512MiB, 1GiB]
-  cpu: [0.5, 1.0]
-trials:
-  warmup: 20s
-  duration: 60s
-  repetitions: 5
-thresholds:
-  error_rate_max: 0.01
-  p95_latency_ms_max: 300
+The demo's numbers are illustrative, not benchmark measurements. They demonstrate an OOM-like budget change, a latency threshold failure, and stable cells.
+
+Analyze a schema 1 experiment bundle from a trusted evidence producer:
+
+```sh
+cargo run -- compare experiment.json
+cargo run -- compare experiment.json --open
+cargo run -- compare experiment.json --json
+cargo run -- compare experiment.json --output evidence.html --html
+
+# Validate a plan without contacting Docker
+cargo run -- plan fixtures/resourcefitlens.plan.json
 ```
 
-Illustrative report for one workload:
+Use [the illustrative bundle](fixtures/illustrative.json) as the input-format example, not as performance evidence. The authenticated local browser can import another experiment bundle for analysis. Imported evidence cannot start a workload or container. HTML export is a standalone readable JSON evidence document; existing files are not overwritten.
 
-| Budget | Previous release | Candidate |
-| --- | --- | --- |
-| 256 MiB / 1 CPU | Pass | Container OOM termination |
-| 512 MiB / 1 CPU | Pass | Pass; higher p95 latency |
-| 1 GiB / 1 CPU | Pass | Pass |
+CLI exit codes: **0** no newly observed regression under the policy, **1** at least one baseline-pass/candidate-fail cell, **2** invalid evidence, operational failure, or any inconclusive cell. Both versions failing stays visible even though it is not a newly introduced regression. `NO_COLOR` and piped output are supported.
 
-The result is evidence about the tested workload and host. It is not a universal production capacity recommendation or a guarantee that all memory leaks have been found.
+## Inspector
 
-## Initial audience and scope
+Run `cargo run -- demo` for the interactive source preview, or `pnpm dev:site` for its matching site. The app and site share a glacier-blue fitted-frame identity with coordinated light and dark themes. The original vector mark is in [assets/logo.svg](assets/logo.svg).
 
-Start with Linux containerized HTTP services and existing k6 workloads. Any implementation language can participate: Rust, Go, Java, Python, Node, and others.
+A resource-budget table leads to per-version repetitions, measured fields, validity reasons, termination state, and the policy behind each result. The experiment console leads from a readable comparison matrix to a focused finding and individual trial evidence. A sticky budget column and bounded table scrolling preserve the comparison on small screens. Passing, failing and inconclusive findings remain visually distinct. Both themes, keyboard search/tabs, visible focus and reviewed export are supported.
 
-Version one runs one target service at a time with declared supporting services. CPU limits represent container CPU quotas, not dedicated physical cores. Docker Desktop results carry an explicit VM context. Remote clusters, Windows containers, GPU workloads, and automatic production right-sizing come later, if justified.
+![ResourceFitLens experiment console in dark mode, with a budget matrix and selected trial evidence](assets/inspector-preview.webp)
 
-## Required behavior
+<details>
+<summary>See the matching project site</summary>
 
-- Resolve baseline and candidate image references to immutable digests and preserve the configuration used.
-- Execute a repeatable matrix with health checks, warmup, measured runs, cancellation, and cleanup.
-- Reuse a developer-supplied workload; provide small examples without pretending that a generated smoke test represents production.
-- Record error rate, latency distributions, throughput, peak observed memory, container termination reasons, and available CPU/throttling evidence.
-- Separate application failures, workload failures, unhealthy setup, and unavailable metrics.
-- Preserve trial results and host metadata instead of hiding variability in a single score.
-- Export terminal, JSON, and local browser reports; produce a deterministic CI outcome from declared policies.
+![ResourceFitLens project site and illustrative memory/CPU budget map](assets/site-preview.webp)
 
-## Proposed architecture
+</details>
+
+## Experimental Docker/k6 runner
+
+The opt-in runner accepts two **already local** images and a bounded built-in HTTP workload. It resolves images to immutable IDs, alternates baseline/candidate order, creates a labeled private network, enforces/inspects target limits, checks readiness, runs separate warmup and measured invocations, captures k6 summaries and final target state, and cleans only resources whose names and ownership labels match its ledger.
+
+```sh
+# Review the plan, source, Docker context, and local images first.
+# Requires a running compatible Docker engine and local grafana/k6:1.0.0 image.
+cargo run -- run fixtures/resourcefitlens.plan.json --output experiment.json --trust
+
+# Recover only the resources recorded by an interrupted run
+cargo run -- cleanup --ledger experiment.owned.json
+```
+
+See [RUNNER.md](docs/RUNNER.md) for the fixture build commands, exact limitations, cancellation, and evidence policy. No global prune, privileged mode, host mounts, production endpoint, or automatic image pull is used. Docker socket access remains powerful; target images execute code.
+
+The development environment has no Docker engine. Protocol-double tests validate lifecycle calls, immutable IDs, partial failures, cleanup, and plan side-effect boundaries. They **do not prove enforcement, workload accuracy, OOM capture, or performance validity**. Real-engine M0 validation remains a release gate.
+
+## Evidence boundaries
+
+Reports apply to the stated workload, host, images, and tested limits. They do not recommend production capacity or establish statistical significance. Imported bundles contain producer assertions about past enforcement and generator health; the analyzer cannot independently verify those assertions.
+
+The initial runner does not collect peak memory, CPU throttling, host interference, or full generator utilization. It uses request completion and dropped-work signals as a limited generator health screen. Supporting services, resets, user-supplied k6 scripts, crash-proof binary packaging, and advanced statistics remain future work. An OOM before readiness is a setup failure in this runner, not a completed load trial.
+
+## Architecture
 
 ```mermaid
 flowchart TD
-  Config["Images + workload + budget matrix"] --> Runner["Rust trial orchestrator"]
-  Runner --> Target["Isolated target containers"]
-  Runner --> Load["Separate k6 load generator"]
-  Target --> Evidence["Metrics + health + exit evidence"]
-  Load --> Evidence
-  Evidence --> Compare["Comparison engine"]
-  Compare --> Report["CLI / JSON / local browser report"]
+  Evidence["Versioned experiment bundle"] --> Engine["Rust validity and policy engine"]
+  Plan["Reviewed bounded plan"] --> Runner["Experimental Docker and k6 runner"]
+  Runner --> Evidence
+  Engine --> CLI["CLI and portable exports"]
+  Engine --> API["Authenticated evidence-only local API"]
+  API --> UI["React budget and trial inspector"]
 ```
 
-Selected core and frontend direction: Rust, with React + TypeScript. The owner chose this after comparing Rust, Go, and TypeScript/Node backends. Individual libraries and execution-adapter details remain subject to implementation validation.
+Rust/Tokio handle analysis, CLI, supervised Docker commands, cancellation, and a local Axum service. React/TypeScript, Vite, Tailwind, Radix dialogs, and TanStack Query power the app and static site. The shared report JSON Schema is generated from Rust. Files and an owned-resource ledger keep persistence explicit; no database or cloud service is required.
 
-Starting stack:
+## Local and reviewable
 
-- **Rust + Tokio:** orchestration, process supervision, cancellation, trial scheduling, and deterministic report generation. Rust is the selected implementation language; measured applications can use any supported language.
-- **Docker Engine API:** enforce limits, inspect container state, collect available stats, and manage labeled resources. Docker socket access is powerful; document its implications and support rootless setups where practical.
-- **k6 adapter:** reuse established workload scripts and thresholds. Keep the workload process outside the target's resource budget.
-- **React + TypeScript + Vite:** an accessible comparison matrix and per-trial evidence view, bundled for local use.
-- **Local versioned JSON bundles:** preserve raw trial evidence and derived results without introducing a hosted database.
+The server binds to `127.0.0.1`, requires a per-session bearer credential, validates Host/Origin, and bounds requests. The credential is removed from the browser URL and absent from reports. No telemetry is included. Image IDs, workload/host descriptions, and diagnostics can contain sensitive information; review exports before sharing.
 
-## Measurement methodology
+## Development
 
-1. Validate image availability, Docker capability, host capacity, workload, and health check configuration.
-2. Record CPU, memory, architecture, operating system, virtualization, Docker version, image digests, and test configuration.
-3. Run baseline and candidate sequentially on the same host. Alternate their order across repetitions to reduce order bias.
-4. Reset declared fixtures, warm up each trial, then measure for the configured interval. Keep supporting service versions fixed.
-5. Check that the load generator itself is not saturated. Mark trials inconclusive when setup or host interference invalidates them.
-6. Report per-trial data, dispersion, threshold outcomes, and the aggregation policy. Require enough valid repetitions before declaring a regression.
+```sh
+cargo fmt --all --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo build --locked
+pnpm typecheck
+pnpm format:check
+pnpm test:integration
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:e2e
 
-An OOM finding requires container/cgroup evidence; a process exiting with code 137 alone is insufficient. Memory sampling can miss short peaks. A smaller working set under one request mix does not establish a safe production limit. Supporting services and shared host resources can still create contention and must be described.
+# Regenerate the explicitly illustrative UI report through Rust
+pnpm demo:record
+pnpm dev
+pnpm dev:site
+```
 
-## Implementation roadmap
+The project site builds to `apps/site/dist` at `/resourcefitlens/` (`PAGES_BASE` overrides it). It cannot run benchmarks in a visitor's browser. See [publishing](docs/PUBLISHING.md), [design](docs/DESIGN.md), [status](docs/STATUS.md), and [the full target implementation plan](docs/IMPLEMENTATION_PLAN.md).
 
-### 0. Validate the experiment
+## References and license
 
-- Prepare a stable HTTP fixture, an allocation regression, and a CPU regression.
-- Demonstrate resource enforcement and distinguish OOM from manual termination.
-- **Exit criterion:** repeated baseline/candidate trials recover the deliberately introduced regression and show raw evidence.
+- [Docker resource constraints](https://docs.docker.com/engine/containers/resource_constraints/)
+- [Docker run](https://docs.docker.com/reference/cli/docker/container/run/)
+- [k6 custom summaries](https://grafana.com/docs/k6/latest/results-output/end-of-test/custom-summary/)
 
-### 1. Build the reliable runner
+[MIT](LICENSE). Copyright © 2026 Andreas Armanious.
 
-- Implement config validation, health readiness, labeled resource lifecycle, cancellation, timeouts, cleanup, and immutable run manifests.
-- Add k6 workload execution and structured metric ingestion.
-- **Exit criterion:** failed and cancelled runs leave no unintended resources and clearly explain their failure stage.
+## Contributing and engineering
 
-### 2. Build comparisons and CI output
+Start with [AGENTS.md](AGENTS.md), the [shared engineering standard](docs/engineering/STANDARD.md), and [tooling decisions](docs/engineering/TOOLING.md). Run `pnpm check`, `pnpm check:ui`, and `pnpm check:security` for the documented PR baseline. Agents submit draft PRs; Andi merges.
 
-- Implement budget matrix evaluation, declared thresholds, repetition policy, and inconclusive outcomes.
-- Export machine-readable results with a stable schema and concise human summaries.
-- **Exit criterion:** identical evidence produces identical decisions and missing evidence cannot silently pass.
+---
 
-### 3. Build the full local UI
-
-- Show baseline/candidate outcomes per budget, with latency/error/memory details and individual repetitions.
-- Provide filters, light/dark themes, accessible chart alternatives, cancellation, and report export.
-- **Exit criterion:** every matrix cell links to the measurements and policy behind it.
-
-### 4. Release and validate on real services
-
-- Publish checksummed binaries, example workloads, supported platform documentation, and CI recipes.
-- Trial on services in at least two implementation languages.
-- Add workload adapters or supporting-service orchestration after the HTTP/k6 path is dependable.
-
-## Testing strategy
-
-Test lifecycle failures, unready services, metric gaps, malformed load results, unavailable cgroups, image failures, host noise, Docker Desktop metadata, OOM attribution, and cancellation. Use controlled regression fixtures for the measurement engine and browser tests for matrix-to-evidence navigation. Keep actual benchmark trials separate from ordinary unit-test CI.
-
-## Existing tools and differentiation
-
-Docker already enforces resource constraints; k6 already generates load and evaluates thresholds. Kubernetes tools including Kruize and Goldilocks address resource optimization and recommendations. Headroom should focus on a developer-controlled, before/after release comparison under explicit budgets, with low setup effort and inspectable trial evidence.
-
-- [Docker: resource constraints](https://docs.docker.com/engine/containers/resource_constraints/)
-- [k6: thresholds](https://grafana.com/docs/k6/latest/using-k6/thresholds/)
-- [Kruize Autotune](https://github.com/kruize/autotune)
-- [Goldilocks](https://github.com/FairwindsOps/goldilocks)
-
-## Non-goals for the first release
-
-- Automatically changing production resource limits or cloud infrastructure.
-- Replacing observability, profiling, or all load-testing platforms.
-- Estimating cloud bills from laptop measurements.
-- Claiming general capacity from one workload or one hardware configuration.
-- Executing untrusted images safely without an appropriate isolation environment.
-
-## Contribution and privacy
-
-Useful contributions include reproducible workloads, controlled regressions, engine compatibility reports, and examples of actionable release findings. Keep secrets out of image arguments, workload scripts, exported logs, and reports. Never run measurements against production by default.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+<p align="center">Made with ♥ by <a href="https://github.com/straumandi"><strong>Andreas Armanious</strong></a><br/><sub>Independent developer tools. Built with care.</sub></p>

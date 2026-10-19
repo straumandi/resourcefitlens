@@ -1,0 +1,355 @@
+use anyhow::{Result, ensure};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::BTreeSet;
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Policy {
+    pub min_valid_trials: usize,
+    pub allowed_failures: usize,
+    pub p95_max_ms: f64,
+    pub error_rate_max: f64,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Budget {
+    pub id: String,
+    pub memory_mi_b: u64,
+    pub cpu: f64,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Trial {
+    pub variant: String,
+    pub budget_id: String,
+    pub repetition: usize,
+    pub requests: Option<u64>,
+    pub p95_ms: Option<f64>,
+    pub error_rate: Option<f64>,
+    pub peak_memory_mi_b: Option<f64>,
+    pub oom_killed: Option<bool>,
+    pub exit_code: Option<i32>,
+    pub limits_verified: bool,
+    pub generator_healthy: Option<bool>,
+    pub error: Option<String>,
+    pub evidence: String,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Experiment {
+    pub schema_version: u32,
+    pub name: String,
+    pub source: String,
+    pub workload: String,
+    pub host: String,
+    pub baseline: String,
+    pub candidate: String,
+    pub policy: Policy,
+    pub budgets: Vec<Budget>,
+    pub trials: Vec<Trial>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct EvaluatedTrial {
+    #[serde(flatten)]
+    pub trial: Trial,
+    pub outcome: String,
+    pub reason: String,
+    pub valid: bool,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Group {
+    pub outcome: String,
+    pub valid_trials: usize,
+    pub failed_trials: usize,
+    pub median_trial_p95_ms: Option<f64>,
+    pub trials: Vec<EvaluatedTrial>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Cell {
+    pub budget: Budget,
+    pub baseline: Group,
+    pub candidate: Group,
+    pub outcome: String,
+    pub title: String,
+    pub explanation: String,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Report {
+    pub schema_version: u32,
+    pub product: String,
+    pub experiment: Experiment,
+    pub cells: Vec<Cell>,
+    pub warnings: Vec<String>,
+}
+pub fn validate_policy(p: &Policy) -> Result<()> {
+    ensure!(
+        (1..=30).contains(&p.min_valid_trials) && p.allowed_failures < p.min_valid_trials,
+        "Invalid repetition policy: 1–30 valid trials required, allowed failures must be lower"
+    );
+    ensure!(
+        p.p95_max_ms.is_finite()
+            && p.p95_max_ms > 0.
+            && p.error_rate_max.is_finite()
+            && (0.0..=1.0).contains(&p.error_rate_max),
+        "Invalid latency/error thresholds"
+    );
+    Ok(())
+}
+pub fn validate_budgets(budgets: &[Budget]) -> Result<()> {
+    ensure!(
+        !budgets.is_empty() && budgets.len() <= 24,
+        "Choose 1–24 budgets"
+    );
+    let mut ids = BTreeSet::new();
+    for b in budgets {
+        ensure!(
+            !b.id.is_empty() && b.id.len() < 100 && ids.insert(&b.id),
+            "Budget IDs must be unique and nonempty"
+        );
+        ensure!(
+            b.cpu.is_finite()
+                && b.cpu >= 0.1
+                && b.cpu <= 64.
+                && (16..=1048576).contains(&b.memory_mi_b),
+            "Budget must have 0.1–64 CPUs and 16–1048576 MiB"
+        );
+    }
+    Ok(())
+}
+fn evaluate(t: &Trial, p: &Policy) -> EvaluatedTrial {
+    let (outcome, reason, valid) = if t.error.is_some() {
+        (
+            "invalid",
+            "Setup or collection failed; this is not an application regression.",
+            false,
+        )
+    } else if !t.limits_verified {
+        (
+            "inconclusive",
+            "Container CPU/memory enforcement was not verified.",
+            false,
+        )
+    } else if t.generator_healthy != Some(true) {
+        (
+            "inconclusive",
+            "Load-generator health is unavailable or unhealthy.",
+            false,
+        )
+    } else if t.oom_killed == Some(true) {
+        (
+            "oom",
+            "Container state explicitly records OOMKilled=true.",
+            true,
+        )
+    } else if t.exit_code.is_some_and(|x| x != 0) {
+        (
+            "target_failed",
+            "The target exited unsuccessfully. Exit code alone does not establish OOM.",
+            true,
+        )
+    } else if t.oom_killed.is_none() || t.exit_code.is_none() {
+        ("inconclusive", "Final target state is missing.", false)
+    } else if t.requests.unwrap_or(0) == 0 || t.p95_ms.is_none() || t.error_rate.is_none() {
+        (
+            "inconclusive",
+            "Measured request count, latency, or error rate is missing.",
+            false,
+        )
+    } else if t.p95_ms.is_some_and(|n| n > p.p95_max_ms)
+        || t.error_rate.is_some_and(|n| n > p.error_rate_max)
+    {
+        (
+            "threshold_failed",
+            "Measured latency or error rate exceeded the declared absolute threshold.",
+            true,
+        )
+    } else {
+        (
+            "pass",
+            "Measured thresholds passed for this repetition and tested workload.",
+            true,
+        )
+    };
+    EvaluatedTrial {
+        trial: t.clone(),
+        outcome: outcome.into(),
+        reason: reason.into(),
+        valid,
+    }
+}
+fn group(trials: Vec<EvaluatedTrial>, p: &Policy) -> Group {
+    let valid_trials = trials.iter().filter(|t| t.valid).count();
+    let failed_trials = trials
+        .iter()
+        .filter(|t| t.valid && t.outcome != "pass")
+        .count();
+    let mut p95: Vec<_> = trials
+        .iter()
+        .filter(|t| t.valid)
+        .filter_map(|t| t.trial.p95_ms)
+        .collect();
+    p95.sort_by(f64::total_cmp);
+    let median_trial_p95_ms = if p95.is_empty() {
+        None
+    } else {
+        Some((p95[(p95.len() - 1) / 2] + p95[p95.len() / 2]) / 2.)
+    };
+    let outcome = if valid_trials < p.min_valid_trials {
+        "inconclusive"
+    } else if failed_trials > p.allowed_failures {
+        "fail"
+    } else {
+        "pass"
+    };
+    Group {
+        outcome: outcome.into(),
+        valid_trials,
+        failed_trials,
+        median_trial_p95_ms,
+        trials,
+    }
+}
+pub fn analyze(value: Value) -> Result<Report> {
+    let e: Experiment = serde_json::from_value(value)?;
+    ensure!(e.schema_version == 1, "Unsupported experiment schema");
+    validate_policy(&e.policy)?;
+    validate_budgets(&e.budgets)?;
+    ensure!(e.trials.len() <= 1440, "Too many trials");
+    let mut identities = BTreeSet::new();
+    for t in &e.trials {
+        ensure!(
+            ["baseline", "candidate"].contains(&t.variant.as_str())
+                && e.budgets.iter().any(|b| b.id == t.budget_id)
+                && (1..=30).contains(&t.repetition),
+            "Unknown variant/budget or invalid repetition"
+        );
+        ensure!(
+            identities.insert((&t.variant, &t.budget_id, t.repetition)),
+            "Duplicate variant/budget/repetition"
+        );
+        ensure!(
+            t.p95_ms.is_none_or(|v| v.is_finite() && v >= 0.)
+                && t.peak_memory_mi_b.is_none_or(|v| v.is_finite() && v >= 0.)
+                && t.error_rate
+                    .is_none_or(|v| v.is_finite() && (0.0..=1.0).contains(&v)),
+            "Metrics must be finite and in range"
+        );
+    }
+    let cells=e.budgets.iter().map(|budget|{let for_variant=|v:&str|group(e.trials.iter().filter(|t|t.budget_id==budget.id&&t.variant==v).map(|t|evaluate(t,&e.policy)).collect(),&e.policy);let baseline=for_variant("baseline");let candidate=for_variant("candidate");let(outcome,title,explanation)=match(baseline.outcome.as_str(),candidate.outcome.as_str()){
+ ("pass","fail")=>("regression","The candidate fails this tested budget.","The baseline passed the declared repetition policy; the candidate did not. Inspect individual trials and termination evidence before changing deployment limits."),
+ ("fail","pass")=>("improved","The candidate passes where the baseline failed.","Only the candidate passed the declared policy at this tested budget and workload."),
+ ("pass","pass")=>("stable","Both versions pass this tested budget.","Both met the configured policy. This does not prove statistical equivalence or production capacity."),
+ ("fail","fail")=>("both_fail","Both versions fail this tested budget.","The baseline already failed. These observations do not establish a newly introduced failure."),
+ _=>("inconclusive","There is not enough valid evidence.","One or both versions lack the required number of valid repetitions. Missing metrics, unknown limits, or generator issues cannot silently pass.")};Cell{budget:budget.clone(),baseline,candidate,outcome:outcome.into(),title:title.into(),explanation:explanation.into()}}).collect();
+    let mut warnings=vec!["Results apply only to the recorded workload, host, and tested limits. They are not a production sizing recommendation.".into(),"Median of per-trial p95 values is not a pooled request percentile. Sampled memory can miss short peaks; no time-savings or statistical-significance claim is made.".into(),"Imported evidence assertions are supplied by the capture producer; the analyzer cannot independently verify past enforcement or host interference.".into()];
+    if e.source.contains("illustrative") {
+        warnings.insert(0,"Illustrative sample, not benchmark measurements. No Docker experiment was run to create this sample.".into());
+    }
+    Ok(Report {
+        schema_version: 1,
+        product: "ResourceFitLens".into(),
+        experiment: e,
+        cells,
+        warnings,
+    })
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn p() -> Policy {
+        Policy {
+            min_valid_trials: 1,
+            allowed_failures: 0,
+            p95_max_ms: 300.,
+            error_rate_max: 0.01,
+        }
+    }
+    fn t() -> Trial {
+        Trial {
+            variant: "candidate".into(),
+            budget_id: "small".into(),
+            repetition: 1,
+            requests: Some(100),
+            p95_ms: Some(50.),
+            error_rate: Some(0.),
+            peak_memory_mi_b: None,
+            oom_killed: Some(false),
+            exit_code: Some(0),
+            limits_verified: true,
+            generator_healthy: Some(true),
+            error: None,
+            evidence: "fixture".into(),
+        }
+    }
+    #[test]
+    fn missing_data_cannot_pass() {
+        let mut t = t();
+        t.p95_ms = None;
+        assert!(!evaluate(&t, &p()).valid);
+        t.p95_ms = Some(10.);
+        t.requests = Some(0);
+        assert!(!evaluate(&t, &p()).valid);
+    }
+    #[test]
+    fn exit_137_does_not_prove_oom() {
+        let mut t = t();
+        t.exit_code = Some(137);
+        assert_eq!(evaluate(&t, &p()).outcome, "target_failed");
+        t.oom_killed = Some(true);
+        assert_eq!(evaluate(&t, &p()).outcome, "oom");
+    }
+    #[test]
+    fn enforcement_and_generator_are_required() {
+        let mut t = t();
+        t.limits_verified = false;
+        assert!(!evaluate(&t, &p()).valid);
+        t.limits_verified = true;
+        t.generator_healthy = None;
+        assert!(!evaluate(&t, &p()).valid);
+    }
+    #[test]
+    fn median_is_not_mean() {
+        let p = p();
+        let ts = [10., 20., 300.]
+            .into_iter()
+            .map(|n| {
+                let mut t = t();
+                t.p95_ms = Some(n);
+                evaluate(&t, &p)
+            })
+            .collect();
+        assert_eq!(group(ts, &p).median_trial_p95_ms, Some(20.));
+    }
+    #[test]
+    fn min_valid_trials_is_enforced() {
+        let mut p = p();
+        p.min_valid_trials = 3;
+        assert_eq!(group(vec![evaluate(&t(), &p)], &p).outcome, "inconclusive");
+    }
+    #[test]
+    fn invalid_policy_is_rejected() {
+        let mut p = p();
+        p.allowed_failures = 1;
+        assert!(validate_policy(&p).is_err());
+    }
+    #[test]
+    fn both_fail_is_not_a_new_regression() {
+        let mut e: Experiment =
+            serde_json::from_str(include_str!("../../../fixtures/illustrative.json")).unwrap();
+        e.policy.min_valid_trials = 1;
+        for t in &mut e.trials {
+            t.p95_ms = Some(999.);
+            t.oom_killed = Some(false);
+            t.error = None;
+            t.generator_healthy = Some(true);
+            t.limits_verified = true;
+        }
+        let r = analyze(serde_json::to_value(e).unwrap()).unwrap();
+        assert!(r.cells.iter().all(|c| c.outcome == "both_fail"));
+    }
+}
