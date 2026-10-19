@@ -14,7 +14,19 @@ import {
 } from 'lucide-react';
 import sample from '../contracts/demo.json';
 import type { Report, EvaluatedTrial } from '../contracts';
-import { AppHeader, Badge, Export, Import, Copy, useReport, useSearch } from './shared';
+import {
+  AppHeader,
+  Badge,
+  Export,
+  Heading,
+  Import,
+  Copy,
+  plural,
+  useReport,
+  useSearch,
+} from './shared';
+const TABS = ['trials', 'policy'] as const;
+type TabId = (typeof TABS)[number];
 const number = (v: number | null, unit: string) =>
   v === null ? 'Unavailable' : `${Number(v.toFixed(1))}${unit}`;
 const labels: Record<string, string> = {
@@ -47,7 +59,9 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
   const [search, setSearch] = useState('');
   const [variant, setVariant] = useState<'baseline' | 'candidate'>('candidate');
   const [repetition, setRepetition] = useState(1);
-  const [tab, setTab] = useState('trials');
+  const [tab, setTab] = useState<TabId>('trials');
+  // Embedded in the site, the page owns h1 and the section h2; the inspector starts at h3.
+  const level = (n: number) => (embedded ? n + 2 : n);
   const searchRef = useSearch();
   useEffect(() => {
     setSelected(report.cells[0]?.budget.id ?? '');
@@ -85,7 +99,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             <div className="eyebrow">
               RELEASE COMPARISON <span>/</span> RESOURCE BUDGETS
             </div>
-            <h1>What does the next release need?</h1>
+            <Heading level={level(1)}>What does the next release need?</Heading>
             <p>Same workload. Explicit limits. Every trial visible.</p>
           </div>
           <Badge tone={illustrative ? 'warn' : 'accent'}>
@@ -123,7 +137,8 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
           </div>
           <div className="release-meta">
             <Layers size={16} />
-            {report.cells.length} tested budgets <span>·</span> {e.trials.length} recorded trials
+            {plural(report.cells.length, 'tested budget', 'tested budgets')} <span>·</span>{' '}
+            {plural(e.trials.length, 'recorded trial', 'recorded trials')}
           </div>
         </div>
         <div className="experiment-context">
@@ -179,9 +194,11 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             <div className="panel-heading">
               <div>
                 <span className="eyebrow">BUDGET MATRIX</span>
-                <h2>Where behavior changes</h2>
+                <Heading level={level(2)}>Where behavior changes</Heading>
               </div>
-              <Badge>{e.policy.minValidTrials} valid trials required</Badge>
+              <Badge>
+                {plural(e.policy.minValidTrials, 'valid trial', 'valid trials')} required
+              </Badge>
             </div>
             <div className="matrix-controls">
               <div className="filter-row" role="group" aria-label="Budget filter">
@@ -277,7 +294,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
               {!visible.length && (
                 <div className="empty">
                   <Search size={25} />
-                  <h3>No matching budgets</h3>
+                  <Heading level={level(3)}>No matching budgets</Heading>
                   <p>Try all budgets or clear the search.</p>
                   <button
                     className="button"
@@ -294,8 +311,8 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             <div className="policy-strip">
               <ShieldCheck size={16} />
               <span>
-                Policy: p95 ≤ {e.policy.p95MaxMs} ms · errors ≤ {e.policy.errorRateMax * 100}% · ≤
-                {e.policy.allowedFailures} failed trials
+                Policy: p95 ≤ {e.policy.p95MaxMs} ms · errors ≤ {e.policy.errorRateMax * 100}% · ≤{' '}
+                {plural(e.policy.allowedFailures, 'failed trial', 'failed trials')}
               </span>
             </div>
           </section>
@@ -304,34 +321,47 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
               <div className="panel-heading">
                 <div>
                   <span className="eyebrow">SELECTED BUDGET</span>
-                  <h2>
+                  <Heading level={level(2)}>
                     {cell.budget.memoryMiB} MiB <span>/</span> {cell.budget.cpu} CPU
-                  </h2>
+                  </Heading>
                 </div>
                 <Status value={cell.outcome} />
               </div>
               <article className={'finding ' + (cell.outcome === 'stable' ? 'positive' : '')}>
-                <h3>{cell.title}</h3>
+                <Heading level={level(3)}>{cell.title}</Heading>
                 <p>{cell.explanation}</p>
               </article>
               <div className="tabs" role="tablist" aria-label="Budget evidence">
-                {[
-                  ['trials', 'Repetitions'],
-                  ['policy', 'Policy & context'],
-                ].map(([value, label]) => (
+                {(
+                  [
+                    ['trials', 'Repetitions'],
+                    ['policy', 'Policy & context'],
+                  ] as const
+                ).map(([value, label]) => (
                   <button
                     id={`tab-${value}`}
                     key={value}
                     role="tab"
                     aria-selected={tab === value}
                     aria-controls="cell-evidence"
+                    tabIndex={tab === value ? 0 : -1}
                     onClick={() => setTab(value)}
                     onKeyDown={(ev) => {
-                      if (['ArrowLeft', 'ArrowRight'].includes(ev.key)) {
-                        const next = tab === 'trials' ? 'policy' : 'trials';
-                        setTab(next);
-                        document.getElementById('tab-' + next)?.focus();
-                      }
+                      const i = TABS.indexOf(tab);
+                      const next =
+                        ev.key === 'ArrowRight'
+                          ? TABS[(i + 1) % TABS.length]
+                          : ev.key === 'ArrowLeft'
+                            ? TABS[(i - 1 + TABS.length) % TABS.length]
+                            : ev.key === 'Home'
+                              ? TABS[0]
+                              : ev.key === 'End'
+                                ? TABS[TABS.length - 1]
+                                : null;
+                      if (!next) return;
+                      ev.preventDefault();
+                      setTab(next);
+                      document.getElementById('tab-' + next)?.focus();
                     }}
                   >
                     {label}
@@ -369,10 +399,10 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                       ))}
                     </div>
                     {trial ? (
-                      <TrialDetail trial={trial} />
+                      <TrialDetail trial={trial} headingLevel={level(3)} />
                     ) : (
                       <div className="empty">
-                        <h3>No trial evidence</h3>
+                        <Heading level={level(3)}>No trial evidence</Heading>
                         <p>This version has no recorded repetitions for this budget.</p>
                       </div>
                     )}
@@ -382,7 +412,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                   </>
                 ) : (
                   <>
-                    <h3>Transparent decision policy</h3>
+                    <Heading level={level(3)}>Transparent decision policy</Heading>
                     <div className="provenance">
                       <span>Minimum valid trials</span>
                       <strong>{e.policy.minValidTrials}</strong>
@@ -420,11 +450,11 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     </div>
   );
 }
-function TrialDetail({ trial: t }: { trial: EvaluatedTrial }) {
+function TrialDetail({ trial: t, headingLevel }: { trial: EvaluatedTrial; headingLevel: number }) {
   return (
     <div className="trial-detail">
       <div className="trial-title">
-        <h3>Trial {t.repetition} evidence</h3>
+        <Heading level={headingLevel}>Trial {t.repetition} evidence</Heading>
         <Badge tone={t.valid ? 'accent' : 'warn'}>
           {t.valid ? 'Valid for policy' : 'Not valid for policy'}
         </Badge>

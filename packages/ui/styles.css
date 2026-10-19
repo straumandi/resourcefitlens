@@ -1,5 +1,11 @@
 @import 'tailwindcss';
 :root {
+  /* Type scale in rem so text follows the browser's font-size setting. Nothing below 12px. */
+  --text-caption: 0.75rem;
+  --text-meta: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-base: 0.9375rem;
+  --text-md: 1rem;
   font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -112,12 +118,18 @@ svg {
 h1,
 h2,
 h3,
+h4,
+h5,
+h6,
 p {
   margin-top: 0;
 }
 h1,
 h2,
-h3 {
+h3,
+h4,
+h5,
+h6 {
   letter-spacing: -0.035em;
 }
 button {
@@ -125,7 +137,7 @@ button {
   background: none;
 }
 small {
-  font-size: 11px;
+  font-size: var(--text-meta);
 }
 pre {
   background: var(--panel);
@@ -133,7 +145,7 @@ pre {
   border-radius: 10px;
   padding: 16px;
   overflow: auto;
-  font-size: 12px;
+  font-size: var(--text-meta);
   line-height: 1.8;
 }
 .sr-only {
@@ -170,13 +182,13 @@ pre {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  font-size: 19px;
+  font-size: 1.1875rem;
   font-weight: 750;
   letter-spacing: -0.05em;
   white-space: nowrap;
 }
 .preview {
-  font-size: 10px;
+  font-size: var(--text-caption);
   letter-spacing: 0.02em;
   border: 1px solid var(--line);
   border-radius: 5px;
@@ -193,7 +205,7 @@ pre {
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 9px 13px;
-  font-size: 12px;
+  font-size: var(--text-meta);
   font-weight: 650;
   line-height: 1.5;
   background: var(--surface);
@@ -239,7 +251,7 @@ pre {
   border-radius: 5px;
   background: var(--panel);
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--text-meta);
   font-weight: 650;
   border: 1px solid var(--line);
   line-height: 1.3;
@@ -266,7 +278,7 @@ pre {
   border-color: transparent;
 }
 .eyebrow {
-  font-size: 10px;
+  font-size: var(--text-caption);
   font-weight: 700;
   letter-spacing: 0.12em;
   color: var(--faint);
@@ -298,7 +310,7 @@ pre {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
+  font-size: var(--text-meta);
   color: var(--muted);
 }
 .header-actions {
@@ -319,14 +331,14 @@ pre {
   gap: 18px;
   margin-bottom: 25px;
 }
-.workspace-title h1 {
-  font-size: 29px;
+.workspace-title :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1.8125rem;
   font-weight: 650;
   line-height: 1.2;
   margin: 9px 0 8px;
 }
 .workspace-title p {
-  font-size: 12px;
+  font-size: var(--text-meta);
   margin: 0;
 }
 .run-pair {
@@ -345,20 +357,20 @@ pre {
 }
 .run-pair small,
 .release-pair small {
-  font-size: 9px;
+  font-size: var(--text-caption);
   letter-spacing: 0.1em;
   font-weight: 700;
   color: var(--faint);
   grid-column: 1/-1;
 }
 .run-pair code {
-  font-size: 12px;
+  font-size: var(--text-meta);
 }
 .run-pair > svg {
   color: var(--faint);
 }
 .run-pair div > span {
-  font-size: 11px;
+  font-size: var(--text-meta);
   color: var(--muted);
 }
 .run-source {
@@ -369,7 +381,7 @@ pre {
 }
 .run-source small {
   display: block;
-  font-size: 10px;
+  font-size: var(--text-caption);
   margin-top: 4px;
   letter-spacing: 0;
   font-weight: 400;
@@ -397,12 +409,12 @@ pre {
   color: var(--faint);
 }
 .stat-row strong {
-  font-size: 23px;
+  font-size: 1.4375rem;
   font-weight: 600;
   letter-spacing: -0.04em;
 }
 .stat-row span {
-  font-size: 11px;
+  font-size: var(--text-meta);
   color: var(--muted);
 }
 .investigation {
@@ -425,13 +437,13 @@ pre {
   justify-content: space-between;
   padding: 20px 18px 12px;
 }
-.sidebar-heading h2 {
-  font-size: 14px;
+.sidebar-heading :is(h1, h2, h3, h4, h5, h6) {
+  font-size: var(--text-sm);
   margin: 0;
   font-weight: 650;
 }
 .sidebar-heading > span {
-  font-size: 11px;
+  font-size: var(--text-meta);
   color: var(--faint);
 }
 .search {
@@ -453,7 +465,7 @@ pre {
   outline: 0;
   background: transparent;
   color: var(--ink);
-  font-size: 11px;
+  font-size: var(--text-meta);
   line-height: 1.5;
 }
 .search input::placeholder {
@@ -465,7 +477,7 @@ pre {
   outline-offset: 2px;
 }
 kbd {
-  font-size: 9px;
+  font-size: var(--text-caption);
   white-space: nowrap;
 }
 .filter-row {
@@ -478,7 +490,7 @@ kbd {
   margin: 0 14px 14px;
 }
 .filter-row button {
-  font-size: 10px;
+  font-size: var(--text-caption);
   font-weight: 600;
   padding: 6px 8px;
   border: 1px solid transparent;
@@ -524,7 +536,7 @@ kbd {
   color: var(--muted);
 }
 .task-item-top code {
-  font-size: 11px;
+  font-size: var(--text-meta);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -533,12 +545,12 @@ kbd {
   margin-left: auto;
 }
 .task-item strong {
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 .task-item > small {
   display: block;
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--text-caption);
   margin-top: 8px;
 }
 .sidebar-note {
@@ -550,7 +562,7 @@ kbd {
   margin-top: 14px;
 }
 .sidebar-note p {
-  font-size: 10px;
+  font-size: var(--text-caption);
   margin: 0;
   line-height: 1.7;
 }
@@ -564,8 +576,8 @@ kbd {
   justify-content: space-between;
   gap: 14px;
 }
-.detail-heading h2 {
-  font-size: 19px;
+.detail-heading :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1.1875rem;
   margin: 6px 0 0;
   font-weight: 650;
   overflow-wrap: anywhere;
@@ -583,14 +595,14 @@ kbd {
   align-items: center;
 }
 .outcome-pair small {
-  font-size: 9px;
+  font-size: var(--text-caption);
   font-weight: 650;
   color: var(--faint);
   letter-spacing: 0.07em;
   grid-column: 1/-1;
 }
 .outcome-pair code {
-  font-size: 10px;
+  font-size: var(--text-caption);
   color: var(--muted);
 }
 .outcome-pair > svg {
@@ -603,14 +615,14 @@ kbd {
   flex-wrap: wrap;
   margin-left: auto;
   max-width: 130px;
-  font-size: 11px;
+  font-size: var(--text-meta);
   color: var(--muted);
 }
 .duration small {
   display: block;
   width: 100%;
   font-weight: 400;
-  font-size: 9px;
+  font-size: var(--text-caption);
   letter-spacing: 0;
 }
 .finding {
@@ -627,17 +639,17 @@ kbd {
   gap: 10px;
 }
 .rule {
-  font: 10px monospace;
+  font: var(--text-caption) monospace;
   color: var(--accent);
 }
-.finding h3 {
-  font-size: 20px;
+.finding :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1.25rem;
   margin: 13px 0 9px;
   line-height: 1.3;
   font-weight: 600;
 }
 .finding p {
-  font-size: 12px;
+  font-size: var(--text-meta);
   margin-bottom: 0;
 }
 .finding.positive {
@@ -651,7 +663,7 @@ kbd {
 }
 summary {
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--text-meta);
   font-weight: 600;
   line-height: 1.5;
 }
@@ -666,7 +678,7 @@ summary {
 }
 .tabs button {
   padding: 10px 0 12px;
-  font-size: 11px;
+  font-size: var(--text-meta);
   color: var(--muted);
   border-bottom: 2px solid transparent;
 }
@@ -686,7 +698,7 @@ summary {
   margin-bottom: 14px;
 }
 .panel-intro p {
-  font-size: 11px;
+  font-size: var(--text-meta);
   margin: 0;
 }
 .diff-list {
@@ -706,13 +718,13 @@ summary {
   background: var(--panel);
 }
 .diff-item > div:first-child > code {
-  font-size: 11px;
+  font-size: var(--text-meta);
   overflow-wrap: anywhere;
   min-width: 0;
 }
 .diff-item .badge {
   margin-left: auto;
-  font-size: 9px;
+  font-size: var(--text-caption);
 }
 .diff-values {
   display: flex;
@@ -727,12 +739,12 @@ summary {
 .diff-values small {
   display: block;
   color: var(--faint);
-  font-size: 8px;
+  font-size: var(--text-caption);
   letter-spacing: 0.1em;
   margin-bottom: 7px;
 }
 .diff-values code {
-  font-size: 11px;
+  font-size: var(--text-meta);
   overflow-wrap: anywhere;
 }
 .diff-values > span:first-child code {
@@ -756,7 +768,7 @@ summary {
   text-align: left;
 }
 .dependency-link code {
-  font-size: 11px;
+  font-size: var(--text-meta);
   overflow-wrap: anywhere;
   min-width: 0;
 }
@@ -770,7 +782,7 @@ summary {
   padding: 18px 0;
   border-bottom: 1px solid var(--line);
   margin-bottom: 17px;
-  font-size: 11px;
+  font-size: var(--text-meta);
 }
 .provenance span {
   color: var(--muted);
@@ -783,18 +795,18 @@ summary {
   display: flex;
   align-items: flex-start;
   gap: 9px;
-  font-size: 11px;
+  font-size: var(--text-meta);
 }
 .limit svg {
   color: var(--faint);
   margin-top: 3px;
 }
-.evidence-panel > h3 {
-  font-size: 14px;
+.evidence-panel > :is(h1, h2, h3, h4, h5, h6) {
+  font-size: var(--text-sm);
   margin-top: 24px;
 }
 .evidence-panel > p {
-  font-size: 12px;
+  font-size: var(--text-meta);
 }
 .empty {
   padding: 30px 16px;
@@ -804,12 +816,12 @@ summary {
 .empty svg {
   margin: 0 auto 10px;
 }
-.empty h3 {
-  font-size: 13px;
+.empty :is(h1, h2, h3, h4, h5, h6) {
+  font-size: var(--text-sm);
   color: var(--ink);
 }
 .empty p {
-  font-size: 11px;
+  font-size: var(--text-meta);
 }
 .empty.small {
   padding: 35px 25px;
@@ -824,7 +836,7 @@ summary {
   justify-content: space-between;
   padding-top: 20px;
   gap: 15px;
-  font-size: 10px;
+  font-size: var(--text-caption);
   color: var(--faint);
 }
 .app-footer > span:first-child {
@@ -862,11 +874,11 @@ summary {
   margin-bottom: 18px;
 }
 .modal h2 {
-  font-size: 21px;
+  font-size: 1.3125rem;
   margin: 0;
 }
 .modal p {
-  font-size: 12px;
+  font-size: var(--text-meta);
 }
 .modal pre {
   white-space: pre-wrap;
@@ -874,11 +886,11 @@ summary {
 }
 .export-code {
   max-height: 35vh;
-  font-size: 10px;
+  font-size: var(--text-caption);
 }
 .file-label {
   display: block;
-  font-size: 12px;
+  font-size: var(--text-meta);
   font-weight: 600;
   margin: 20px 0;
 }
@@ -890,7 +902,7 @@ summary {
   margin-top: 9px;
   border-radius: 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-meta);
 }
 .error-text {
   color: var(--bad);
@@ -899,7 +911,7 @@ summary {
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  font-size: 12px;
+  font-size: var(--text-meta);
 }
 .site {
   overflow: hidden;
@@ -917,7 +929,7 @@ summary {
   display: flex;
   align-items: center;
   gap: 27px;
-  font-size: 12px;
+  font-size: var(--text-meta);
   font-weight: 550;
 }
 .site-nav > div > a {
@@ -939,7 +951,7 @@ summary {
   align-items: center;
 }
 .hero h1 {
-  font-size: clamp(38px, 4.3vw, 64px);
+  font-size: clamp(2.375rem, 4.3vw, 4rem);
   font-weight: 600;
   line-height: 1.08;
   letter-spacing: -0.065em;
@@ -953,11 +965,11 @@ summary {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 9px;
+  font-size: var(--text-caption);
   letter-spacing: 0.12em;
 }
 .hero-copy > p {
-  font-size: 15px;
+  font-size: var(--text-base);
   line-height: 1.8;
   max-width: 510px;
   margin-bottom: 26px;
@@ -971,7 +983,7 @@ summary {
 }
 .hero-note {
   margin-top: 19px;
-  font-size: 10px;
+  font-size: var(--text-caption);
   color: var(--faint);
 }
 .hero-note span {
@@ -986,7 +998,7 @@ summary {
   transform: rotate(-1deg);
 }
 .art-label {
-  font-size: 9px;
+  font-size: var(--text-caption);
   letter-spacing: 0.15em;
   color: var(--faint);
   padding-bottom: 22px;
@@ -1001,7 +1013,7 @@ summary {
   background: var(--panel);
 }
 .art-task code {
-  font-size: 11px;
+  font-size: var(--text-meta);
 }
 .art-connector {
   height: 24px;
@@ -1016,21 +1028,21 @@ summary {
   background: var(--accent-soft);
 }
 .art-diff > small {
-  font-size: 8px;
+  font-size: var(--text-caption);
   letter-spacing: 0.13em;
   color: var(--accent);
   display: block;
   margin-bottom: 12px;
 }
 .art-diff > code {
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 .art-diff > div {
   display: flex;
   align-items: center;
   gap: 16px;
   margin-top: 14px;
-  font: 11px monospace;
+  font: var(--text-meta) monospace;
   color: var(--muted);
 }
 .art-diff strong {
@@ -1039,13 +1051,13 @@ summary {
 }
 .art-answer {
   padding: 22px 0 0;
-  font-size: 15px;
+  font-size: var(--text-base);
   font-weight: 600;
   letter-spacing: -0.02em;
 }
 .art-answer small {
   display: block;
-  font-size: 10px;
+  font-size: var(--text-caption);
   font-weight: 400;
   color: var(--faint);
   letter-spacing: 0;
@@ -1062,22 +1074,22 @@ summary {
   gap: 30px;
 }
 .workflow h2 {
-  font-size: 26px;
+  font-size: 1.625rem;
   line-height: 1.2;
   font-weight: 600;
   margin: 12px 0;
 }
 .workflow article > span {
-  font: 11px monospace;
+  font: var(--text-meta) monospace;
   color: var(--accent);
 }
 .workflow h3 {
-  font-size: 15px;
+  font-size: var(--text-base);
   margin: 14px 0 10px;
   font-weight: 650;
 }
 .workflow p {
-  font-size: 12px;
+  font-size: var(--text-meta);
   margin: 0;
 }
 .explorer-section {
@@ -1094,13 +1106,13 @@ summary {
   gap: 35px;
 }
 .section-heading h2 {
-  font-size: 29px;
+  font-size: 1.8125rem;
   font-weight: 600;
   margin: 9px 0 0;
   line-height: 1.2;
 }
 .section-heading > p {
-  font-size: 11px;
+  font-size: var(--text-meta);
   max-width: 290px;
   margin: 0;
 }
@@ -1118,16 +1130,16 @@ summary {
   height: 60px;
 }
 .embedded .app-header > .brand {
-  font-size: 16px;
+  font-size: var(--text-md);
 }
 .embedded > section {
   padding: 25px;
 }
-.embedded .workspace-title h1 {
-  font-size: 24px;
+.embedded .workspace-title :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1.5rem;
 }
 .embedded .header-center {
-  font-size: 10px;
+  font-size: var(--text-caption);
 }
 .embedded .task-detail {
   padding: 20px;
@@ -1144,17 +1156,17 @@ summary {
   padding: 100px 36px;
 }
 .setup h2 {
-  font-size: 37px;
+  font-size: 2.3125rem;
   line-height: 1.15;
   font-weight: 600;
   margin: 15px 0 18px;
   letter-spacing: -0.05em;
 }
 .setup p {
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 .text-link {
-  font-size: 12px;
+  font-size: var(--text-meta);
   color: var(--accent);
   display: inline-flex;
   gap: 7px;
@@ -1183,7 +1195,7 @@ summary {
 }
 .terminal > div small {
   margin-left: auto;
-  font: 10px monospace;
+  font: var(--text-caption) monospace;
   color: var(--faint);
 }
 .terminal pre {
@@ -1191,14 +1203,14 @@ summary {
   background: none;
   margin: 0;
   padding: 27px 25px 20px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   line-height: 2.4;
 }
 .terminal code > span {
   color: var(--accent);
 }
 .terminal > p {
-  font-size: 10px;
+  font-size: var(--text-caption);
   padding: 0 25px 18px;
   margin: 0;
 }
@@ -1208,7 +1220,7 @@ summary {
   padding: 0 36px 100px;
 }
 .faq > h2 {
-  font-size: 28px;
+  font-size: 1.75rem;
   font-weight: 600;
   margin-bottom: 29px;
 }
@@ -1217,11 +1229,11 @@ summary {
   padding: 20px 0;
 }
 .faq summary {
-  font-size: 14px;
+  font-size: var(--text-sm);
   letter-spacing: -0.015em;
 }
 .faq p {
-  font-size: 13px;
+  font-size: var(--text-sm);
   margin: 13px 0 0;
   max-width: 780px;
 }
@@ -1236,14 +1248,14 @@ summary {
   margin: auto;
 }
 .site footer p {
-  font-size: 11px;
+  font-size: var(--text-meta);
   margin: 0;
 }
 .site footer > a:last-child {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: var(--text-meta);
 }
 .sample-notice {
   display: flex;
@@ -1253,7 +1265,7 @@ summary {
   border: 1px solid var(--line);
   color: var(--warn);
   padding: 11px 15px;
-  font-size: 11px;
+  font-size: var(--text-meta);
   border-radius: 8px;
   margin-bottom: 18px;
 }
@@ -1274,7 +1286,7 @@ summary {
   margin-bottom: 8px;
 }
 .release-pair code {
-  font-size: 12px;
+  font-size: var(--text-meta);
   overflow-wrap: anywhere;
 }
 .release-pair > svg {
@@ -1282,7 +1294,7 @@ summary {
 }
 .release-meta {
   margin-left: auto;
-  font-size: 11px;
+  font-size: var(--text-meta);
   color: var(--muted);
   display: flex;
   align-items: center;
@@ -1304,12 +1316,12 @@ summary {
   gap: 10px;
   align-items: center;
   flex: 1;
-  font-size: 11px;
+  font-size: var(--text-meta);
   line-height: 1.5;
 }
 .experiment-context small {
   display: block;
-  font-size: 8px;
+  font-size: var(--text-caption);
   letter-spacing: 0.12em;
   margin-bottom: 4px;
   color: var(--faint);
@@ -1330,18 +1342,18 @@ summary {
   background: var(--surface);
 }
 .summary-number {
-  font-size: 31px;
+  font-size: 1.9375rem;
   letter-spacing: -0.06em;
   font-weight: 550;
 }
 .resourcefitlens-summary strong {
   display: block;
-  font-size: 12px;
+  font-size: var(--text-meta);
   font-weight: 600;
 }
 .resourcefitlens-summary small {
   display: block;
-  font-size: 10px;
+  font-size: var(--text-caption);
   color: var(--muted);
   margin-top: 5px;
 }
@@ -1370,12 +1382,12 @@ summary {
   gap: 15px;
   padding: 22px;
 }
-.panel-heading h2 {
-  font-size: 19px;
+.panel-heading :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1.1875rem;
   font-weight: 600;
   margin: 8px 0 0;
 }
-.panel-heading h2 > span {
+.panel-heading :is(h1, h2, h3, h4, h5, h6) > span {
   color: var(--faint);
   font-weight: 400;
   padding: 0 3px;
@@ -1406,11 +1418,11 @@ summary {
 .budget-table td {
   padding: 16px 12px;
   border-top: 1px solid var(--line);
-  font-size: 11px;
+  font-size: var(--text-meta);
   vertical-align: middle;
 }
 .budget-table thead th {
-  font-size: 9px;
+  font-size: var(--text-caption);
   letter-spacing: 0.03em;
   color: var(--faint);
   font-weight: 600;
@@ -1440,31 +1452,31 @@ summary {
   white-space: nowrap;
 }
 .budget-table tbody th > button > span:last-child {
-  font-size: 10px;
+  font-size: var(--text-caption);
   color: var(--muted);
   padding-left: 22px;
   margin-top: 7px;
   justify-content: space-between;
 }
 .budget-table strong {
-  font-size: 14px;
+  font-size: var(--text-sm);
   font-weight: 550;
   letter-spacing: -0.025em;
 }
 .budget-table strong small {
-  font-size: 10px;
+  font-size: var(--text-caption);
   color: var(--muted);
   font-weight: 400;
 }
 .budget-table td > small {
   display: block;
-  font: 10px monospace;
+  font: var(--text-caption) monospace;
   color: var(--muted);
   margin-top: 9px;
   white-space: nowrap;
 }
 .budget-table td > small > span {
-  font: 8px sans-serif;
+  font: var(--text-caption) sans-serif;
   display: block;
   margin-top: 4px;
   color: var(--faint);
@@ -1486,7 +1498,7 @@ summary {
   align-items: flex-start;
   gap: 8px;
   padding: 16px 20px;
-  font-size: 10px;
+  font-size: var(--text-caption);
   color: var(--muted);
   border-top: 1px solid var(--line);
   line-height: 1.5;
@@ -1501,19 +1513,19 @@ summary {
   padding: 16px;
   margin-bottom: 13px;
 }
-.cell-panel .finding h3 {
-  font-size: 16px;
+.cell-panel .finding :is(h1, h2, h3, h4, h5, h6) {
+  font-size: var(--text-md);
   margin: 0 0 8px;
 }
 .cell-panel .finding p {
-  font-size: 11px;
+  font-size: var(--text-meta);
   line-height: 1.7;
 }
 .cell-panel .tabs {
   margin-bottom: 15px;
 }
 .cell-panel .tabs button {
-  font-size: 11px;
+  font-size: var(--text-meta);
 }
 .variant-select {
   display: grid;
@@ -1529,7 +1541,7 @@ summary {
   justify-content: space-between;
   align-items: center;
   gap: 7px;
-  font-size: 11px;
+  font-size: var(--text-meta);
   padding: 7px 8px;
   border: 1px solid transparent;
   border-radius: 5px;
@@ -1540,7 +1552,7 @@ summary {
 }
 .variant-select .badge {
   padding: 3px 5px;
-  font-size: 9px;
+  font-size: var(--text-caption);
 }
 .trial-buttons {
   display: grid;
@@ -1556,14 +1568,14 @@ summary {
   flex-direction: column;
   align-items: start;
   gap: 9px;
-  font-size: 10px;
+  font-size: var(--text-caption);
 }
 .trial-buttons > button[aria-pressed='true'] {
   border-color: var(--accent-line);
   background: var(--accent-soft);
 }
 .trial-buttons .badge {
-  font-size: 9px;
+  font-size: var(--text-caption);
   max-width: 100%;
   white-space: normal;
   text-align: left;
@@ -1574,15 +1586,15 @@ summary {
   justify-content: space-between;
   gap: 8px;
 }
-.trial-title h3 {
-  font-size: 13px;
+.trial-title :is(h1, h2, h3, h4, h5, h6) {
+  font-size: var(--text-sm);
   margin: 0;
 }
 .trial-title .badge {
-  font-size: 9px;
+  font-size: var(--text-caption);
 }
 .trial-reason {
-  font-size: 11px;
+  font-size: var(--text-meta);
   margin: 11px 0 15px;
 }
 .metric-grid {
@@ -1597,7 +1609,7 @@ summary {
 }
 .metric-grid small {
   display: block;
-  font-size: 8px;
+  font-size: var(--text-caption);
   letter-spacing: 0.05em;
   color: var(--faint);
   line-height: 1.5;
@@ -1605,7 +1617,7 @@ summary {
   margin-bottom: 9px;
 }
 .metric-grid strong {
-  font: 17px monospace;
+  font: 1.0625rem monospace;
   letter-spacing: -0.05em;
   overflow-wrap: anywhere;
 }
@@ -1615,10 +1627,10 @@ summary {
   border-bottom: 1px solid var(--line);
 }
 .state-evidence summary {
-  font-size: 11px;
+  font-size: var(--text-meta);
 }
 .state-evidence dl {
-  font-size: 10px;
+  font-size: var(--text-caption);
   display: grid;
   gap: 10px;
   margin: 15px 0;
@@ -1636,11 +1648,11 @@ summary {
   font-family: monospace;
 }
 .state-evidence p {
-  font-size: 10px;
+  font-size: var(--text-caption);
   overflow-wrap: anywhere;
 }
-.cell-panel [role='tabpanel'] > h3 {
-  font-size: 14px;
+.cell-panel [role='tabpanel'] > :is(h1, h2, h3, h4, h5, h6) {
+  font-size: var(--text-sm);
 }
 .mini-grid {
   display: grid;
@@ -1648,7 +1660,7 @@ summary {
   align-items: center;
 }
 .mini-grid > span {
-  font-size: 9px;
+  font-size: var(--text-caption);
   color: var(--faint);
   padding: 12px 4px;
 }
@@ -1663,12 +1675,12 @@ summary {
   align-items: center;
 }
 .mini-row code {
-  font-size: 11px;
+  font-size: var(--text-meta);
 }
 .mini-row .badge {
   margin: 0;
   border-radius: 0;
-  font-size: 10px;
+  font-size: var(--text-caption);
   min-height: 52px;
   background: none;
   justify-content: flex-start;
@@ -1679,7 +1691,7 @@ summary {
     grid-template-columns: minmax(0, 1.55fr) minmax(390px, 1fr);
   }
   .task-sidebar {
-    font-size: 14px;
+    font-size: var(--text-sm);
   }
   .task-detail {
     padding: 28px 35px;
@@ -1700,7 +1712,7 @@ summary {
     padding: 0 10px;
   }
   .stat-row span {
-    font-size: 10px;
+    font-size: var(--text-caption);
   }
   .matrix-workspace {
     grid-template-columns: minmax(0, 1.2fr) minmax(330px, 1fr);
@@ -1788,7 +1800,7 @@ summary {
     gap: 45px;
   }
   .hero h1 {
-    font-size: 58px;
+    font-size: 3.625rem;
   }
   .hero-art {
     max-width: 520px;
@@ -1800,13 +1812,13 @@ summary {
     align-items: start;
   }
   .section-heading h2 {
-    font-size: 24px;
+    font-size: 1.5rem;
   }
   .site-nav > div {
     gap: 18px;
   }
   .site-nav > div > a {
-    font-size: 11px;
+    font-size: var(--text-meta);
   }
   .github-link {
     padding-left: 18px;
@@ -1848,20 +1860,20 @@ summary {
   .investigation {
     grid-template-columns: 230px minmax(0, 1fr);
   }
-  .finding h3 {
-    font-size: 18px;
+  .finding :is(h1, h2, h3, h4, h5, h6) {
+    font-size: 1.125rem;
   }
   .tabs {
     gap: 15px;
   }
   .tabs button {
-    font-size: 10px;
+    font-size: var(--text-caption);
   }
   .setup {
     gap: 35px;
   }
   .setup h2 {
-    font-size: 31px;
+    font-size: 1.9375rem;
   }
   .site footer .preview {
     display: none;
@@ -1877,7 +1889,7 @@ summary {
     gap: 10px;
   }
   .app-header .brand {
-    font-size: 17px;
+    font-size: 1.0625rem;
     gap: 6px;
   }
   .app-header .mark {
@@ -1891,7 +1903,7 @@ summary {
     gap: 5px;
   }
   .header-actions > .button {
-    font-size: 10px;
+    font-size: var(--text-caption);
     gap: 6px;
     padding: 8px;
   }
@@ -1910,8 +1922,8 @@ summary {
     align-items: start;
     margin-bottom: 20px;
   }
-  .workspace-title h1 {
-    font-size: 24px;
+  .workspace-title :is(h1, h2, h3, h4, h5, h6) {
+    font-size: 1.5rem;
     max-width: 330px;
     line-height: 1.2;
   }
@@ -1919,11 +1931,11 @@ summary {
     display: none;
   }
   .eyebrow {
-    font-size: 8px;
+    font-size: var(--text-caption);
     letter-spacing: 0.08em;
   }
   .workspace-title p {
-    font-size: 11px;
+    font-size: var(--text-meta);
   }
   .run-pair {
     padding: 15px;
@@ -1937,14 +1949,14 @@ summary {
     flex: 1;
   }
   .run-pair code {
-    font-size: 10px;
+    font-size: var(--text-caption);
     overflow-wrap: anywhere;
   }
   .run-pair div > span {
-    font-size: 9px;
+    font-size: var(--text-caption);
   }
   .run-pair small {
-    font-size: 8px;
+    font-size: var(--text-caption);
   }
   .stat-row {
     grid-template-columns: 1fr 1fr;
@@ -1963,11 +1975,11 @@ summary {
     border: 0;
   }
   .stat-row span {
-    font-size: 10px;
+    font-size: var(--text-caption);
     max-width: 110px;
   }
   .stat-row strong {
-    font-size: 22px;
+    font-size: 1.375rem;
   }
   .stat-row svg {
     width: 16px;
@@ -2008,8 +2020,8 @@ summary {
   .embedded .task-detail {
     padding: 20px 16px;
   }
-  .detail-heading h2 {
-    font-size: 17px;
+  .detail-heading :is(h1, h2, h3, h4, h5, h6) {
+    font-size: 1.0625rem;
   }
   .outcome-pair {
     display: grid;
@@ -2023,33 +2035,33 @@ summary {
     gap: 7px;
   }
   .outcome-pair code {
-    font-size: 9px;
+    font-size: var(--text-caption);
     overflow-wrap: anywhere;
   }
   .outcome-pair .duration {
     grid-column: 1/-1;
     margin-top: 8px;
     justify-content: flex-end;
-    font-size: 10px;
+    font-size: var(--text-caption);
   }
   .finding {
     padding: 16px;
   }
   .finding .rule {
-    font-size: 8px;
+    font-size: var(--text-caption);
   }
-  .finding h3 {
-    font-size: 18px;
+  .finding :is(h1, h2, h3, h4, h5, h6) {
+    font-size: 1.125rem;
   }
   .finding p {
-    font-size: 11px;
+    font-size: var(--text-meta);
   }
   .tabs {
     gap: 19px;
     overflow-x: auto;
   }
   .tabs button {
-    font-size: 10px;
+    font-size: var(--text-caption);
     white-space: nowrap;
   }
   .diff-values {
@@ -2057,20 +2069,20 @@ summary {
     gap: 8px;
   }
   .diff-values code {
-    font-size: 10px;
+    font-size: var(--text-caption);
   }
   .diff-item > div:first-child {
     padding: 11px;
   }
   .diff-item > div:first-child > code {
-    font-size: 10px;
+    font-size: var(--text-caption);
   }
   .diff-item .badge {
-    font-size: 8px;
+    font-size: var(--text-caption);
   }
   .app-footer {
     align-items: start;
-    font-size: 9px;
+    font-size: var(--text-caption);
     flex-direction: column;
     gap: 9px;
   }
@@ -2078,20 +2090,20 @@ summary {
     line-height: 1.6;
   }
   .provenance {
-    font-size: 10px;
+    font-size: var(--text-caption);
     gap: 12px;
   }
   .dependency-link {
     flex-wrap: wrap;
   }
   .dependency-link .badge {
-    font-size: 8px;
+    font-size: var(--text-caption);
   }
   .site-nav {
     padding: 22px;
   }
   .site-nav .brand {
-    font-size: 18px;
+    font-size: 1.125rem;
   }
   .site-nav .preview {
     display: none;
@@ -2105,27 +2117,27 @@ summary {
   .site-nav .github-link {
     padding-left: 0;
     border: 0;
-    font-size: 11px;
+    font-size: var(--text-meta);
   }
   .hero {
     padding: 40px 24px 60px;
     gap: 35px;
   }
   .hero h1 {
-    font-size: 46px;
+    font-size: 2.875rem;
     margin: 22px 0;
   }
   .hero-copy > p {
-    font-size: 14px;
+    font-size: var(--text-sm);
   }
   .hero .eyebrow {
-    font-size: 8px;
+    font-size: var(--text-caption);
   }
   .hero-note {
-    font-size: 9px;
+    font-size: var(--text-caption);
   }
   .hero-actions .button {
-    font-size: 11px;
+    font-size: var(--text-meta);
     padding: 11px 14px;
   }
   .hero-art {
@@ -2136,13 +2148,13 @@ summary {
     gap: 9px;
   }
   .art-task code {
-    font-size: 10px;
+    font-size: var(--text-caption);
   }
   .art-label {
-    font-size: 8px;
+    font-size: var(--text-caption);
   }
   .art-answer {
-    font-size: 14px;
+    font-size: var(--text-sm);
   }
   .workflow {
     padding: 35px 24px 45px;
@@ -2153,7 +2165,7 @@ summary {
     grid-column: auto;
   }
   .workflow h2 {
-    font-size: 27px;
+    font-size: 1.6875rem;
   }
   .workflow article {
     position: relative;
@@ -2168,7 +2180,7 @@ summary {
     margin-top: 0;
   }
   .workflow p {
-    font-size: 12px;
+    font-size: var(--text-meta);
   }
   .explorer-section {
     padding: 48px 14px;
@@ -2180,10 +2192,10 @@ summary {
     padding: 0 10px;
   }
   .section-heading h2 {
-    font-size: 25px;
+    font-size: 1.5625rem;
   }
   .section-heading > p {
-    font-size: 10px;
+    font-size: var(--text-caption);
     max-width: none;
   }
   .embedded .app-header {
@@ -2191,7 +2203,7 @@ summary {
     height: 56px;
   }
   .embedded .app-header .brand {
-    font-size: 15px;
+    font-size: var(--text-base);
   }
   .embedded .app-header .mark {
     width: 21px;
@@ -2208,8 +2220,8 @@ summary {
   .embedded > section {
     padding: 20px 12px;
   }
-  .embedded .workspace-title h1 {
-    font-size: 22px;
+  .embedded .workspace-title :is(h1, h2, h3, h4, h5, h6) {
+    font-size: 1.375rem;
   }
   .embedded .stat-row span {
     max-width: 90px;
@@ -2220,43 +2232,43 @@ summary {
     gap: 30px;
   }
   .setup h2 {
-    font-size: 34px;
+    font-size: 2.125rem;
   }
   .terminal pre {
-    font-size: 12px;
+    font-size: var(--text-meta);
     padding: 20px;
   }
   .terminal > p {
     padding: 0 20px 18px;
-    font-size: 9px;
+    font-size: var(--text-caption);
   }
   .faq {
     padding: 0 24px 60px;
   }
   .faq > h2 {
-    font-size: 26px;
+    font-size: 1.625rem;
   }
   .faq summary {
-    font-size: 13px;
+    font-size: var(--text-sm);
   }
   .faq p {
-    font-size: 12px;
+    font-size: var(--text-meta);
   }
   .site footer {
     padding: 25px 24px;
     gap: 12px;
   }
   .site footer .brand {
-    font-size: 16px;
+    font-size: var(--text-md);
   }
   .site footer .mark {
     width: 23px;
   }
   .site footer > a:last-child {
-    font-size: 10px;
+    font-size: var(--text-caption);
   }
   .sample-notice {
-    font-size: 10px;
+    font-size: var(--text-caption);
     align-items: start;
     line-height: 1.6;
     padding: 12px;
@@ -2267,10 +2279,10 @@ summary {
     align-items: center;
   }
   .release-pair code {
-    font-size: 10px;
+    font-size: var(--text-caption);
   }
   .release-pair small {
-    font-size: 8px;
+    font-size: var(--text-caption);
   }
   .release-pair > div:not(.release-meta) {
     flex: 1;
@@ -2281,7 +2293,7 @@ summary {
     padding: 17px 0;
   }
   .experiment-context > div {
-    font-size: 10px;
+    font-size: var(--text-caption);
   }
   .resourcefitlens-summary {
     grid-template-columns: 1fr;
@@ -2293,13 +2305,13 @@ summary {
     gap: 13px;
   }
   .summary-number {
-    font-size: 27px;
+    font-size: 1.6875rem;
   }
   .resourcefitlens-summary strong {
-    font-size: 12px;
+    font-size: var(--text-meta);
   }
   .resourcefitlens-summary small {
-    font-size: 9px;
+    font-size: var(--text-caption);
     margin-top: 3px;
   }
   .resourcefitlens-summary svg {
@@ -2313,11 +2325,11 @@ summary {
     gap: 10px;
     flex-wrap: wrap;
   }
-  .panel-heading h2 {
-    font-size: 18px;
+  .panel-heading :is(h1, h2, h3, h4, h5, h6) {
+    font-size: 1.125rem;
   }
   .panel-heading > .badge {
-    font-size: 8px;
+    font-size: var(--text-caption);
   }
   .matrix-controls {
     padding: 0 11px 13px;
@@ -2325,7 +2337,7 @@ summary {
     flex-wrap: wrap;
   }
   .matrix-controls .filter-row button {
-    font-size: 9px;
+    font-size: var(--text-caption);
     padding: 6px;
   }
   .search.compact {
@@ -2340,17 +2352,17 @@ summary {
     padding-left: 12px;
   }
   .budget-table thead th {
-    font-size: 8px;
+    font-size: var(--text-caption);
   }
   .budget-table td:last-child,
   .budget-table th:last-child {
     padding-right: 10px;
   }
   .budget-table strong {
-    font-size: 13px;
+    font-size: var(--text-sm);
   }
   .budget-table strong small {
-    font-size: 8px;
+    font-size: var(--text-caption);
   }
   .budget-table tbody th > button > span:first-child {
     gap: 4px;
@@ -2359,37 +2371,37 @@ summary {
     width: 13px;
   }
   .budget-table tbody th > button > span:last-child {
-    font-size: 9px;
+    font-size: var(--text-caption);
     padding-left: 17px;
   }
   .budget-table td .badge {
-    font-size: 8px;
+    font-size: var(--text-caption);
     padding: 4px;
   }
   .budget-table td > small {
-    font-size: 9px;
+    font-size: var(--text-caption);
     white-space: normal;
     line-height: 1.4;
   }
   .budget-table td > small > span {
-    font-size: 7px;
+    font-size: 0.4375rem;
   }
   .policy-strip {
     padding: 14px 12px;
-    font-size: 9px;
+    font-size: var(--text-caption);
   }
   .cell-panel {
     padding: 0 15px 17px;
   }
-  .cell-panel .panel-heading h2 {
-    font-size: 19px;
+  .cell-panel .panel-heading :is(h1, h2, h3, h4, h5, h6) {
+    font-size: 1.1875rem;
   }
   .metric-grid,
   .embedded .metric-grid {
     grid-template-columns: 1fr 1fr;
   }
   .metric-grid strong {
-    font-size: 17px;
+    font-size: 1.0625rem;
   }
   .trial-buttons > button,
   .embedded .trial-buttons > button {
@@ -2398,19 +2410,19 @@ summary {
     gap: 8px;
   }
   .variant-select > button {
-    font-size: 10px;
+    font-size: var(--text-caption);
   }
-  .trial-title h3 {
-    font-size: 12px;
+  .trial-title :is(h1, h2, h3, h4, h5, h6) {
+    font-size: var(--text-meta);
   }
   .mini-grid > span {
-    font-size: 8px;
+    font-size: var(--text-caption);
   }
   .mini-row code {
-    font-size: 10px;
+    font-size: var(--text-caption);
   }
   .mini-row .badge {
-    font-size: 9px;
+    font-size: var(--text-caption);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2474,7 +2486,7 @@ summary {
   background: var(--bad-bg);
   border-color: var(--line);
 }
-.resourcefitlens-app .workspace-title h1 {
+.resourcefitlens-app .workspace-title :is(h1, h2, h3, h4, h5, h6) {
   font-weight: 550;
 }
 .resourcefitlens-app .summary-number {
@@ -2497,4 +2509,29 @@ summary {
     width: 15px;
     height: 15px;
   }
+}
+
+/* Accessibility baseline: interactive targets are at least 24×24 CSS px (WCAG 2.2, 2.5.8). */
+.site-nav a,
+.text-link,
+.github-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
+}
+summary {
+  padding-block: 0.3rem;
+}
+.search input {
+  min-height: 1.5rem;
+}
+.filter-row button,
+[role='tab'] {
+  min-height: 2rem;
+}
+/* Theme changes apply instantly so text and surfaces never mix two palettes. */
+:root[data-theme-switching] *,
+:root[data-theme-switching] *::before,
+:root[data-theme-switching] *::after {
+  transition: none !important;
 }

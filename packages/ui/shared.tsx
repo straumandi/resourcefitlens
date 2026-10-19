@@ -13,6 +13,7 @@ import {
   Command,
   ArrowRight,
 } from 'lucide-react';
+import { setTheme, useTheme } from './theme';
 export const PRODUCT = 'ResourceFitLens';
 export const SLUG: string = 'resourcefitlens';
 const REPOSITORY_SLUG = SLUG;
@@ -46,28 +47,33 @@ export function Brand() {
   );
 }
 export function Theme() {
-  const [theme, setTheme] = useState(() => localStorage.getItem(SLUG + '-theme') ?? 'dark');
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    localStorage.setItem(SLUG + '-theme', theme);
-    const sync = () => setTheme(localStorage.getItem(SLUG + '-theme') ?? theme);
-    window.addEventListener(SLUG + '-theme-change', sync);
-    return () => window.removeEventListener(SLUG + '-theme-change', sync);
-  }, [theme]);
+  const theme = useTheme();
   return (
     <button
       className="icon-button"
       aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-      onClick={() => {
-        const next = theme === 'dark' ? 'light' : 'dark';
-        localStorage.setItem(SLUG + '-theme', next);
-        setTheme(next);
-        window.dispatchEvent(new Event(SLUG + '-theme-change'));
-      }}
+      onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
     >
       {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
     </button>
   );
+}
+/** Correct singular/plural for visible counts, e.g. "1 evidence difference". */
+export function plural(n: number, one: string, many: string) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+/** Heading whose level shifts down when the inspector is embedded in a page with its own h1. */
+export function Heading({
+  level,
+  children,
+  className,
+}: {
+  level: number;
+  children: ReactNode;
+  className?: string;
+}) {
+  const Tag = `h${Math.min(Math.max(level, 1), 6)}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+  return <Tag className={className}>{children}</Tag>;
 }
 export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: string }) {
   return <span className={'badge ' + tone}>{children}</span>;
