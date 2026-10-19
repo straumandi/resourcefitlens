@@ -12,6 +12,10 @@ import {
   ShieldCheck,
   Layers,
   Search,
+  Check,
+  X,
+  Minus,
+  ArrowDown,
 } from 'lucide-react';
 import sample from '../contracts/demo.json';
 import type { Report, EvaluatedTrial } from '../contracts';
@@ -50,7 +54,13 @@ const tone = (s: string) =>
       ? 'bad'
       : 'neutral';
 function Status({ value }: { value: string }) {
-  return <Badge tone={tone(value)}>{labels[value] ?? value}</Badge>;
+  const Icon = tone(value) === 'good' ? Check : tone(value) === 'bad' ? X : Minus;
+  return (
+    <Badge tone={tone(value)}>
+      <Icon size={12} aria-hidden="true" />
+      {labels[value] ?? value}
+    </Badge>
+  );
 }
 export function Inspector({ embedded = false }: { embedded?: boolean }) {
   const { report, token, setReport, error, loading } = useReport<Report>(sample as Report);
@@ -194,7 +204,9 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
           <section className="matrix-panel" aria-label="Budget comparison">
             <div className="panel-heading">
               <div>
-                <span className="eyebrow">BUDGET MATRIX</span>
+                <span className="eyebrow">
+                  <span className="step-number">01</span> COMPARE THE BUDGETS
+                </span>
                 <Heading level={level(2)}>Where behavior changes</Heading>
               </div>
               <Badge>
@@ -309,6 +321,14 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                 </div>
               )}
             </div>
+            <p className="matrix-hint">
+              <ArrowRight size={14} /> Scroll across to compare all columns
+            </p>
+            {cell && (
+              <a className="detail-jump" href="#budget-detail">
+                Inspect selected budget evidence <ArrowDown size={15} />
+              </a>
+            )}
             <div className="policy-strip">
               <ShieldCheck size={16} />
               <span>
@@ -318,17 +338,25 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             </div>
           </section>
           {cell && (
-            <aside className="cell-panel" aria-label="Selected budget evidence">
+            <aside
+              id="budget-detail"
+              className="cell-panel"
+              aria-label="Selected budget evidence"
+              tabIndex={-1}
+            >
               <div className="panel-heading">
                 <div>
-                  <span className="eyebrow">SELECTED BUDGET</span>
+                  <span className="eyebrow">
+                    <span className="step-number">02</span> FOLLOW THE EVIDENCE
+                  </span>
                   <Heading level={level(2)}>
                     {cell.budget.memoryMiB} MiB <span>/</span> {cell.budget.cpu} CPU
                   </Heading>
                 </div>
                 <Status value={cell.outcome} />
               </div>
-              <article className={'finding ' + (cell.outcome === 'stable' ? 'positive' : '')}>
+              <article className={'finding ' + tone(cell.outcome)}>
+                <span className="finding-label">COMPARISON FINDING</span>
                 <Heading level={level(3)}>{cell.title}</Heading>
                 <p>{cell.explanation}</p>
               </article>
