@@ -1,0 +1,138 @@
+/* Shared maker signature: inline icons only, no third-party image requests. */
+.creator-credit,
+.site .creator-credit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  min-height: 44px;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 3%, transparent);
+  color: var(--muted);
+  font-size: var(--text-meta, 0.8125rem);
+  font-weight: 450;
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 220ms ease,
+    border-color 220ms ease,
+    color 220ms ease;
+}
+.creator-credit:hover,
+.site .creator-credit:hover {
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: var(--text, var(--ink));
+}
+.creator-credit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.creator-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.creator-credit strong {
+  color: var(--text, var(--ink));
+  font-weight: 650;
+}
+.creator-github {
+  flex: none;
+  color: var(--text, var(--ink));
+}
+.creator-heart {
+  flex: none;
+  color: #e11d2e;
+  fill: currentColor;
+  transform-origin: center;
+  /* Stop within five seconds; sustained motion is user initiated. */
+  animation: creator-heartbeat 2.4s ease-in-out 2;
+}
+:root[data-theme='dark'] .creator-heart {
+  color: #ff3b3b;
+}
+.creator-credit:is(:hover, :focus-visible) .creator-heart {
+  animation: creator-heartbeat 1.5s ease-in-out infinite;
+}
+.creator-arrow {
+  flex: none;
+  opacity: 0.65;
+  transition:
+    transform 220ms ease,
+    opacity 220ms ease;
+}
+.creator-credit:is(:hover, :focus-visible) .creator-arrow {
+  transform: translate(2px, -2px);
+  opacity: 1;
+}
+@keyframes creator-heartbeat {
+  0%,
+  32%,
+  60%,
+  100% {
+    transform: scale(1);
+  }
+  12% {
+    transform: scale(1.13);
+  }
+  22% {
+    transform: scale(1.03);
+  }
+  42% {
+    transform: scale(1.08);
+  }
+}
+.creator-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border, var(--line));
+}
+.creator-strip-note {
+  color: var(--muted);
+  font-size: var(--text-meta, 0.8125rem);
+}
+.app-footer:has(.creator-credit) {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+.app-footer .creator-credit {
+  margin-inline-start: auto;
+}
+@media (max-width: 600px) {
+  .creator-strip {
+    justify-content: center;
+    padding: 16px;
+  }
+  .creator-strip-note {
+    flex-basis: 100%;
+    text-align: center;
+  }
+  .app-footer .creator-credit {
+    margin-inline-start: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .creator-credit,
+  .site .creator-credit,
+  .creator-arrow {
+    transition: none;
+  }
+  .creator-heart,
+  .creator-credit:is(:hover, :focus-visible) .creator-heart {
+    animation: none;
+    transform: none;
+  }
+  .creator-credit:is(:hover, :focus-visible) .creator-arrow {
+    transform: none;
+  }
+}

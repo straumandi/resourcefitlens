@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 export async function session() {
-  const child = spawn(path.resolve('target/debug/headroom'), ['demo', '--no-browser'], {
+  const child = spawn(path.resolve('target/debug/resourcefitlens'), ['demo', '--no-browser'], {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let output = '';

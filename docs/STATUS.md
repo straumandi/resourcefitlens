@@ -23,6 +23,6 @@ Local browser checks used Chromium 131 in separate invocations because current P
 
 ## Next
 
-Complete real-engine M0 with controlled fixtures before treating Headroom as a release gate. Then add stronger generator/host validity checks, peak/cgroup observations, supplied workloads, reset/support-service contracts, crash recovery and portable packaging. No production sizing or statistical-significance claim is made.
+Complete real-engine M0 with controlled fixtures before treating ResourceFitLens as a release gate. Then add stronger generator/host validity checks, peak/cgroup observations, supplied workloads, reset/support-service contracts, crash recovery and portable packaging. No production sizing or statistical-significance claim is made.
 
 The repository remains private. The source preview and its PR do not publish Pages.

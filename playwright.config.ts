@@ -1,5 +1,8 @@
 import { defineConfig } from '@playwright/test';
 export default defineConfig({
+  forbidOnly: !!process.env.CI,
+  failOnFlakyTests: !!process.env.CI,
+  retries: 0,
   testDir: './tests/e2e',
   fullyParallel: false,
   workers: 1,
@@ -34,7 +37,7 @@ export default defineConfig({
     },
     {
       command: 'pnpm dev:site --port 5174 --strictPort',
-      url: 'http://127.0.0.1:5174/headroom/',
+      url: 'http://127.0.0.1:5174/resourcefitlens/',
       reuseExistingServer: !process.env.CI,
     },
   ],

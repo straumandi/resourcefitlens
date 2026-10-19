@@ -1,10 +1,10 @@
-# Headroom implementation plan
+# ResourceFitLens implementation plan
 
 Status: the initial evidence-comparison source preview is implemented; the Docker/k6 runner is experimental and awaits real-engine validation. See [STATUS.md](STATUS.md) for exact coverage. This document preserves the broader target; unimplemented commands and endpoints remain proposed.
 
 ## 1. Product contract
 
-Headroom compares two versions of an application under the same declared workload and a matrix of CPU/memory limits. It explains where each version passes, slows down, fails, or has an evidenced out-of-memory termination.
+ResourceFitLens compares two versions of an application under the same declared workload and a matrix of CPU/memory limits. It explains where each version passes, slows down, fails, or has an evidenced out-of-memory termination.
 
 The first complete application includes a Rust CLI/runner, a Docker execution adapter, a k6 workload adapter, a local browser interface, saved reports, and CI decisions. It needs no hosted service, account, or application instrumentation agent.
 
@@ -160,11 +160,11 @@ Proposed commands:
 
 ```sh
 # Intended interface; not implemented
-headroom compare --config headroom.yaml --open
-headroom plan --config headroom.yaml
-headroom inspect run-id
-headroom export run-id --format html --output report.html
-headroom cleanup --run run-id
+resourcefitlens compare --config resourcefitlens.yaml --open
+resourcefitlens plan --config resourcefitlens.yaml
+resourcefitlens inspect run-id
+resourcefitlens export run-id --format html --output report.html
+resourcefitlens cleanup --run run-id
 ```
 
 | Operation     | Proposed local API                  | Behavior                                                          |

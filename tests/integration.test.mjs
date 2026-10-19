@@ -4,14 +4,18 @@ import { spawn, spawnSync } from 'node:child_process';
 import { readFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
-const bin = path.resolve('target/debug/headroom');
+const bin = path.resolve('target/debug/resourcefitlens');
 async function session() {
   const child = spawn(bin, ['demo', '--no-browser'], { stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
+  let errors = '';
+  child.stderr.on('data', (data) => {
+    errors = (errors + data).slice(-16384);
+  });
   const url = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       child.kill('SIGINT');
-      reject(new Error('Session did not start'));
+      reject(new Error(`Session did not start: ${errors}`));
     }, 15000);
     child.stdout.on('data', (data) => {
       output += data;
@@ -24,7 +28,7 @@ async function session() {
     child.on('error', reject);
     child.on('exit', (code) => {
       clearTimeout(timer);
-      reject(new Error(`Session stopped (${code}): ${output}`));
+      reject(new Error(`Session stopped (${code}): ${output}\n${errors}`));
     });
   });
   return {
@@ -68,7 +72,7 @@ test('authenticated local API analyzes evidence and rejects cross-origin imports
     const current = await fetch(origin + '/api/report', { headers });
     assert.equal(current.status, 200);
     const report = await current.json();
-    assert.equal(report.product, 'Headroom');
+    assert.equal(report.product, 'ResourceFitLens');
     assert.ok(!JSON.stringify(report).includes(s.url.hash.slice(9)));
     assert.match(current.headers.get('content-security-policy'), /frame-ancestors 'none'/);
     const payload = JSON.parse(await readFile('fixtures/illustrative.json', 'utf8'));
@@ -106,7 +110,7 @@ test('authenticated local API analyzes evidence and rejects cross-origin imports
   }
 });
 test('portable export escapes imported markup and refuses accidental overwrite', async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'headroom-test-'));
+  const dir = await mkdtemp(path.join(tmpdir(), 'resourcefitlens-test-'));
   try {
     const data = JSON.parse(await readFile('fixtures/illustrative.json', 'utf8'));
     data.name = '<script>bad()</script>';
@@ -131,7 +135,7 @@ test('portable export escapes imported markup and refuses accidental overwrite',
 });
 
 test('plan is side-effect free, runner uses immutable images and cleans only owned resources', async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'headroom-runner-'));
+  const dir = await mkdtemp(path.join(tmpdir(), 'resourcefitlens-runner-'));
   try {
     const { copyFile, chmod } = await import('node:fs/promises');
     const executable = path.join(dir, 'docker');
@@ -141,9 +145,9 @@ test('plan is side-effect free, runner uses immutable images and cleans only own
     const env = {
       ...process.env,
       PATH: dir + path.delimiter + process.env.PATH,
-      HEADROOM_FAKE_STATE: state,
+      RESOURCEFITLENS_FAKE_STATE: state,
     };
-    const plan = JSON.parse(await readFile('fixtures/headroom.plan.json', 'utf8'));
+    const plan = JSON.parse(await readFile('fixtures/resourcefitlens.plan.json', 'utf8'));
     plan.repetitions = 1;
     plan.policy.minValidTrials = 1;
     plan.warmupSeconds = 0;
@@ -179,7 +183,7 @@ test('plan is side-effect free, runner uses immutable images and cleans only own
     assert.ok(!ledger.calls.some((a) => a.includes('prune')));
     const failOut = path.join(dir, 'partial.json');
     const failure = spawnSync(bin, ['run', config, '--output', failOut, '--trust'], {
-      env: { ...env, HEADROOM_FAKE_FAIL: 'measure' },
+      env: { ...env, RESOURCEFITLENS_FAKE_FAIL: 'measure' },
       encoding: 'utf8',
       timeout: 30000,
     });

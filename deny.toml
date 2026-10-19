@@ -1,0 +1,5 @@
+# Advisory policy only. License/source/bans policy requires a separate owner decision.
+[advisories]
+version = 2
+yanked = "deny"
+ignore = []

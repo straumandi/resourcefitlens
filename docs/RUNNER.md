@@ -1,6 +1,6 @@
 # Experimental Docker/k6 adapter
 
-This is an opt-in prototype behind `headroom run ... --trust`. **Real-engine validation is outstanding.** The development environment has no Docker CLI/engine. The automated protocol double checks orchestration behavior, not real enforcement or benchmark quality. Do not use this preview as a production release gate without validating it on your host.
+This is an opt-in prototype behind `resourcefitlens run ... --trust`. **Real-engine validation is outstanding.** The development environment has no Docker CLI/engine. The automated protocol double checks orchestration behavior, not real enforcement or benchmark quality. Do not use this preview as a production release gate without validating it on your host.
 
 ## Supported preview path
 
@@ -10,12 +10,12 @@ The runner requires locally available target images and `grafana/k6:1.0.0`. It d
 
 ```sh
 # Explicitly build/pull only when you intend to run the experiment.
-docker build -t headroom-fixture:baseline --build-arg VARIANT=baseline fixtures/http
-docker build -t headroom-fixture:candidate --build-arg VARIANT=candidate fixtures/http
+docker build -t resourcefitlens-fixture:baseline --build-arg VARIANT=baseline fixtures/http
+docker build -t resourcefitlens-fixture:candidate --build-arg VARIANT=candidate fixtures/http
 docker pull grafana/k6:1.0.0
 
-cargo run -- plan fixtures/headroom.plan.json
-cargo run -- run fixtures/headroom.plan.json --output experiment.json --trust
+cargo run -- plan fixtures/resourcefitlens.plan.json
+cargo run -- run fixtures/resourcefitlens.plan.json --output experiment.json --trust
 cargo run -- compare experiment.json --open
 ```
 
@@ -32,6 +32,8 @@ Commands are invoked as argument arrays, not shell strings, with deadlines and b
 ```sh
 cargo run -- cleanup --ledger experiment.owned.json
 ```
+
+The Docker ownership protocol deliberately retains the internal `headroom-<run-id>-` prefix and `dev.headroom.run` label so earlier crash-recovery ledgers remain recoverable with the renamed CLI. These are stable internal identifiers, not the displayed product name.
 
 Cleanup validates UUID/name scope and matching `dev.headroom.run` labels before removing resources. It never uses global prune. If ownership or engine state is ambiguous, it stops instead of guessing. The cleanup command retains the ledger; a successfully completed runner removes it. Interrupted container-start operations and daemon failures still require real-engine crash/cancellation validation.
 

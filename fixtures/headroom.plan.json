@@ -1,3 +1,0 @@
-{
- "schemaVersion":1,"name":"Local HTTP fixture","baseline":"headroom-fixture:baseline","candidate":"headroom-fixture:candidate","port":3000,"healthPath":"/health","requestPath":"/work","budgets":[{"id":"128-1","memoryMiB":128,"cpu":1.0}],"policy":{"minValidTrials":3,"allowedFailures":0,"p95MaxMs":300,"errorRateMax":0.01},"repetitions":3,"warmupSeconds":2,"durationSeconds":10,"requestsPerSecond":10
-}

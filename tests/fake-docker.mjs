@@ -2,7 +2,7 @@
 // Protocol double, not a Docker engine. Exercises orchestration and ownership, never performance.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 const args = process.argv.slice(2);
-const filename = process.env.HEADROOM_FAKE_STATE;
+const filename = process.env.RESOURCEFITLENS_FAKE_STATE;
 let state = existsSync(filename)
   ? JSON.parse(readFileSync(filename, 'utf8'))
   : { containers: {}, networks: {}, calls: [] };
@@ -13,7 +13,7 @@ const output = (v) => process.stdout.write(typeof v === 'string' ? v : JSON.stri
 if (args[0] === 'image') {
   output(
     args.includes('--format')
-      ? `sha256:${args.includes('headroom-fixture:candidate') ? 'b' : 'a'}`
+      ? `sha256:${args.includes('resourcefitlens-fixture:candidate') ? 'b' : 'a'}`
       : '[]',
   );
 } else if (args[0] === 'info') {
@@ -63,7 +63,7 @@ if (args[0] === 'image') {
   };
   let input = '';
   for await (const chunk of process.stdin) input += chunk;
-  if (process.env.HEADROOM_FAKE_FAIL === 'measure' && flag('--name').endsWith('-measured')) {
+  if (process.env.RESOURCEFITLENS_FAKE_FAIL === 'measure' && flag('--name').endsWith('-measured')) {
     writeFileSync(filename, JSON.stringify(state));
     process.stderr.write('Deliberate generator failure');
     process.exit(1);

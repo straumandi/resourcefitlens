@@ -12,3 +12,6 @@ test-results/
 !.env.example
 .DS_Store
 *.log
+
+# Pinned local verification tools
+.tools/

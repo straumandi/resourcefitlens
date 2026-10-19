@@ -1,4 +1,4 @@
-![Headroom — Ship the change. Know its limits.](assets/banner.svg)
+![ResourceFitLens — Ship the change. Know its limits.](assets/banner.svg)
 
 <p align="center"><strong>Check what changes under your resource budget.</strong><br/>A Rust comparison engine and local browser inspector for before/after release experiments.</p>
 
@@ -8,7 +8,7 @@
 
 ## One release question
 
-A candidate can pass functional tests yet fail a deployment budget that worked before. Headroom compares paired trials under declared memory/CPU budgets, with a transparent threshold and repetition policy. Select a cell to inspect every trial behind its outcome.
+A candidate can pass functional tests yet fail a deployment budget that worked before. ResourceFitLens compares paired trials under declared memory/CPU budgets, with a transparent threshold and repetition policy. Select a cell to inspect every trial behind its outcome.
 
 | Baseline                 | Candidate | Interpretation                                              |
 | ------------------------ | --------- | ----------------------------------------------------------- |
@@ -19,6 +19,10 @@ A candidate can pass functional tests yet fail a deployment budget that worked b
 | Missing/invalid evidence | Any       | Inconclusive until enough valid repetitions exist           |
 
 Missing metrics, zero requests, unknown resource enforcement, or an unhealthy/unknown generator cannot pass. OOM requires explicit container-state evidence; exit code 137 alone is classified as target failure. A median of per-trial p95 values is named as such, never called a pooled percentile.
+
+## Naming
+
+ResourceFitLens is the product, CLI, and crate name (formerly Headroom). The owner renamed the private GitHub repository to `straumandi/resourcefitlens`. Repository links and the default Pages base now use `/resourcefitlens/`. Shared standard 1.0.0 keeps its historical project names. Docker ownership names/labels remain stable for recovery of existing ledgers; see [runner lifecycle](docs/RUNNER.md#lifecycle-and-ownership).
 
 ## Get started
 
@@ -41,7 +45,7 @@ cargo run -- compare experiment.json --json
 cargo run -- compare experiment.json --output evidence.html --html
 
 # Validate a plan without contacting Docker
-cargo run -- plan fixtures/headroom.plan.json
+cargo run -- plan fixtures/resourcefitlens.plan.json
 ```
 
 Use [the illustrative bundle](fixtures/illustrative.json) as the input-format example, not as performance evidence. The authenticated local browser can import another experiment bundle for analysis. Imported evidence cannot start a workload or container. HTML export is a standalone readable JSON evidence document; existing files are not overwritten.
@@ -50,11 +54,18 @@ CLI exit codes: **0** no newly observed regression under the policy, **1** at le
 
 ## Inspector
 
-![Actual dark-theme browser capture; numbers are illustrative](assets/app-dark.png)
+Run `cargo run -- demo` for the interactive source preview, or `pnpm dev:site` for its matching site. The app and site share a glacier-blue fitted-frame identity with coordinated light and dark themes. The original vector mark is in [assets/logo.svg](assets/logo.svg).
 
-[Light theme](assets/app-light.png) · [Mobile](assets/app-mobile.png) · [Project site](assets/site-desktop.png)
+A resource-budget table leads to per-version repetitions, measured fields, validity reasons, termination state, and the policy behind each result. The experiment console leads from a readable comparison matrix to a focused finding and individual trial evidence. A sticky budget column and bounded table scrolling preserve the comparison on small screens. Passing, failing and inconclusive findings remain visually distinct. Both themes, keyboard search/tabs, visible focus and reviewed export are supported.
 
-A resource-budget table leads to per-version repetitions, measured fields, validity reasons, termination state, and the policy behind each result. The cool blue/ink visual system includes both themes, keyboard search, semantic tables, visible focus, responsive layouts, and reviewed export.
+![ResourceFitLens experiment console in dark mode, with a budget matrix and selected trial evidence](assets/inspector-preview.webp)
+
+<details>
+<summary>See the matching project site</summary>
+
+![ResourceFitLens project site and illustrative memory/CPU budget map](assets/site-preview.webp)
+
+</details>
 
 ## Experimental Docker/k6 runner
 
@@ -63,7 +74,7 @@ The opt-in runner accepts two **already local** images and a bounded built-in HT
 ```sh
 # Review the plan, source, Docker context, and local images first.
 # Requires a running compatible Docker engine and local grafana/k6:1.0.0 image.
-cargo run -- run fixtures/headroom.plan.json --output experiment.json --trust
+cargo run -- run fixtures/resourcefitlens.plan.json --output experiment.json --trust
 
 # Recover only the resources recorded by an interrupted run
 cargo run -- cleanup --ledger experiment.owned.json
@@ -117,7 +128,7 @@ pnpm dev
 pnpm dev:site
 ```
 
-The project site builds to `apps/site/dist` at `/headroom/` (`PAGES_BASE` overrides it). It cannot run benchmarks in a visitor's browser. See [publishing](docs/PUBLISHING.md), [design](docs/DESIGN.md), [status](docs/STATUS.md), and [the full target implementation plan](docs/IMPLEMENTATION_PLAN.md).
+The project site builds to `apps/site/dist` at `/resourcefitlens/` (`PAGES_BASE` overrides it). It cannot run benchmarks in a visitor's browser. See [publishing](docs/PUBLISHING.md), [design](docs/DESIGN.md), [status](docs/STATUS.md), and [the full target implementation plan](docs/IMPLEMENTATION_PLAN.md).
 
 ## References and license
 
@@ -126,3 +137,11 @@ The project site builds to `apps/site/dist` at `/headroom/` (`PAGES_BASE` overri
 - [k6 custom summaries](https://grafana.com/docs/k6/latest/results-output/end-of-test/custom-summary/)
 
 [MIT](LICENSE). Copyright © 2026 Andreas Armanious.
+
+## Contributing and engineering
+
+Start with [AGENTS.md](AGENTS.md), the [shared engineering standard](docs/engineering/STANDARD.md), and [tooling decisions](docs/engineering/TOOLING.md). Run `pnpm check`, `pnpm check:ui`, and `pnpm check:security` for the documented PR baseline. Agents submit draft PRs; Andi merges.
+
+---
+
+<p align="center">Made with ♥ by <a href="https://github.com/straumandi"><strong>Andreas Armanious</strong></a><br/><sub>Independent developer tools. Built with care.</sub></p>
