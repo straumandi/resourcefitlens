@@ -165,3 +165,37 @@ test('site keeps one heading outline and the text floor', async ({ page }) => {
   ).toBeVisible();
   expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
 });
+
+test('creator attribution is accessible on app and site with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const url of ['http://127.0.0.1:5173/', 'http://127.0.0.1:5174/resourcefitlens/']) {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+      await page.setViewportSize({ width: colorScheme === 'light' ? 390 : 1536, height: 960 });
+      await page.goto(url);
+      const credit = page.getByRole('link', { name: 'Made with love by Andi — GitHub profile' });
+      await expect(credit).toHaveCount(1);
+      await expect(credit).toHaveAttribute('href', 'https://github.com/straumandi');
+      await credit.scrollIntoViewIfNeeded();
+      await expect(credit).toBeVisible();
+      await credit.focus();
+      await expect(credit).toBeFocused();
+      await expect(credit).toHaveCSS('outline-style', 'solid');
+      await credit.hover();
+      await expect(credit.locator('.creator-heart')).toHaveCSS('animation-name', 'none');
+      const box = await credit.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+      await page.screenshot({
+        path: preview(
+          'creator-resourcefitlens-' +
+            colorScheme +
+            (url.includes('5174') ? '-site.png' : '-app.png'),
+        ),
+        fullPage: false,
+      });
+    }
+  }
+});

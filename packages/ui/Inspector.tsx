@@ -1,3 +1,4 @@
+import { CreatorCredit } from './CreatorCredit';
 import { useState, useEffect } from 'react';
 import {
   ArrowRight,
@@ -445,6 +446,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             Local analysis · no telemetry
           </span>
           <span>A tested budget is not a production recommendation.</span>
+          {!embedded && <CreatorCredit />}
         </div>
       </Workspace>
     </div>

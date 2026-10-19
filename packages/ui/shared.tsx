@@ -1,3 +1,4 @@
+import { CreatorCredit } from './CreatorCredit';
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
@@ -582,7 +583,7 @@ export function Landing({ children }: { children: ReactNode }) {
       </main>
       <footer>
         <Brand />
-        <p>Evidence before guesses. Built to stay local.</p>
+        <CreatorCredit />
         <a href={`https://github.com/straumandi/${REPOSITORY_SLUG}`}>
           Source on GitHub <ArrowUpRight size={14} />
         </a>
