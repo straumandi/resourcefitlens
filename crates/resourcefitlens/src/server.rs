@@ -83,9 +83,21 @@ fn rejection(status: StatusCode, message: impl ToString) -> Rejection {
     (
         status,
         Json(ApiError {
-            error: message.to_string(),
+            error: bounded_error(&message.to_string()),
         }),
     )
+}
+// Error bodies have the same 4096 UTF-16-unit bound as the generated API contract.
+fn bounded_error(message: &str) -> String {
+    let message = crate::safe(message);
+    let mut units = 0;
+    message
+        .chars()
+        .take_while(|c| {
+            units += c.len_utf16();
+            units <= 4096
+        })
+        .collect()
 }
 async fn current(State(s): State<Session>) -> Json<Report> {
     Json((*s.report).clone())

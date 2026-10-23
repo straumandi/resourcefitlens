@@ -98,6 +98,13 @@ test('credentials, cross-site requests and malformed evidence are rejected as AP
       422,
       /unknown field/,
     );
+    const oversizedKey = await fixture();
+    oversizedKey['𝒳'.repeat(5000)] = true;
+    await rejects(
+      await api('/compare', { method: 'POST', body: JSON.stringify(oversizedKey) }),
+      422,
+      /unknown field/,
+    );
     // Imported markup stays inert data: it is returned as text for the escaped UI to render.
     const markup = await fixture();
     markup.name = '<img src=x onerror=alert(1)>';
