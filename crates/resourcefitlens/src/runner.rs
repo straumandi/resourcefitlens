@@ -1,5 +1,8 @@
 //! Experimental Docker CLI adapter. Requires explicit trust and locally available images.
-use crate::model::{Budget, Experiment, Policy, Trial, validate_budgets, validate_policy};
+use crate::model::{
+    Budget, Experiment, ExperimentVersion, Policy, Trial, Variant, validate_budgets,
+    validate_policy,
+};
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -261,7 +264,7 @@ fn ledger_write(path: &Path, ledger: &Ledger) -> Result<()> {
 async fn one(
     p: &Plan,
     b: &Budget,
-    variant: &str,
+    variant: Variant,
     image: &str,
     repetition: usize,
     ledger: &mut Ledger,
@@ -370,7 +373,7 @@ async fn one(
                 n as f64 >= p.requests_per_second as f64 * p.duration_seconds as f64 * 0.8
             }),
     );
-    let result=Trial{variant:variant.into(),budget_id:b.id.clone(),repetition,requests,p95_ms:metrics["http_req_duration"]["values"]["p(95)"].as_f64(),error_rate:metrics["http_req_failed"]["values"]["rate"].as_f64(),peak_memory_mi_b:None,oom_killed:state["State"]["OOMKilled"].as_bool(),exit_code:state["State"]["ExitCode"].as_i64().map(|x|x as i32),limits_verified,generator_healthy,error:None,evidence:"Experimental Docker CLI adapter; inspected HostConfig limits + State; k6 1.0.0 measured-only custom summary. Peak memory and host/generator utilization unavailable.".into()};
+    let result=Trial{variant,budget_id:b.id.clone(),repetition,requests,p95_ms:metrics["http_req_duration"]["values"]["p(95)"].as_f64(),error_rate:metrics["http_req_failed"]["values"]["rate"].as_f64(),peak_memory_mi_b:None,oom_killed:state["State"]["OOMKilled"].as_bool(),exit_code:state["State"]["ExitCode"].as_i64().map(|x|x as i32),limits_verified,generator_healthy,error:None,evidence:"Experimental Docker CLI adapter; inspected HostConfig limits + State; k6 1.0.0 measured-only custom summary. Peak memory and host/generator utilization unavailable.".into()};
     docker(&["rm", "-f", &gen_name, &name]).await?;
     Ok(result)
 }
@@ -401,7 +404,7 @@ pub async fn run(p: Plan, output: &Path) -> Result<Experiment> {
     };
     ledger_write(&ledger_path, &ledger)?;
     let mut experiment = Experiment {
-        schema_version: 1,
+        schema_version: ExperimentVersion,
         name: p.name.clone(),
         source: "experimental Docker/k6 capture (runner not validated in development environment)"
             .into(),
@@ -428,16 +431,16 @@ pub async fn run(p: Plan, output: &Path) -> Result<Experiment> {
         for b in &p.budgets {
             for repetition in 1..=p.repetitions {
                 let order = if repetition % 2 == 1 {
-                    ["baseline", "candidate"]
+                    [Variant::Baseline, Variant::Candidate]
                 } else {
-                    ["candidate", "baseline"]
+                    [Variant::Candidate, Variant::Baseline]
                 };
                 for variant in order {
                     eprintln!(
                         "  {} MiB / {} CPU · {variant} · repetition {repetition}",
                         b.memory_mi_b, b.cpu
                     );
-                    let image = if variant == "baseline" {
+                    let image = if variant == Variant::Baseline {
                         experiment.baseline.clone()
                     } else {
                         experiment.candidate.clone()
@@ -456,7 +459,7 @@ pub async fn run(p: Plan, output: &Path) -> Result<Experiment> {
                         Ok(t) => experiment.trials.push(t),
                         Err(e) => {
                             experiment.trials.push(Trial {
-                                variant: variant.into(),
+                                variant,
                                 budget_id: b.id.clone(),
                                 repetition,
                                 requests: None,

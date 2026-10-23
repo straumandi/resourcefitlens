@@ -17,8 +17,17 @@ import {
   Minus,
   ArrowDown,
 } from 'lucide-react';
-import sample from '../contracts/demo.json';
-import type { Report, EvaluatedTrial } from '../contracts';
+import recordedSample from '../contracts/demo.json';
+import {
+  apiErrorMessage,
+  parseExperiment,
+  parseReport,
+  type CellOutcome,
+  type EvaluatedTrial,
+  type GroupOutcome,
+  type Report,
+  type TrialOutcome,
+} from '../contracts';
 import {
   AppHeader,
   Badge,
@@ -32,9 +41,12 @@ import {
 } from './shared';
 const TABS = ['trials', 'policy'] as const;
 type TabId = (typeof TABS)[number];
-const number = (v: number | null, unit: string) =>
-  v === null ? 'Unavailable' : `${Number(v.toFixed(1))}${unit}`;
-const labels: Record<string, string> = {
+// The bundled example is checked like any other boundary input; it renders nothing otherwise.
+const sample = parseReport(recordedSample, 'The bundled example');
+const number = (v: number | null | undefined, unit: string) =>
+  v == null ? 'Unavailable' : `${Number(v.toFixed(1))}${unit}`;
+type Outcome = TrialOutcome | GroupOutcome | CellOutcome;
+const labels: Record<Outcome, string> = {
   pass: 'Pass',
   fail: 'Fail',
   regression: 'Regression',
@@ -47,23 +59,23 @@ const labels: Record<string, string> = {
   threshold_failed: 'Threshold fail',
   invalid: 'Invalid',
 };
-const tone = (s: string) =>
+const tone = (s: Outcome) =>
   ['pass', 'stable', 'improved'].includes(s)
     ? 'good'
     : ['fail', 'regression', 'oom', 'target_failed', 'threshold_failed', 'both_fail'].includes(s)
       ? 'bad'
       : 'neutral';
-function Status({ value }: { value: string }) {
+function Status({ value }: { value: Outcome }) {
   const Icon = tone(value) === 'good' ? Check : tone(value) === 'bad' ? X : Minus;
   return (
     <Badge tone={tone(value)}>
       <Icon size={12} aria-hidden="true" />
-      {labels[value] ?? value}
+      {labels[value]}
     </Badge>
   );
 }
 export function Inspector({ embedded = false }: { embedded?: boolean }) {
-  const { report, token, setReport, error, loading } = useReport<Report>(sample as Report);
+  const { report, token, setReport, error, loading } = useReport<Report>(sample, parseReport);
   const e = report.experiment;
   const [selected, setSelected] = useState(report.cells[0]?.budget.id ?? '');
   const [filter, setFilter] = useState('all');
@@ -101,7 +113,13 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
       <AppHeader
         label={illustrative ? 'Illustrative sample · not measured' : 'Imported experiment evidence'}
       >
-        <Import<Report> token={embedded ? '' : token} onImport={setReport} />
+        <Import<Report>
+          token={embedded ? '' : token}
+          onImport={setReport}
+          checkInput={parseExperiment}
+          parseResult={parseReport}
+          errorMessage={apiErrorMessage}
+        />
         <Export report={report} />
       </AppHeader>
       <Workspace id="workspace">
@@ -501,7 +519,7 @@ function TrialDetail({ trial: t, headingLevel }: { trial: EvaluatedTrial; headin
         </div>
         <div>
           <small>ERROR RATE</small>
-          <strong>{number(t.errorRate === null ? null : t.errorRate * 100, '%')}</strong>
+          <strong>{number(t.errorRate == null ? null : t.errorRate * 100, '%')}</strong>
         </div>
         <div>
           <small>PEAK OBSERVED MEMORY</small>

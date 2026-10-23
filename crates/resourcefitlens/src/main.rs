@@ -1,3 +1,4 @@
+mod api;
 mod model;
 mod runner;
 mod server;
@@ -41,9 +42,7 @@ enum Commands {
         port: u16,
     },
     /// Validate a Docker/k6 plan without starting anything
-    Plan {
-        config: PathBuf,
-    },
+    Plan { config: PathBuf },
     /// Experimental: execute a trusted plan against a local Docker engine
     Run {
         config: PathBuf,
@@ -57,7 +56,12 @@ enum Commands {
         #[arg(long)]
         ledger: PathBuf,
     },
-    Schema,
+    /// Emit a JSON Schema for frontend and tooling contracts
+    Schema {
+        /// `report` is the portable report format; `api` covers local API payloads
+        #[arg(long, default_value = "report", value_parser = ["report", "api"])]
+        contract: String,
+    },
 }
 #[tokio::main]
 async fn main() -> std::process::ExitCode {
@@ -74,11 +78,13 @@ async fn main() -> std::process::ExitCode {
 }
 async fn run(cli: Cli) -> Result<u8> {
     match cli.command {
-        Commands::Schema => {
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&schemars::schema_for!(model::Report))?
-            );
+        Commands::Schema { contract } => {
+            let schema = if contract == "api" {
+                schemars::schema_for!(api::ApiContract)
+            } else {
+                schemars::schema_for!(model::Report)
+            };
+            println!("{}", serde_json::to_string_pretty(&schema)?);
             Ok(0)
         }
         Commands::Demo { no_browser, port } => {
@@ -106,9 +112,17 @@ async fn run(cli: Cli) -> Result<u8> {
             } else {
                 render(&report);
             }
-            let code = if report.cells.iter().any(|c| c.outcome == "inconclusive") {
+            let code = if report
+                .cells
+                .iter()
+                .any(|c| c.outcome == model::CellOutcome::Inconclusive)
+            {
                 2
-            } else if report.cells.iter().any(|c| c.outcome == "regression") {
+            } else if report
+                .cells
+                .iter()
+                .any(|c| c.outcome == model::CellOutcome::Regression)
+            {
                 1
             } else {
                 0
@@ -143,9 +157,17 @@ async fn run(cli: Cli) -> Result<u8> {
             let report = model::analyze(serde_json::to_value(e)?)?;
             render(&report);
             Ok(
-                if report.cells.iter().any(|c| c.outcome == "inconclusive") {
+                if report
+                    .cells
+                    .iter()
+                    .any(|c| c.outcome == model::CellOutcome::Inconclusive)
+                {
                     2
-                } else if report.cells.iter().any(|c| c.outcome == "regression") {
+                } else if report
+                    .cells
+                    .iter()
+                    .any(|c| c.outcome == model::CellOutcome::Regression)
+                {
                     1
                 } else {
                     0

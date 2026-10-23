@@ -4,6 +4,12 @@ import { spawn, spawnSync } from 'node:child_process';
 import { readFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
+import { validateApiError, validateReport } from '../packages/contracts/generated/validators.js';
+// Every real response must satisfy the generated browser contract before the UI may use it.
+const valid = (validator, body) => {
+  assert.ok(validator(body), JSON.stringify(validator.errors));
+  return body;
+};
 const bin = path.resolve('target/debug/resourcefitlens');
 async function session() {
   const child = spawn(bin, ['demo', '--no-browser'], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -46,7 +52,9 @@ test('authenticated local API analyzes evidence and rejects cross-origin imports
   const origin = s.url.origin;
   const headers = { Authorization: `Bearer ${s.url.hash.slice(9)}` };
   try {
-    assert.equal((await fetch(origin + '/api/report')).status, 401);
+    const unauthorized = await fetch(origin + '/api/report');
+    assert.equal(unauthorized.status, 401);
+    valid(validateApiError, await unauthorized.json());
     assert.equal(
       (
         await fetch(origin + '/api/report', {
@@ -71,7 +79,7 @@ test('authenticated local API analyzes evidence and rejects cross-origin imports
     assert.equal(invalidHost, 403);
     const current = await fetch(origin + '/api/report', { headers });
     assert.equal(current.status, 200);
-    const report = await current.json();
+    const report = valid(validateReport, await current.json());
     assert.equal(report.product, 'ResourceFitLens');
     assert.ok(!JSON.stringify(report).includes(s.url.hash.slice(9)));
     assert.match(current.headers.get('content-security-policy'), /frame-ancestors 'none'/);
@@ -82,19 +90,25 @@ test('authenticated local API analyzes evidence and rejects cross-origin imports
       body: JSON.stringify(payload),
     });
     assert.equal(comparison.status, 200);
-    const analyzed = await comparison.json();
+    const analyzed = valid(validateReport, await comparison.json());
     assert.ok(analyzed.cells.some((c) => c.outcome === 'regression'));
     assert.ok(analyzed.cells.some((c) => c.outcome === 'stable'));
-    assert.equal(
-      (
-        await fetch(origin + '/api/compare', {
-          method: 'POST',
-          headers: { ...headers, 'Content-Type': 'application/json' },
-          body: '{}',
-        })
-      ).status,
-      422,
-    );
+    const compare = (body) =>
+      fetch(origin + '/api/compare', {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    for (const [body, message] of [
+      [{}, /missing field/],
+      [{ ...payload, schemaVersion: 2 }, /unsupported experiment schema version 2/],
+      [{ ...payload, trials: [{ ...payload.trials[0], cpuSeconds: 1 }] }, /unknown field/],
+      [{ ...payload, trials: [{ ...payload.trials[0], variant: 'canary' }] }, /unknown variant/],
+    ]) {
+      const rejected = await compare(body);
+      assert.equal(rejected.status, 422);
+      assert.match(valid(validateApiError, await rejected.json()).error, message);
+    }
     assert.equal(
       (
         await fetch(origin + '/api/compare', {

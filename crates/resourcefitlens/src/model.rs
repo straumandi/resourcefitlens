@@ -1,89 +1,201 @@
 use anyhow::{Result, ensure};
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
-use std::collections::BTreeSet;
+use std::{borrow::Cow, collections::BTreeSet, fmt};
+
+/// A format version that serializes as one literal and refuses every other value when read.
+macro_rules! pinned_version {
+    ($name:ident, $value:literal, $subject:literal) => {
+        #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+        pub struct $name;
+        impl Serialize for $name {
+            fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                serializer.serialize_u32($value)
+            }
+        }
+        impl<'de> Deserialize<'de> for $name {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                match u32::deserialize(deserializer)? {
+                    $value => Ok(Self),
+                    other => Err(serde::de::Error::custom(format!(
+                        concat!(
+                            "unsupported ",
+                            $subject,
+                            " schema version {}; this build reads version ",
+                            $value
+                        ),
+                        other
+                    ))),
+                }
+            }
+        }
+        impl JsonSchema for $name {
+            fn inline_schema() -> bool {
+                true
+            }
+            fn schema_name() -> Cow<'static, str> {
+                stringify!($name).into()
+            }
+            fn json_schema(_: &mut SchemaGenerator) -> Schema {
+                json_schema!({ "type": "integer", "const": $value })
+            }
+        }
+    };
+}
+pinned_version!(ReportVersion, 1, "report");
+pinned_version!(ExperimentVersion, 1, "experiment");
+
+macro_rules! labelled_enum {
+    ($(#[$meta:meta])* $name:ident { $($variant:ident => $label:literal),+ $(,)? }) => {
+        $(#[$meta])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
+        pub enum $name {
+            $(#[serde(rename = $label)] $variant),+
+        }
+        impl fmt::Display for $name {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.pad(match self { $(Self::$variant => $label),+ })
+            }
+        }
+    };
+}
+labelled_enum!(Variant { Baseline => "baseline", Candidate => "candidate" });
+labelled_enum!(
+    /// One repetition. `invalid` and `inconclusive` trials never count toward the policy.
+    TrialOutcome {
+        Pass => "pass",
+        ThresholdFailed => "threshold_failed",
+        TargetFailed => "target_failed",
+        Oom => "oom",
+        Inconclusive => "inconclusive",
+        Invalid => "invalid",
+    }
+);
+labelled_enum!(
+    /// One version at one budget after applying the repetition policy.
+    GroupOutcome { Pass => "pass", Fail => "fail", Inconclusive => "inconclusive" }
+);
+labelled_enum!(
+    /// Baseline versus candidate at one budget.
+    CellOutcome {
+        Regression => "regression",
+        Improved => "improved",
+        Stable => "stable",
+        BothFail => "both_fail",
+        Inconclusive => "inconclusive",
+    }
+);
+
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Policy {
+    #[schemars(range(min = 1, max = 30))]
     pub min_valid_trials: usize,
+    #[schemars(range(max = 29))]
     pub allowed_failures: usize,
+    #[schemars(extend("exclusiveMinimum" = 0))]
     pub p95_max_ms: f64,
+    #[schemars(range(min = 0, max = 1))]
     pub error_rate_max: f64,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Budget {
+    #[schemars(length(min = 1, max = 99))]
     pub id: String,
+    #[schemars(range(min = 16, max = 1048576))]
     pub memory_mi_b: u64,
+    #[schemars(range(min = 0.1, max = 64))]
     pub cpu: f64,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Trial {
-    pub variant: String,
+    pub variant: Variant,
+    #[schemars(length(max = 99))]
     pub budget_id: String,
+    #[schemars(range(min = 1, max = 30))]
     pub repetition: usize,
     pub requests: Option<u64>,
+    #[schemars(range(min = 0))]
     pub p95_ms: Option<f64>,
+    #[schemars(range(min = 0, max = 1))]
     pub error_rate: Option<f64>,
+    #[schemars(range(min = 0))]
     pub peak_memory_mi_b: Option<f64>,
     pub oom_killed: Option<bool>,
     pub exit_code: Option<i32>,
     pub limits_verified: bool,
     pub generator_healthy: Option<bool>,
+    #[schemars(length(max = 4096))]
     pub error: Option<String>,
+    #[schemars(length(max = 16384))]
     pub evidence: String,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Experiment {
-    pub schema_version: u32,
+    pub schema_version: ExperimentVersion,
+    #[schemars(length(max = 1024))]
     pub name: String,
+    #[schemars(length(max = 1024))]
     pub source: String,
+    #[schemars(length(max = 1024))]
     pub workload: String,
+    #[schemars(length(max = 1024))]
     pub host: String,
+    #[schemars(length(max = 1024))]
     pub baseline: String,
+    #[schemars(length(max = 1024))]
     pub candidate: String,
     pub policy: Policy,
+    #[schemars(length(min = 1, max = 24))]
     pub budgets: Vec<Budget>,
+    #[schemars(length(max = 1440))]
     pub trials: Vec<Trial>,
 }
+// Serde cannot deny unknown fields through `flatten`; the schema still closes the object.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
+#[schemars(extend("additionalProperties" = false))]
 pub struct EvaluatedTrial {
     #[serde(flatten)]
     pub trial: Trial,
-    pub outcome: String,
+    pub outcome: TrialOutcome,
     pub reason: String,
     pub valid: bool,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Group {
-    pub outcome: String,
+    pub outcome: GroupOutcome,
     pub valid_trials: usize,
     pub failed_trials: usize,
     pub median_trial_p95_ms: Option<f64>,
+    #[schemars(length(max = 30))]
     pub trials: Vec<EvaluatedTrial>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Cell {
     pub budget: Budget,
     pub baseline: Group,
     pub candidate: Group,
-    pub outcome: String,
+    pub outcome: CellOutcome,
     pub title: String,
     pub explanation: String,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Report {
-    pub schema_version: u32,
+    pub schema_version: ReportVersion,
+    #[schemars(length(max = 64))]
     pub product: String,
     pub experiment: Experiment,
+    #[schemars(length(max = 24))]
     pub cells: Vec<Cell>,
+    #[schemars(length(max = 16))]
     pub warnings: Vec<String>,
 }
 pub fn validate_policy(p: &Policy) -> Result<()> {
@@ -124,39 +236,43 @@ pub fn validate_budgets(budgets: &[Budget]) -> Result<()> {
 fn evaluate(t: &Trial, p: &Policy) -> EvaluatedTrial {
     let (outcome, reason, valid) = if t.error.is_some() {
         (
-            "invalid",
+            TrialOutcome::Invalid,
             "Setup or collection failed; this is not an application regression.",
             false,
         )
     } else if !t.limits_verified {
         (
-            "inconclusive",
+            TrialOutcome::Inconclusive,
             "Container CPU/memory enforcement was not verified.",
             false,
         )
     } else if t.generator_healthy != Some(true) {
         (
-            "inconclusive",
+            TrialOutcome::Inconclusive,
             "Load-generator health is unavailable or unhealthy.",
             false,
         )
     } else if t.oom_killed == Some(true) {
         (
-            "oom",
+            TrialOutcome::Oom,
             "Container state explicitly records OOMKilled=true.",
             true,
         )
     } else if t.exit_code.is_some_and(|x| x != 0) {
         (
-            "target_failed",
+            TrialOutcome::TargetFailed,
             "The target exited unsuccessfully. Exit code alone does not establish OOM.",
             true,
         )
     } else if t.oom_killed.is_none() || t.exit_code.is_none() {
-        ("inconclusive", "Final target state is missing.", false)
+        (
+            TrialOutcome::Inconclusive,
+            "Final target state is missing.",
+            false,
+        )
     } else if t.requests.unwrap_or(0) == 0 || t.p95_ms.is_none() || t.error_rate.is_none() {
         (
-            "inconclusive",
+            TrialOutcome::Inconclusive,
             "Measured request count, latency, or error rate is missing.",
             false,
         )
@@ -164,20 +280,20 @@ fn evaluate(t: &Trial, p: &Policy) -> EvaluatedTrial {
         || t.error_rate.is_some_and(|n| n > p.error_rate_max)
     {
         (
-            "threshold_failed",
+            TrialOutcome::ThresholdFailed,
             "Measured latency or error rate exceeded the declared absolute threshold.",
             true,
         )
     } else {
         (
-            "pass",
+            TrialOutcome::Pass,
             "Measured thresholds passed for this repetition and tested workload.",
             true,
         )
     };
     EvaluatedTrial {
         trial: t.clone(),
-        outcome: outcome.into(),
+        outcome,
         reason: reason.into(),
         valid,
     }
@@ -186,7 +302,7 @@ fn group(trials: Vec<EvaluatedTrial>, p: &Policy) -> Group {
     let valid_trials = trials.iter().filter(|t| t.valid).count();
     let failed_trials = trials
         .iter()
-        .filter(|t| t.valid && t.outcome != "pass")
+        .filter(|t| t.valid && t.outcome != TrialOutcome::Pass)
         .count();
     let mut p95: Vec<_> = trials
         .iter()
@@ -200,14 +316,14 @@ fn group(trials: Vec<EvaluatedTrial>, p: &Policy) -> Group {
         Some((p95[(p95.len() - 1) / 2] + p95[p95.len() / 2]) / 2.)
     };
     let outcome = if valid_trials < p.min_valid_trials {
-        "inconclusive"
+        GroupOutcome::Inconclusive
     } else if failed_trials > p.allowed_failures {
-        "fail"
+        GroupOutcome::Fail
     } else {
-        "pass"
+        GroupOutcome::Pass
     };
     Group {
-        outcome: outcome.into(),
+        outcome,
         valid_trials,
         failed_trials,
         median_trial_p95_ms,
@@ -216,17 +332,14 @@ fn group(trials: Vec<EvaluatedTrial>, p: &Policy) -> Group {
 }
 pub fn analyze(value: Value) -> Result<Report> {
     let e: Experiment = serde_json::from_value(value)?;
-    ensure!(e.schema_version == 1, "Unsupported experiment schema");
     validate_policy(&e.policy)?;
     validate_budgets(&e.budgets)?;
     ensure!(e.trials.len() <= 1440, "Too many trials");
     let mut identities = BTreeSet::new();
     for t in &e.trials {
         ensure!(
-            ["baseline", "candidate"].contains(&t.variant.as_str())
-                && e.budgets.iter().any(|b| b.id == t.budget_id)
-                && (1..=30).contains(&t.repetition),
-            "Unknown variant/budget or invalid repetition"
+            e.budgets.iter().any(|b| b.id == t.budget_id) && (1..=30).contains(&t.repetition),
+            "Unknown budget or invalid repetition"
         );
         ensure!(
             identities.insert((&t.variant, &t.budget_id, t.repetition)),
@@ -240,18 +353,18 @@ pub fn analyze(value: Value) -> Result<Report> {
             "Metrics must be finite and in range"
         );
     }
-    let cells=e.budgets.iter().map(|budget|{let for_variant=|v:&str|group(e.trials.iter().filter(|t|t.budget_id==budget.id&&t.variant==v).map(|t|evaluate(t,&e.policy)).collect(),&e.policy);let baseline=for_variant("baseline");let candidate=for_variant("candidate");let(outcome,title,explanation)=match(baseline.outcome.as_str(),candidate.outcome.as_str()){
- ("pass","fail")=>("regression","The candidate fails this tested budget.","The baseline passed the declared repetition policy; the candidate did not. Inspect individual trials and termination evidence before changing deployment limits."),
- ("fail","pass")=>("improved","The candidate passes where the baseline failed.","Only the candidate passed the declared policy at this tested budget and workload."),
- ("pass","pass")=>("stable","Both versions pass this tested budget.","Both met the configured policy. This does not prove statistical equivalence or production capacity."),
- ("fail","fail")=>("both_fail","Both versions fail this tested budget.","The baseline already failed. These observations do not establish a newly introduced failure."),
- _=>("inconclusive","There is not enough valid evidence.","One or both versions lack the required number of valid repetitions. Missing metrics, unknown limits, or generator issues cannot silently pass.")};Cell{budget:budget.clone(),baseline,candidate,outcome:outcome.into(),title:title.into(),explanation:explanation.into()}}).collect();
+    let cells=e.budgets.iter().map(|budget|{let for_variant=|v:Variant|group(e.trials.iter().filter(|t|t.budget_id==budget.id&&t.variant==v).map(|t|evaluate(t,&e.policy)).collect(),&e.policy);let baseline=for_variant(Variant::Baseline);let candidate=for_variant(Variant::Candidate);let(outcome,title,explanation)=match(baseline.outcome,candidate.outcome){
+ (GroupOutcome::Pass,GroupOutcome::Fail)=>(CellOutcome::Regression,"The candidate fails this tested budget.","The baseline passed the declared repetition policy; the candidate did not. Inspect individual trials and termination evidence before changing deployment limits."),
+ (GroupOutcome::Fail,GroupOutcome::Pass)=>(CellOutcome::Improved,"The candidate passes where the baseline failed.","Only the candidate passed the declared policy at this tested budget and workload."),
+ (GroupOutcome::Pass,GroupOutcome::Pass)=>(CellOutcome::Stable,"Both versions pass this tested budget.","Both met the configured policy. This does not prove statistical equivalence or production capacity."),
+ (GroupOutcome::Fail,GroupOutcome::Fail)=>(CellOutcome::BothFail,"Both versions fail this tested budget.","The baseline already failed. These observations do not establish a newly introduced failure."),
+ _=>(CellOutcome::Inconclusive,"There is not enough valid evidence.","One or both versions lack the required number of valid repetitions. Missing metrics, unknown limits, or generator issues cannot silently pass.")};Cell{budget:budget.clone(),baseline,candidate,outcome,title:title.into(),explanation:explanation.into()}}).collect();
     let mut warnings=vec!["Results apply only to the recorded workload, host, and tested limits. They are not a production sizing recommendation.".into(),"Median of per-trial p95 values is not a pooled request percentile. Sampled memory can miss short peaks; no time-savings or statistical-significance claim is made.".into(),"Imported evidence assertions are supplied by the capture producer; the analyzer cannot independently verify past enforcement or host interference.".into()];
     if e.source.contains("illustrative") {
         warnings.insert(0,"Illustrative sample, not benchmark measurements. No Docker experiment was run to create this sample.".into());
     }
     Ok(Report {
-        schema_version: 1,
+        schema_version: ReportVersion,
         product: "ResourceFitLens".into(),
         experiment: e,
         cells,
@@ -271,7 +384,7 @@ mod tests {
     }
     fn t() -> Trial {
         Trial {
-            variant: "candidate".into(),
+            variant: Variant::Candidate,
             budget_id: "small".into(),
             repetition: 1,
             requests: Some(100),
@@ -299,9 +412,9 @@ mod tests {
     fn exit_137_does_not_prove_oom() {
         let mut t = t();
         t.exit_code = Some(137);
-        assert_eq!(evaluate(&t, &p()).outcome, "target_failed");
+        assert_eq!(evaluate(&t, &p()).outcome, TrialOutcome::TargetFailed);
         t.oom_killed = Some(true);
-        assert_eq!(evaluate(&t, &p()).outcome, "oom");
+        assert_eq!(evaluate(&t, &p()).outcome, TrialOutcome::Oom);
     }
     #[test]
     fn enforcement_and_generator_are_required() {
@@ -329,7 +442,10 @@ mod tests {
     fn min_valid_trials_is_enforced() {
         let mut p = p();
         p.min_valid_trials = 3;
-        assert_eq!(group(vec![evaluate(&t(), &p)], &p).outcome, "inconclusive");
+        assert_eq!(
+            group(vec![evaluate(&t(), &p)], &p).outcome,
+            GroupOutcome::Inconclusive
+        );
     }
     #[test]
     fn invalid_policy_is_rejected() {
@@ -350,6 +466,35 @@ mod tests {
             t.limits_verified = true;
         }
         let r = analyze(serde_json::to_value(e).unwrap()).unwrap();
-        assert!(r.cells.iter().all(|c| c.outcome == "both_fail"));
+        assert!(r.cells.iter().all(|c| c.outcome == CellOutcome::BothFail));
+    }
+    fn illustrative() -> Value {
+        serde_json::from_str(include_str!("../../../fixtures/illustrative.json")).unwrap()
+    }
+    #[test]
+    fn experiment_reader_rejects_versions_unknown_fields_and_enums() {
+        let mut version = illustrative();
+        version["schemaVersion"] = 2.into();
+        let error = analyze(version).unwrap_err().to_string();
+        assert!(
+            error.contains("unsupported experiment schema version 2"),
+            "{error}"
+        );
+        let mut unknown = illustrative();
+        unknown["trials"][0]["cpuSeconds"] = 1.into();
+        assert!(analyze(unknown).is_err());
+        let mut variant = illustrative();
+        variant["trials"][0]["variant"] = "canary".into();
+        assert!(analyze(variant).is_err());
+    }
+    #[test]
+    fn report_round_trips_with_its_version() {
+        let value = serde_json::to_value(analyze(illustrative()).unwrap()).unwrap();
+        assert_eq!(value["schemaVersion"], 1);
+        assert_eq!(value["cells"][0]["outcome"], "regression");
+        assert!(serde_json::from_value::<Report>(value.clone()).is_ok());
+        let mut other = value;
+        other["schemaVersion"] = 2.into();
+        assert!(serde_json::from_value::<Report>(other).is_err());
     }
 }

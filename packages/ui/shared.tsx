@@ -58,7 +58,19 @@ export function Heading({
 export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: string }) {
   return <span className={'badge ' + tone}>{children}</span>;
 }
-export function useReport<T>(sample: T) {
+// Larger than any valid response; the engine bounds budgets, trials and evidence text.
+const RESPONSE_LIMIT = 16 * 1024 * 1024;
+async function readJson(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (text.length > RESPONSE_LIMIT) throw new Error('The local service response is too large.');
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error('The local service returned a response that is not JSON. Restart the session.');
+  }
+}
+/** Shows the recorded sample until a live session report has been validated by `parse`. */
+export function useReport<T>(sample: T, parse: (data: unknown) => T) {
   const [token] = useState(() => {
     const params = new URLSearchParams(location.hash.slice(1));
     const incoming = params.get('session');
@@ -75,8 +87,10 @@ export function useReport<T>(sample: T) {
     queryFn: async () => {
       const r = await fetch('/api/report', { headers: { Authorization: `Bearer ${token}` } });
       if (!r.ok) throw new Error('Session unavailable. Reopen the link printed by the CLI.');
-      return (await r.json()) as T;
+      return parse(await readJson(r));
     },
+    // A payload outside the contract will not change on retry.
+    retry: (failures, error) => error.name !== 'ContractError' && failures < 3,
   });
   return {
     report: override ?? query.data ?? sample,
@@ -176,7 +190,20 @@ export function Modal({
     </Dialog.Root>
   );
 }
-export function Import<T>({ token, onImport }: { token: string; onImport: (r: T) => void }) {
+export function Import<T>({
+  token,
+  onImport,
+  checkInput,
+  parseResult,
+  errorMessage,
+}: {
+  token: string;
+  onImport: (r: T) => void;
+  /** Rejects a malformed bundle before it is sent; the engine validates it again. */
+  checkInput: (data: unknown) => unknown;
+  parseResult: (data: unknown) => T;
+  errorMessage: (data: unknown) => string | null;
+}) {
   const [files, setFiles] = useState<(File | undefined)[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -184,7 +211,14 @@ export function Import<T>({ token, onImport }: { token: string; onImport: (r: T)
   const read = async (f: File | undefined) => {
     if (!f) throw new Error('Choose the required evidence files.');
     if (f.size > 8 * 1024 * 1024) throw new Error('Each evidence file must be at most 8 MiB.');
-    return JSON.parse(await f.text()) as unknown;
+    let data: unknown;
+    try {
+      data = JSON.parse(await f.text());
+    } catch {
+      throw new Error(`${f.name} is not valid JSON.`);
+    }
+    checkInput(data);
+    return data;
   };
   return (
     <Modal
@@ -251,18 +285,10 @@ export function Import<T>({ token, onImport }: { token: string; onImport: (r: T)
                   headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
                   body: JSON.stringify(payload),
                 });
-                const result: unknown = await res.json();
-                if (!res.ok) {
-                  const message =
-                    typeof result === 'object' &&
-                    result !== null &&
-                    'error' in result &&
-                    typeof result.error === 'string'
-                      ? result.error
-                      : 'Evidence could not be analyzed';
-                  throw new Error(message);
-                }
-                onImport(result as T);
+                const result = await readJson(res);
+                if (!res.ok)
+                  throw new Error(errorMessage(result) ?? 'Evidence could not be analyzed');
+                onImport(parseResult(result));
               } catch (e) {
                 setError(e instanceof Error ? e.message : 'Could not read evidence');
               } finally {
