@@ -130,26 +130,26 @@ pub struct Trial {
     pub exit_code: Option<i32>,
     pub limits_verified: bool,
     pub generator_healthy: Option<bool>,
-    #[schemars(length(max = 4096))]
+    #[schemars(length(max = ERROR_MAX))]
     pub error: Option<String>,
-    #[schemars(length(max = 16384))]
+    #[schemars(length(max = EVIDENCE_MAX))]
     pub evidence: String,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Experiment {
     pub schema_version: ExperimentVersion,
-    #[schemars(length(max = 1024))]
+    #[schemars(length(max = TEXT_MAX))]
     pub name: String,
-    #[schemars(length(max = 1024))]
+    #[schemars(length(max = TEXT_MAX))]
     pub source: String,
-    #[schemars(length(max = 1024))]
+    #[schemars(length(max = TEXT_MAX))]
     pub workload: String,
-    #[schemars(length(max = 1024))]
+    #[schemars(length(max = TEXT_MAX))]
     pub host: String,
-    #[schemars(length(max = 1024))]
+    #[schemars(length(max = TEXT_MAX))]
     pub baseline: String,
-    #[schemars(length(max = 1024))]
+    #[schemars(length(max = TEXT_MAX))]
     pub candidate: String,
     pub policy: Policy,
     #[schemars(length(min = 1, max = 24))]
@@ -199,6 +199,41 @@ pub struct Report {
     pub cells: Vec<Cell>,
     #[schemars(length(max = 16))]
     pub warnings: Vec<String>,
+}
+/// Contract bounds in UTF-16 code units, the unit the generated browser validators measure.
+/// The schema annotations above use the same constants; `analyze` enforces them in Rust.
+pub const TEXT_MAX: usize = 1024;
+pub const ERROR_MAX: usize = 4096;
+pub const EVIDENCE_MAX: usize = 16384;
+pub fn utf16_len(text: &str) -> usize {
+    text.encode_utf16().count()
+}
+fn within(field: &str, value: &str, max: usize) -> Result<()> {
+    ensure!(
+        utf16_len(value) <= max,
+        "Evidence field `{field}` exceeds {max} characters"
+    );
+    Ok(())
+}
+/// Rejects imported text the report contract cannot carry, before any decision is computed.
+pub fn validate_text(e: &Experiment) -> Result<()> {
+    for (field, value) in [
+        ("name", &e.name),
+        ("source", &e.source),
+        ("workload", &e.workload),
+        ("host", &e.host),
+        ("baseline", &e.baseline),
+        ("candidate", &e.candidate),
+    ] {
+        within(field, value, TEXT_MAX)?;
+    }
+    for t in &e.trials {
+        within("trials[].evidence", &t.evidence, EVIDENCE_MAX)?;
+        if let Some(error) = &t.error {
+            within("trials[].error", error, ERROR_MAX)?;
+        }
+    }
+    Ok(())
 }
 pub fn validate_policy(p: &Policy) -> Result<()> {
     ensure!(
@@ -334,6 +369,7 @@ fn group(trials: Vec<EvaluatedTrial>, p: &Policy) -> Group {
 }
 pub fn analyze(value: Value) -> Result<Report> {
     let e: Experiment = serde_json::from_value(value)?;
+    validate_text(&e)?;
     validate_policy(&e.policy)?;
     validate_budgets(&e.budgets)?;
     ensure!(e.trials.len() <= 1440, "Too many trials");
@@ -513,5 +549,72 @@ mod tests {
         let mut other = value;
         other["schemaVersion"] = 2.into();
         assert!(serde_json::from_value::<Report>(other).is_err());
+    }
+    fn fixture() -> Value {
+        serde_json::from_str(include_str!("../../../fixtures/illustrative.json")).unwrap()
+    }
+    #[test]
+    fn oversized_imported_text_is_rejected_by_field() {
+        let mut name = fixture();
+        name["name"] = "x".repeat(TEXT_MAX + 1).into();
+        let error = analyze(name).unwrap_err().to_string();
+        assert!(error.contains("`name` exceeds 1024"), "{error}");
+        let mut evidence = fixture();
+        evidence["trials"][0]["evidence"] = "𝒳".repeat(EVIDENCE_MAX / 2 + 1).into();
+        assert!(
+            analyze(evidence).is_err(),
+            "UTF-16 length, not chars, is bounded"
+        );
+        let mut error = fixture();
+        error["trials"][0]["error"] = "e".repeat(ERROR_MAX + 1).into();
+        assert!(analyze(error).is_err());
+        let mut fits = fixture();
+        fits["name"] = "x".repeat(TEXT_MAX).into();
+        assert!(analyze(fits).is_ok());
+    }
+    #[test]
+    fn schema_uses_the_enforced_bounds() {
+        let schema = serde_json::to_value(schemars::schema_for!(Experiment)).unwrap();
+        assert_eq!(schema["properties"]["name"]["maxLength"], TEXT_MAX);
+        let trial = &schema["$defs"]["Trial"]["properties"];
+        assert_eq!(trial["evidence"]["maxLength"], EVIDENCE_MAX);
+        assert_eq!(trial["error"]["maxLength"], ERROR_MAX);
+    }
+    fn leaf() -> impl proptest::strategy::Strategy<Value = Value> {
+        use proptest::prelude::*;
+        prop_oneof![
+            Just(Value::Null),
+            any::<bool>().prop_map(Value::from),
+            any::<i64>().prop_map(Value::from),
+            any::<f64>().prop_map(Value::from),
+            ".{0,24}".prop_map(Value::from),
+            proptest::collection::vec(any::<u8>().prop_map(Value::from), 0..4)
+                .prop_map(Value::Array),
+        ]
+    }
+    proptest::proptest! {
+        // Imported bundles are untrusted: any single-field mutation either fails with an error
+        // or yields a report whose decisions cover every budget and whose text fits the contract.
+        #[test]
+        fn mutated_bundles_never_panic_or_escape_bounds(
+            trial in 0usize..8,
+            field in proptest::sample::select(vec![
+                "variant", "budgetId", "repetition", "requests", "p95Ms", "errorRate",
+                "peakMemoryMiB", "oomKilled", "exitCode", "limitsVerified", "generatorHealthy",
+                "error", "evidence", "unexpected",
+            ]),
+            value in leaf(),
+            top in proptest::sample::select(vec!["name", "host", "policy", "budgets", "schemaVersion"]),
+            top_value in leaf(),
+        ) {
+            let mut bundle = fixture();
+            let count = bundle["trials"].as_array().unwrap().len();
+            bundle["trials"][trial % count][field] = value;
+            bundle[top] = top_value;
+            if let Ok(report) = analyze(bundle) {
+                proptest::prop_assert!(validate_text(&report.experiment).is_ok());
+                proptest::prop_assert_eq!(report.cells.len(), report.experiment.budgets.len());
+            }
+        }
     }
 }

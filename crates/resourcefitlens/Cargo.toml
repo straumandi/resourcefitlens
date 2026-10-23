@@ -16,3 +16,6 @@ tokio-util = "0.7"
 tower-http = { version = "0.6", features = ["fs", "set-header"] }
 uuid = { version = "1", features = ["v4"] }
 schemars = "1"
+
+[dev-dependencies]
+proptest = "1"

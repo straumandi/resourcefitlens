@@ -65,7 +65,7 @@ if (args[0] === 'image') {
   for await (const chunk of process.stdin) input += chunk;
   if (process.env.RESOURCEFITLENS_FAKE_FAIL === 'measure' && flag('--name').endsWith('-measured')) {
     writeFileSync(filename, JSON.stringify(state));
-    process.stderr.write('Deliberate generator failure');
+    process.stderr.write(process.env.RESOURCEFITLENS_FAKE_STDERR ?? 'Deliberate generator failure');
     process.exit(1);
   }
   output({

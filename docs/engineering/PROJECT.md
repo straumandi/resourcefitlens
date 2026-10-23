@@ -9,3 +9,5 @@ Trial, group and cell outcomes and the variant are Rust enums generated into Typ
 Known outstanding release gate from the earlier preview: actual Docker enforcement/measurement/cancellation validation was not performed. Verify current status rather than copying old pass claims. No green gate may be invented to promote the experimental runner.
 
 CI now requires a real Docker/k6 smoke when runner, contracts, shared tooling/policy, fixtures, dependencies or unknown paths change. UI/prose-only changes omit Docker. Missing diff information broadens checks; renames are treated as separate deleted/added paths. The smoke checks six measured trials and inspected limits. It does not replace OOM-under-load, cancellation, host-interference and recovery release validation.
+
+Trust boundaries, redaction and residual risks: [THREAT_MODEL.md](THREAT_MODEL.md). New endpoints, inputs and exports update it with their tests.
