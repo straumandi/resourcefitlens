@@ -1,4 +1,5 @@
 mod api;
+mod assets;
 mod model;
 mod privacy;
 mod runner;
@@ -11,7 +12,7 @@ use std::path::PathBuf;
 #[command(
     version,
     about = "Compare releases under explicit resource budgets.",
-    after_help = "Start: resourcefitlens demo\nSource preview: pnpm install && pnpm build:web\nSample data is illustrative. Docker runner is experimental and opt-in."
+    after_help = "Start: resourcefitlens demo\nSample data is illustrative. The experimental Docker runner is opt-in and needs Docker plus the local grafana/k6:1.0.0 image."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -89,9 +90,7 @@ async fn run(cli: Cli) -> Result<u8> {
             Ok(0)
         }
         Commands::Demo { no_browser, port } => {
-            let r = model::analyze(read(
-                &server::workspace().join("fixtures/illustrative.json"),
-            )?)?;
+            let r = model::analyze(read(&assets::Assets::locate()?.sample)?)?;
             server::serve(r, port, no_browser).await?;
             Ok(0)
         }

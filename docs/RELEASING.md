@@ -1,0 +1,88 @@
+# Releasing
+
+Issue #6. Nothing here publishes on its own: the Release workflow creates at most a **draft** GitHub release, and only when the owner runs it from a version tag with `publish` checked. Publishing that draft, npm packages, crates or the project site are separate owner decisions.
+
+## What a release contains
+
+One archive per required platform, built natively on that platform:
+
+| Platform (owner decision, 18 October 2026) | Target triple              | Built and smoke-tested on                            |
+| ------------------------------------------ | -------------------------- | ---------------------------------------------------- |
+| macOS on Apple Silicon                     | `aarch64-apple-darwin`     | `macos-15` runner; locally on macOS 27 arm64         |
+| Linux x64 (glibc)                          | `x86_64-unknown-linux-gnu` | `ubuntu-24.04` runner (every PR, in the `check` job) |
+
+Windows, Intel macOS, musl and other architectures are not built or advertised until they are validated. `tools/package.mjs` refuses other hosts.
+
+```text
+resourcefitlens-<version>-<target>/
+  bin/resourcefitlens
+  share/resourcefitlens/web/                                  production browser UI
+  share/resourcefitlens/examples/illustrative.json            the clearly illustrative sample (`demo`)
+  share/resourcefitlens/examples/resourcefitlens.plan.json    an example runner plan
+  sbom.cdx.json                                               CycloneDX inventory: Rust crates, UI bundle
+  LICENSE  README.md  THIRD_PARTY_NOTICES.md
+```
+
+Next to each archive: `<name>.cdx.json` (the same inventory) and `<name>.SHA256SUMS` covering both.
+
+The binary finds its assets in `../share/resourcefitlens` relative to its own resolved path, so symlinking `bin/resourcefitlens` into `PATH` works. In a source checkout it uses the repository. `APP_ASSETS` may point at a share directory or a checkout root explicitly. Release builds remap the checkout and home directory out of embedded panic locations, and the smoke test checks the binary for them.
+
+### Prerequisites for users
+
+- Analysis, exports, plan validation and the inspector need **nothing else**: no Node, Rust, pnpm or Docker.
+- The experimental `run --trust` needs a running Docker engine, locally built target images and the local `grafana/k6:1.0.0` image (no automatic pulls). See RUNNER.md.
+- Linux archives are built on Ubuntu 24.04 and need its glibc (2.39) or newer.
+
+### Install, verify and uninstall
+
+```sh
+shasum -a 256 -c resourcefitlens-0.1.0-aarch64-apple-darwin.SHA256SUMS   # Linux: sha256sum -c
+tar -xzf resourcefitlens-0.1.0-aarch64-apple-darwin.tar.gz -C ~/.local/opt
+ln -s ~/.local/opt/resourcefitlens-0.1.0-aarch64-apple-darwin/bin/resourcefitlens ~/.local/bin/resourcefitlens
+resourcefitlens demo
+```
+
+Uninstall by removing the extracted directory and the symlink. ResourceFitLens writes nothing to the home directory or the installation; a read-only installation works.
+
+## Building and checking an archive
+
+```sh
+pnpm install --frozen-lockfile
+pnpm package          # cargo build --release --locked, pnpm build:web, stage, archive, inventory, checksums
+pnpm smoke:package    # verify the archive as a user receives it
+```
+
+`pnpm smoke:package` checks the published checksum before extracting, extracts into a path with spaces and non-ASCII characters, and runs from an unrelated directory with a `PATH` that has no Node, Rust, pnpm, Docker or checkout. It covers `--version`, `--help`, schema JSON, `compare` with JSON and HTML export, plan validation, an actionable missing-Docker `run`, the packaged UI with an authenticated live session, a read-only installation, and uninstall without residue in `HOME`.
+
+## Choice of release tooling
+
+| Option                                                | Fit                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Small Node scripts + one manual workflow (chosen)** | The archive must carry the UI build and versioned examples, and all three Lens repositories share one packaging and smoke design. Two scripts reuse the existing Node/pnpm/cargo toolchain, run identically locally and in CI, and keep publication behind an explicit owner input.                                                                                                                                                          |
+| cargo-dist (`dist`)                                   | Strong for pure Rust binaries: archives, checksums, installers, npm wrappers and GitHub Releases. Here it would still need custom steps for the UI and examples, generates and owns its release workflow (which would be the second source of truth beside the hash-checked engineering standard), and its shell/PowerShell installers are remote install scripts the issue rules out. Reconsider when npm launchers are actually published. |
+| release-plz                                           | Automates versioning, changelogs and crates.io publishing from conventional commits. No crates.io release is planned and versions are owner-chosen; it does not build binaries.                                                                                                                                                                                                                                                              |
+| GoReleaser                                            | Mature archive/checksum/SBOM pipeline, but Rust support goes through cargo-zigbuild and adds a Go-ecosystem tool and its configuration for two targets.                                                                                                                                                                                                                                                                                      |
+
+Provenance: GitHub artifact attestations are not available for private repositories on the current plan, so releases rely on SHA256 checksums plus the CycloneDX inventory. Add `actions/attest-build-provenance` to the package job once the repository is public or the plan supports it.
+
+## npm launcher (documented approach, not yet published)
+
+The esbuild/Biome pattern fits if npm distribution is wanted: a `resourcefitlens` launcher package whose `bin` script resolves `@resourcefitlens/cli-darwin-arm64` or `@resourcefitlens/cli-linux-x64` (one package per release archive, `os`/`cpu` fields, `optionalDependencies` of the launcher) and spawns its binary with inherited stdio. No `postinstall` download; npm's lockfile hashes cover the shipped binary.
+
+Name availability (checked 23 October 2026): `resourcefitlens` on npm and crates.io and the `@resourcefitlens` scope packages were unregistered. Availability is not ownership. The owner must create the npm scope/package (and, if wanted, the crate) before any release names them.
+
+## Release procedure (owner)
+
+1. Choose the version. Update `version` in `package.json` and `crates/resourcefitlens/Cargo.toml` (they must match; packaging fails otherwise), run `cargo build` to refresh `Cargo.lock`, and move the `Unreleased` notes in `CHANGELOG.md` under the version.
+2. Merge that change through the normal PR gate.
+3. Tag the merge commit `v<version>` and push the tag.
+4. Run **Release archives (manual)** on the tag with `publish` unchecked first: inspect both artifacts' contents, inventories and smoke logs.
+5. Run it again with `publish` checked. The workflow re-verifies checksums and creates a **draft** release with all assets.
+6. Review the draft (assets, checksums, notes), then publish it.
+
+### Rollback
+
+- A draft can be deleted freely.
+- A published GitHub release with a defect: edit it back to a draft or delete it, and publish a fixed patch version. Never replace assets under an existing version or move a published tag.
+- npm, if used later: `npm deprecate resourcefitlens@<version> "<reason>"`; `npm unpublish` only within npm's 72-hour window and only for an immediate safety problem.
+- crates.io, if used later: `cargo yank --version <version>`.

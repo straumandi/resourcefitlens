@@ -10,6 +10,7 @@ The first source preview delivers evidence analysis and inspection. The full exp
 - Authenticated Host/Origin-checked loopback API. Browser evidence imports cannot execute containers or workloads.
 - [Threat model](engineering/THREAT_MODEL.md) with adversarial API/CLI tests, Fetch Metadata checks, Rust-side contract text bounds, symlink-safe output writes, terminal sanitizing and redacted runner diagnostics.
 - React budget table, outcome filters/search, per-version repetitions, metrics/termination evidence, policy detail, copy/export, coordinated themes and mobile layout.
+- Release archives for macOS arm64 and Linux x64 (binary, UI, examples, CycloneDX inventory, checksums), a packaged smoke test in CI, and an owner-triggered draft-release workflow.
 - Matching static project site, clearly illustrative sample, README identity/screenshots, contribution guidance, CI, manual engine-validation workflow and manual-only Pages publication.
 
 ## Validation and limits
@@ -24,6 +25,6 @@ Local browser checks used Chromium 131 in separate invocations because current P
 
 ## Next
 
-Complete real-engine M0 with controlled fixtures before treating ResourceFitLens as a release gate. Then add stronger generator/host validity checks, peak/cgroup observations, supplied workloads, reset/support-service contracts, crash recovery and portable packaging. No production sizing or statistical-significance claim is made.
+Complete real-engine M0 with controlled fixtures before treating ResourceFitLens as a release gate. Then add stronger generator/host validity checks, peak/cgroup observations, supplied workloads, reset/support-service contracts, and crash recovery. Release archives exist (see [releasing](RELEASING.md)); publishing one remains an owner decision. No production sizing or statistical-significance claim is made.
 
 The repository remains private. The source preview and its PR do not publish Pages.
