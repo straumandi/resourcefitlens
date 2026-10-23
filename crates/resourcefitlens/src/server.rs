@@ -9,7 +9,7 @@ use axum::{
     routing::{get, post},
 };
 use serde_json::Value;
-use std::{path::PathBuf, sync::Arc};
+use std::sync::Arc;
 use tower_http::services::ServeDir;
 #[derive(Clone)]
 struct Session {
@@ -17,17 +17,9 @@ struct Session {
     host: String,
     report: Arc<Report>,
 }
-pub fn workspace() -> PathBuf {
-    std::env::var_os("APP_ASSETS")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."))
-}
 pub async fn serve(report: Report, port: u16, no_browser: bool) -> Result<()> {
-    let dist = workspace().join("apps/web/dist");
-    anyhow::ensure!(
-        dist.join("index.html").is_file(),
-        "Build the UI first: pnpm build:web"
-    );
+    let assets = crate::assets::Assets::locate()?;
+    let dist = assets.web_ui()?.to_path_buf();
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).await?;
     let host = listener.local_addr()?.to_string();
     let token = uuid::Uuid::new_v4().to_string();

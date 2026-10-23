@@ -4,7 +4,7 @@
 
 <p align="center"><a href="#get-started">Get started</a> · <a href="docs/STATUS.md">What works</a> · <a href="docs/RUNNER.md">Experimental runner</a> · <a href="docs/IMPLEMENTATION_PLAN.md">Full roadmap</a></p>
 
-> **Working source preview.** The evidence comparison engine, CLI, authenticated local UI, exports, plan validator, and project site are implemented and tested. A Docker/k6 runner is implemented but **has not been validated against a real Docker engine** in this development environment. The sample is explicitly illustrative. There is no packaged release. The repository remains private; Pages publication stays manual.
+> **Working source preview.** The evidence comparison engine, CLI, authenticated local UI, exports, plan validator, and project site are implemented and tested. A Docker/k6 runner is implemented but **has not been validated against a real Docker engine** in this development environment. The sample is explicitly illustrative. Self-contained archives for macOS arm64 and Linux x64 are built and smoke-tested in CI, but no release has been published yet. The repository remains private; Pages publication stays manual.
 
 ## One release question
 
@@ -25,6 +25,20 @@ Missing metrics, zero requests, unknown resource enforcement, or an unhealthy/un
 ResourceFitLens is the product, CLI, and crate name (formerly Headroom). The owner renamed the private GitHub repository to `straumandi/resourcefitlens`. Repository links and the default Pages base now use `/resourcefitlens/`. Shared standard 1.0.0 keeps its historical project names. Docker ownership names/labels remain stable for recovery of existing ledgers; see [runner lifecycle](docs/RUNNER.md#lifecycle-and-ownership).
 
 ## Get started
+
+### From a release archive
+
+Archives for **macOS on Apple Silicon** and **Linux x64** contain the binary, the browser UI and the examples, and need nothing else installed. Verify the checksum before extracting:
+
+```sh
+shasum -a 256 -c resourcefitlens-<version>-aarch64-apple-darwin.SHA256SUMS
+tar -xzf resourcefitlens-<version>-aarch64-apple-darwin.tar.gz
+./resourcefitlens-<version>-aarch64-apple-darwin/bin/resourcefitlens demo
+```
+
+Uninstall by deleting the extracted directory. See [releasing](docs/RELEASING.md) for the layout, inventory and verification details.
+
+### From a checkout
 
 Requires Rust stable, Node 22.16+, and pnpm. Docker is **not required** to analyze evidence or explore the sample.
 
@@ -88,7 +102,7 @@ The development environment has no Docker engine. Protocol-double tests validate
 
 Reports apply to the stated workload, host, images, and tested limits. They do not recommend production capacity or establish statistical significance. Imported bundles contain producer assertions about past enforcement and generator health; the analyzer cannot independently verify those assertions.
 
-The initial runner does not collect peak memory, CPU throttling, host interference, or full generator utilization. It uses request completion and dropped-work signals as a limited generator health screen. Supporting services, resets, user-supplied k6 scripts, crash-proof binary packaging, and advanced statistics remain future work. An OOM before readiness is a setup failure in this runner, not a completed load trial.
+The initial runner does not collect peak memory, CPU throttling, host interference, or full generator utilization. It uses request completion and dropped-work signals as a limited generator health screen. Supporting services, resets, user-supplied k6 scripts and advanced statistics remain future work. An OOM before readiness is a setup failure in this runner, not a completed load trial.
 
 ## Architecture
 

@@ -1,0 +1,79 @@
+name: Release archives (manual)
+# Owner-triggered. Builds and smoke-tests archives on every required platform. Only a run started
+# from a v* tag with `publish` checked creates a *draft* GitHub release; publishing that draft,
+# npm packages or the site stays a separate manual decision (docs/RELEASING.md).
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Create a draft GitHub release from this tag after all platforms pass
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  package:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - runner: macos-15
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 11.25.0
+      - run: pnpm install --frozen-lockfile
+      - name: Tag matches the package version
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: test "$TAG" = "v$(node -p 'require("./package.json").version')"
+      - run: pnpm package
+      - run: pnpm smoke:package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ matrix.target }}
+          path: |
+            target/package/*.tar.gz
+            target/package/*.cdx.json
+            target/package/*.SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+  draft-release:
+    needs: package
+    if: inputs.publish && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Verify checksums before upload
+        working-directory: dist
+        run: for sums in *.SHA256SUMS; do sha256sum -c "$sums"; done
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes "Draft. Review assets, checksums and notes before publishing." dist/*
