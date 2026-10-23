@@ -1,3 +1,4 @@
+import { readJson } from '../contracts/response.mjs';
 import logo from '../../assets/logo.svg';
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -57,17 +58,6 @@ export function Heading({
 }
 export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: string }) {
   return <span className={'badge ' + tone}>{children}</span>;
-}
-// Larger than any valid response; the engine bounds budgets, trials and evidence text.
-const RESPONSE_LIMIT = 16 * 1024 * 1024;
-async function readJson(response: Response): Promise<unknown> {
-  const text = await response.text();
-  if (text.length > RESPONSE_LIMIT) throw new Error('The local service response is too large.');
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error('The local service returned a response that is not JSON. Restart the session.');
-  }
 }
 /** Shows the recorded sample until a live session report has been validated by `parse`. */
 export function useReport<T>(sample: T, parse: (data: unknown) => T) {

@@ -1,3 +1,4 @@
+import { ContractError, readJson } from '../packages/contracts/response.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -90,4 +91,63 @@ test('imported evidence is checked against the same bounds the engine enforces',
     mutate(bundle);
     assert.equal(validateExperiment(bundle), false, mutate.toString());
   }
+});
+
+// Response limits apply while reading, before parsing or retaining the entire body.
+
+test('response reader cancels an oversized stream before consuming the rest', async () => {
+  let reads = 0;
+  let cancelled = false;
+  const body = new ReadableStream(
+    {
+      pull(controller) {
+        reads++;
+        controller.enqueue(new TextEncoder().encode(' '.repeat(9)));
+        if (reads === 10) controller.close();
+      },
+      cancel() {
+        cancelled = true;
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  await assert.rejects(readJson(new Response(body), 16), ContractError);
+  assert.equal(cancelled, true);
+  assert.equal(reads, 2);
+  assert.equal(body.locked, false);
+});
+
+test('response reader counts UTF-8 bytes and preserves split multibyte text', async () => {
+  const bytes = new TextEncoder().encode(JSON.stringify('😀'));
+  assert.ok(bytes.length > JSON.stringify('😀').length);
+  await assert.rejects(readJson(new Response(bytes), bytes.length - 1), /size limit/);
+  const body = new ReadableStream({
+    start(controller) {
+      for (const byte of bytes) controller.enqueue(Uint8Array.of(byte));
+      controller.close();
+    },
+  });
+  assert.equal(await readJson(new Response(body), bytes.length), '😀');
+});
+
+test('response reader rejects non-JSON and empty bodies with contract errors', async () => {
+  await assert.rejects(readJson(new Response('<html>Bad gateway</html>')), ContractError);
+  await assert.rejects(readJson(new Response(null)), ContractError);
+});
+
+test('portable integers reject Rust overflow and unsafe JSON counts', () => {
+  for (const [field, value] of [
+    ['requests', 1e30],
+    ['requests', 2 ** 53],
+    ['exitCode', 2 ** 31],
+    ['exitCode', -(2 ** 31) - 1],
+  ]) {
+    const bundle = structuredClone(experiment);
+    bundle.trials[0][field] = value;
+    assert.equal(validateExperiment(bundle), false, `${field}=${value}`);
+  }
+  const bundle = structuredClone(experiment);
+  bundle.trials[0].requests = Number.MAX_SAFE_INTEGER;
+  bundle.trials[0].exitCode = -(2 ** 31);
+  assert.ok(validateExperiment(bundle), JSON.stringify(validateExperiment.errors));
 });

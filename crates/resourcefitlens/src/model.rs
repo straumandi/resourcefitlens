@@ -117,6 +117,7 @@ pub struct Trial {
     pub budget_id: String,
     #[schemars(range(min = 1, max = 30))]
     pub repetition: usize,
+    #[schemars(range(max = 9_007_199_254_740_991_u64))]
     pub requests: Option<u64>,
     #[schemars(range(min = 0))]
     pub p95_ms: Option<f64>,
@@ -125,6 +126,7 @@ pub struct Trial {
     #[schemars(range(min = 0))]
     pub peak_memory_mi_b: Option<f64>,
     pub oom_killed: Option<bool>,
+    #[schemars(range(min = i32::MIN, max = i32::MAX))]
     pub exit_code: Option<i32>,
     pub limits_verified: bool,
     pub generator_healthy: Option<bool>,
@@ -338,6 +340,10 @@ pub fn analyze(value: Value) -> Result<Report> {
     let mut identities = BTreeSet::new();
     for t in &e.trials {
         ensure!(
+            t.requests.is_none_or(|n| n <= 9_007_199_254_740_991),
+            "Request count exceeds the portable JSON safe integer range"
+        );
+        ensure!(
             e.budgets.iter().any(|b| b.id == t.budget_id) && (1..=30).contains(&t.repetition),
             "Unknown budget or invalid repetition"
         );
@@ -486,6 +492,17 @@ mod tests {
         let mut variant = illustrative();
         variant["trials"][0]["variant"] = "canary".into();
         assert!(analyze(variant).is_err());
+    }
+    #[test]
+    fn unsafe_json_request_count_is_rejected() {
+        let mut value = illustrative();
+        value["trials"][0]["requests"] = serde_json::json!(9_007_199_254_740_992_u64);
+        assert!(
+            analyze(value)
+                .unwrap_err()
+                .to_string()
+                .contains("safe integer")
+        );
     }
     #[test]
     fn report_round_trips_with_its_version() {

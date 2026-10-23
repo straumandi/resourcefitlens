@@ -136,7 +136,9 @@
             "integer",
             "null"
           ],
-          "format": "int32"
+          "format": "int32",
+          "maximum": 2147483647,
+          "minimum": -2147483648
         },
         "generatorHealthy": {
           "type": [
@@ -187,6 +189,7 @@
             "null"
           ],
           "format": "uint64",
+          "maximum": 9007199254740991,
           "minimum": 0
         },
         "valid": {
@@ -425,7 +428,9 @@
             "integer",
             "null"
           ],
-          "format": "int32"
+          "format": "int32",
+          "maximum": 2147483647,
+          "minimum": -2147483648
         },
         "generatorHealthy": {
           "type": [
@@ -470,6 +475,7 @@
             "null"
           ],
           "format": "uint64",
+          "maximum": 9007199254740991,
           "minimum": 0
         },
         "variant": {

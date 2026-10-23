@@ -535,11 +535,11 @@ function TrialDetail({ trial: t, headingLevel }: { trial: EvaluatedTrial; headin
           </div>
           <div>
             <dt>Generator healthy</dt>
-            <dd>{t.generatorHealthy === null ? 'Unknown' : t.generatorHealthy ? 'Yes' : 'No'}</dd>
+            <dd>{t.generatorHealthy == null ? 'Unknown' : t.generatorHealthy ? 'Yes' : 'No'}</dd>
           </div>
           <div>
             <dt>OOMKilled</dt>
-            <dd>{t.oomKilled === null ? 'Unknown' : String(t.oomKilled)}</dd>
+            <dd>{t.oomKilled == null ? 'Unknown' : String(t.oomKilled)}</dd>
           </div>
           <div>
             <dt>Target exit code</dt>

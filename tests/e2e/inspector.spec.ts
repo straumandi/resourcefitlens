@@ -1,3 +1,4 @@
+import { parseReport } from '../../packages/contracts';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -308,5 +309,33 @@ test('experiment console stays readable and scrollable across layouts', async ({
         }
       }
     }
+  }
+});
+
+test('omitted optional health evidence stays unknown', async ({ page }) => {
+  const s = await session();
+  const report = parseReport(JSON.parse(await readFile('packages/contracts/demo.json', 'utf8')));
+  const trial = report.cells[0].candidate.trials[0];
+  delete trial.generatorHealthy;
+  delete trial.oomKilled;
+  await page.route('**/api/report', (route) => route.fulfill({ json: report }));
+  try {
+    await page.goto(s.url);
+    await page.getByText('Container & collection evidence').click();
+    const evidence = page.locator('.state-evidence');
+    await expect(
+      evidence
+        .locator('div')
+        .filter({ has: page.getByText('Generator healthy', { exact: true }) })
+        .locator('dd'),
+    ).toHaveText('Unknown');
+    await expect(
+      evidence
+        .locator('div')
+        .filter({ has: page.getByText('OOMKilled', { exact: true }) })
+        .locator('dd'),
+    ).toHaveText('Unknown');
+  } finally {
+    await s.close();
   }
 });
