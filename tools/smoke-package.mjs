@@ -3,8 +3,8 @@
 //   node tools/smoke-package.mjs [target/package/<name>.tar.gz]
 //
 // Checks the published checksum before running anything, extracts into a directory whose path
-// contains spaces and non-ASCII characters, runs from an unrelated working directory with a PATH
-// that has no Node, Rust, pnpm, Docker or checkout, and removes the installation afterwards.
+// contains spaces and non-ASCII characters, runs from an unrelated working directory with an empty
+// PATH (no Node, Rust, pnpm, Docker or checkout), and removes the installation afterwards.
 import { spawn, spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -73,10 +73,14 @@ try {
   step(`checksum, layout and ${before.length} files; no build-machine paths in the binary`);
 
   // The analyzer and inspector need nothing else on PATH: no Node, Rust, pnpm, Docker or checkout.
-  const env = { PATH: ['/usr/bin', '/bin'].join(path.delimiter), HOME: home, NO_COLOR: '1' };
+  // An empty PATH directory: system directories hold Docker, Node or pnpm on some hosts
+  // (GitHub's Ubuntu runner ships Docker in /usr/bin).
+  const emptyBin = path.join(sandbox, 'empty bin');
+  fs.mkdirSync(emptyBin);
+  const env = { PATH: emptyBin, HOME: home, NO_COLOR: '1' };
   const cli = (args, timeout = 60_000) =>
     spawnSync(bin, args, { cwd, env, encoding: 'utf8', timeout });
-  for (const tool of ['cargo', 'pnpm', 'node', 'docker'])
+  for (const tool of ['cargo', 'pnpm', 'npm', 'node', 'docker'])
     assert.notEqual(spawnSync(tool, ['--version'], { env }).status, 0, `${tool} is reachable`);
 
   const versionOut = cli(['--version']);
