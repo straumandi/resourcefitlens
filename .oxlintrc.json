@@ -6,7 +6,7 @@
   "options": {
     "typeAware": true
   },
-  "ignorePatterns": ["fixtures", "**/dist", "target"],
+  "ignorePatterns": ["fixtures", "**/dist", "target", "packages/contracts/generated"],
   "rules": {
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": [

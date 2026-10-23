@@ -25,6 +25,6 @@ Use the pinned pnpm/Node and Rust toolchains, then `pnpm install --frozen-lockfi
 
 The CI workflow defines the stable final `quality-gate`. Server-side required checks and main-branch protections are not configured by this change. The current GitHub connector does not provide administrative writes. Andi's owner merge decision is retained; policy hashes are drift detectors, not tamper-proof controls.
 
-Frontend report types remain handwritten and success payloads are not yet comprehensively validated against the canonical schema. Current screenshots support human review; golden visual comparisons remain follow-up work. Do not call this baseline proof of complete correctness.
+Frontend report types were handwritten at this baseline; docs/plans/GENERATED_CONTRACTS.md records the generated contracts that replace them. Current screenshots support human review; golden visual comparisons remain follow-up work. Do not call this baseline proof of complete correctness.
 
 Project checks: four gate/classification tests and three API/export/protocol tests passed. CI previously tested the API before building its required web assets; the shared runner now builds first. No Docker engine is available locally. The new risk-triggered real-engine smoke must provide CI evidence; existing fake-Docker tests do not prove enforcement. Full OOM-under-load, cancellation and recovery validation remain release gates and the runner stays experimental.

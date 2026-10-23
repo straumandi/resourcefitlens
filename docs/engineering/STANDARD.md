@@ -1,6 +1,6 @@
 # Engineering standard
 
-Version 1.0.0. Applies to ModuleLens, CacheWhy, and Headroom. Andi chose agent-authored draft PRs, owner merges, risk-based verification, and Oxc after comparing alternatives.
+Version 1.1.0. Applies to ModuleLens, CacheWhy, and Headroom. Andi chose agent-authored draft PRs, owner merges, risk-based verification, and Oxc after comparing alternatives.
 
 ## Working model
 
@@ -14,7 +14,7 @@ Use a small modular application. Keep pure comparison and policy logic separate 
 
 Represent outcomes explicitly with Rust enums and TypeScript discriminated unions where callers distinguish them. Unknown evidence, invalid input, failed operations, unsupported integrations, cancellation, and success must remain distinguishable. Validate untrusted inputs at boundaries, preserve error causes, bound process time/output/concurrency, and clean up only resources the operation owns. Changes to trust, parsing, process lifecycle, or cleanup need negative tests.
 
-The Rust report JSON Schema is canonical. `pnpm check:contracts` compares freshly emitted schema with the committed schema, ignoring object-key order only. Consumer TypeScript types are currently handwritten: generated types and full frontend runtime validation remain follow-up work. Do not describe the current schema check as complete end-to-end contract validation.
+The Rust JSON Schemas are canonical: `<binary> schema --contract report` for the portable report and `--contract api` for local API and recorded-example payloads. `pnpm contracts:generate` writes both schemas, TypeScript types and ahead-of-time validators to `packages/contracts`; `pnpm check:contracts` regenerates them from the built binary and fails on any difference. Browser code parses every API response, imported report and bundled example through the generated validators before use and shows an actionable error otherwise; never cast boundary data. Rust reads worker and imported data into `deny_unknown_fields` types. Reports carry a pinned `schemaVersion`; readers reject other versions instead of guessing. Contract tests exercise real CLI/API output and reject missing or unknown fields, invalid enums, non-finite or out-of-range numbers and oversized nested payloads.
 
 ## Commands and evidence
 

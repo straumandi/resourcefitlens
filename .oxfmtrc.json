@@ -11,6 +11,8 @@
     "fixtures",
     "packages/contracts/demo.json",
     "packages/contracts/report.schema.json",
+    "packages/contracts/api.schema.json",
+    "packages/contracts/generated",
     "test-results",
     ".engineering/AGENTS.common.md",
     ".engineering/AGENTS.project.md",

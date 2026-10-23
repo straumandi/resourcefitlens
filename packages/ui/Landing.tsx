@@ -16,10 +16,12 @@ import {
 } from 'lucide-react';
 import { Brand, Theme, Copy } from './shared';
 import { CreatorCredit } from './CreatorCredit';
-import sample from '../contracts/demo.json';
+import recordedSample from '../contracts/demo.json';
+import { parseReport } from '../contracts';
 
 const repository = 'https://github.com/straumandi/resourcefitlens';
 const setup = 'pnpm install\npnpm build:web\ncargo run -- demo';
+const sample = parseReport(recordedSample, 'The bundled example');
 const cpus = [...new Set(sample.cells.map((c) => c.budget.cpu))];
 const memories = [...new Set(sample.cells.map((c) => c.budget.memoryMiB))];
 function BudgetMap() {

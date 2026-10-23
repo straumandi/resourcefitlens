@@ -7,26 +7,29 @@
       "type": "array",
       "items": {
         "$ref": "#/$defs/Cell"
-      }
+      },
+      "maxItems": 24
     },
     "experiment": {
       "$ref": "#/$defs/Experiment"
     },
     "product": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 64
     },
     "schemaVersion": {
       "type": "integer",
-      "format": "uint32",
-      "minimum": 0
+      "const": 1
     },
     "warnings": {
       "type": "array",
       "items": {
         "type": "string"
-      }
+      },
+      "maxItems": 16
     }
   },
+  "additionalProperties": false,
   "required": [
     "schemaVersion",
     "product",
@@ -40,15 +43,20 @@
       "properties": {
         "cpu": {
           "type": "number",
-          "format": "double"
+          "format": "double",
+          "maximum": 64,
+          "minimum": 0.1
         },
         "id": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 99,
+          "minLength": 1
         },
         "memoryMiB": {
           "type": "integer",
           "format": "uint64",
-          "minimum": 0
+          "maximum": 1048576,
+          "minimum": 16
         }
       },
       "additionalProperties": false,
@@ -74,12 +82,13 @@
           "type": "string"
         },
         "outcome": {
-          "type": "string"
+          "$ref": "#/$defs/CellOutcome"
         },
         "title": {
           "type": "string"
         }
       },
+      "additionalProperties": false,
       "required": [
         "budget",
         "baseline",
@@ -89,34 +98,52 @@
         "explanation"
       ]
     },
+    "CellOutcome": {
+      "description": "Baseline versus candidate at one budget.",
+      "type": "string",
+      "enum": [
+        "regression",
+        "improved",
+        "stable",
+        "both_fail",
+        "inconclusive"
+      ]
+    },
     "EvaluatedTrial": {
       "type": "object",
       "properties": {
         "budgetId": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 99
         },
         "error": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "maxLength": 4096
         },
         "errorRate": {
           "type": [
             "number",
             "null"
           ],
-          "format": "double"
+          "format": "double",
+          "maximum": 1,
+          "minimum": 0
         },
         "evidence": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 16384
         },
         "exitCode": {
           "type": [
             "integer",
             "null"
           ],
-          "format": "int32"
+          "format": "int32",
+          "maximum": 2147483647,
+          "minimum": -2147483648
         },
         "generatorHealthy": {
           "type": [
@@ -134,21 +161,23 @@
           ]
         },
         "outcome": {
-          "type": "string"
+          "$ref": "#/$defs/TrialOutcome"
         },
         "p95Ms": {
           "type": [
             "number",
             "null"
           ],
-          "format": "double"
+          "format": "double",
+          "minimum": 0
         },
         "peakMemoryMiB": {
           "type": [
             "number",
             "null"
           ],
-          "format": "double"
+          "format": "double",
+          "minimum": 0
         },
         "reason": {
           "type": "string"
@@ -156,7 +185,8 @@
         "repetition": {
           "type": "integer",
           "format": "uint",
-          "minimum": 0
+          "maximum": 30,
+          "minimum": 1
         },
         "requests": {
           "type": [
@@ -164,15 +194,17 @@
             "null"
           ],
           "format": "uint64",
+          "maximum": 9007199254740991,
           "minimum": 0
         },
         "valid": {
           "type": "boolean"
         },
         "variant": {
-          "type": "string"
+          "$ref": "#/$defs/Variant"
         }
       },
+      "additionalProperties": false,
       "required": [
         "variant",
         "budgetId",
@@ -188,42 +220,50 @@
       "type": "object",
       "properties": {
         "baseline": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1024
         },
         "budgets": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Budget"
-          }
+          },
+          "maxItems": 24,
+          "minItems": 1
         },
         "candidate": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1024
         },
         "host": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1024
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1024
         },
         "policy": {
           "$ref": "#/$defs/Policy"
         },
         "schemaVersion": {
           "type": "integer",
-          "format": "uint32",
-          "minimum": 0
+          "const": 1
         },
         "source": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1024
         },
         "trials": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Trial"
-          }
+          },
+          "maxItems": 1440
         },
         "workload": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1024
         }
       },
       "additionalProperties": false,
@@ -256,13 +296,14 @@
           "format": "double"
         },
         "outcome": {
-          "type": "string"
+          "$ref": "#/$defs/GroupOutcome"
         },
         "trials": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/EvaluatedTrial"
-          }
+          },
+          "maxItems": 30
         },
         "validTrials": {
           "type": "integer",
@@ -270,11 +311,21 @@
           "minimum": 0
         }
       },
+      "additionalProperties": false,
       "required": [
         "outcome",
         "validTrials",
         "failedTrials",
         "trials"
+      ]
+    },
+    "GroupOutcome": {
+      "description": "One version at one budget after applying the repetition policy.",
+      "type": "string",
+      "enum": [
+        "pass",
+        "fail",
+        "inconclusive"
       ]
     },
     "Policy": {
@@ -283,20 +334,25 @@
         "allowedFailures": {
           "type": "integer",
           "format": "uint",
+          "maximum": 29,
           "minimum": 0
         },
         "errorRateMax": {
           "type": "number",
-          "format": "double"
+          "format": "double",
+          "maximum": 1,
+          "minimum": 0
         },
         "minValidTrials": {
           "type": "integer",
           "format": "uint",
-          "minimum": 0
+          "maximum": 30,
+          "minimum": 1
         },
         "p95MaxMs": {
           "type": "number",
-          "format": "double"
+          "format": "double",
+          "exclusiveMinimum": 0
         }
       },
       "additionalProperties": false,
@@ -311,30 +367,37 @@
       "type": "object",
       "properties": {
         "budgetId": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 99
         },
         "error": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "maxLength": 4096
         },
         "errorRate": {
           "type": [
             "number",
             "null"
           ],
-          "format": "double"
+          "format": "double",
+          "maximum": 1,
+          "minimum": 0
         },
         "evidence": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 16384
         },
         "exitCode": {
           "type": [
             "integer",
             "null"
           ],
-          "format": "int32"
+          "format": "int32",
+          "maximum": 2147483647,
+          "minimum": -2147483648
         },
         "generatorHealthy": {
           "type": [
@@ -356,19 +419,22 @@
             "number",
             "null"
           ],
-          "format": "double"
+          "format": "double",
+          "minimum": 0
         },
         "peakMemoryMiB": {
           "type": [
             "number",
             "null"
           ],
-          "format": "double"
+          "format": "double",
+          "minimum": 0
         },
         "repetition": {
           "type": "integer",
           "format": "uint",
-          "minimum": 0
+          "maximum": 30,
+          "minimum": 1
         },
         "requests": {
           "type": [
@@ -376,10 +442,11 @@
             "null"
           ],
           "format": "uint64",
+          "maximum": 9007199254740991,
           "minimum": 0
         },
         "variant": {
-          "type": "string"
+          "$ref": "#/$defs/Variant"
         }
       },
       "additionalProperties": false,
@@ -389,6 +456,25 @@
         "repetition",
         "limitsVerified",
         "evidence"
+      ]
+    },
+    "TrialOutcome": {
+      "description": "One repetition. `invalid` and `inconclusive` trials never count toward the policy.",
+      "type": "string",
+      "enum": [
+        "pass",
+        "threshold_failed",
+        "target_failed",
+        "oom",
+        "inconclusive",
+        "invalid"
+      ]
+    },
+    "Variant": {
+      "type": "string",
+      "enum": [
+        "baseline",
+        "candidate"
       ]
     }
   }

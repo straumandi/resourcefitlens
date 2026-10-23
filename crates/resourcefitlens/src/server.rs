@@ -1,3 +1,4 @@
+use crate::{api::ApiError, model::Report};
 use anyhow::{Context, Result};
 use axum::{
     Json, Router,
@@ -7,21 +8,21 @@ use axum::{
     response::Response,
     routing::{get, post},
 };
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::{path::PathBuf, sync::Arc};
 use tower_http::services::ServeDir;
 #[derive(Clone)]
 struct Session {
     token: String,
     host: String,
-    report: Arc<crate::model::Report>,
+    report: Arc<Report>,
 }
 pub fn workspace() -> PathBuf {
     std::env::var_os("APP_ASSETS")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."))
 }
-pub async fn serve(report: crate::model::Report, port: u16, no_browser: bool) -> Result<()> {
+pub async fn serve(report: Report, port: u16, no_browser: bool) -> Result<()> {
     let dist = workspace().join("apps/web/dist");
     anyhow::ensure!(
         dist.join("index.html").is_file(),
@@ -77,16 +78,23 @@ fn open(url: &str) {
         .stderr(std::process::Stdio::null())
         .spawn();
 }
-async fn current(State(s): State<Session>) -> Json<Value> {
-    Json(serde_json::to_value(&*s.report).unwrap_or(Value::Null))
+type Rejection = (StatusCode, Json<ApiError>);
+fn rejection(status: StatusCode, message: impl ToString) -> Rejection {
+    (
+        status,
+        Json(ApiError {
+            error: message.to_string(),
+        }),
+    )
 }
-async fn compare(
-    Json(value): Json<Value>,
-) -> Result<Json<crate::model::Report>, (StatusCode, Json<Value>)> {
+async fn current(State(s): State<Session>) -> Json<Report> {
+    Json((*s.report).clone())
+}
+async fn compare(Json(value): Json<Value>) -> Result<Json<Report>, Rejection> {
     crate::model::analyze(value).map(Json).map_err(|e| {
-        (
+        rejection(
             StatusCode::UNPROCESSABLE_ENTITY,
-            Json(json!({"error":crate::safe(&e.to_string())})),
+            crate::safe(&e.to_string()),
         )
     })
 }
@@ -94,8 +102,8 @@ async fn authorize(
     State(s): State<Session>,
     r: Request,
     next: Next,
-) -> Result<Response, (StatusCode, Json<Value>)> {
-    let denied = |status, message| (status, Json(json!({"error":message})));
+) -> Result<Response, Rejection> {
+    let denied = rejection;
     if r.headers().get(header::HOST).and_then(|v| v.to_str().ok()) != Some(s.host.as_str()) {
         return Err(denied(StatusCode::FORBIDDEN, "Invalid session host"));
     }

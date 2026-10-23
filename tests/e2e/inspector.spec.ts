@@ -1,3 +1,4 @@
+import { parseReport } from '../../packages/contracts';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -80,6 +81,49 @@ test('live Rust session imports evidence and preserves inconclusive state', asyn
     await expect(page.getByText('Evidence imported', { exact: true })).toBeVisible();
     await expect(page.locator('.finding.neutral')).toBeVisible();
     await expect(page.locator('.finding.bad')).toHaveCount(0);
+  } finally {
+    await s.close();
+  }
+});
+test('contract errors stop malformed evidence before upload and before rendering', async ({
+  page,
+}) => {
+  const s = await session();
+  const uploads: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/compare')) uploads.push(r.url());
+  });
+  try {
+    await page.goto(s.url);
+    await page.getByRole('button', { name: 'Open evidence' }).click();
+    const parsed: unknown = JSON.parse(await readFile('fixtures/illustrative.json', 'utf8'));
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
+      throw new Error('Expected object fixture');
+    const upload = (data: object) =>
+      page.getByLabel('Experiment bundle').setInputFiles({
+        name: 'experiment.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(data)),
+      });
+    await upload({ ...parsed, schemaVersion: 2 });
+    await page.getByRole('button', { name: 'Analyze evidence' }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      'uses experiment format 2. This ResourceFitLens build reads format 1 only.',
+    );
+    expect(uploads).toEqual([]);
+    const report: unknown = JSON.parse(await readFile('packages/contracts/demo.json', 'utf8'));
+    if (typeof report !== 'object' || report === null) throw new Error('Expected report');
+    await page.route('**/api/compare', (route) =>
+      route.fulfill({ json: { ...report, cells: [], warnings: 'not a list' } }),
+    );
+    await upload(parsed);
+    await page.getByRole('button', { name: 'Analyze evidence' }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      'The report did not match the expected format at /warnings',
+    );
+    expect(uploads).toHaveLength(1);
+    await page.getByRole('button', { name: 'Close dialog' }).click();
+    await expect(page.getByText('Evidence imported', { exact: true })).toHaveCount(0);
   } finally {
     await s.close();
   }
@@ -265,5 +309,33 @@ test('experiment console stays readable and scrollable across layouts', async ({
         }
       }
     }
+  }
+});
+
+test('omitted optional health evidence stays unknown', async ({ page }) => {
+  const s = await session();
+  const report = parseReport(JSON.parse(await readFile('packages/contracts/demo.json', 'utf8')));
+  const trial = report.cells[0].candidate.trials[0];
+  delete trial.generatorHealthy;
+  delete trial.oomKilled;
+  await page.route('**/api/report', (route) => route.fulfill({ json: report }));
+  try {
+    await page.goto(s.url);
+    await page.getByText('Container & collection evidence').click();
+    const evidence = page.locator('.state-evidence');
+    await expect(
+      evidence
+        .locator('div')
+        .filter({ has: page.getByText('Generator healthy', { exact: true }) })
+        .locator('dd'),
+    ).toHaveText('Unknown');
+    await expect(
+      evidence
+        .locator('div')
+        .filter({ has: page.getByText('OOMKilled', { exact: true }) })
+        .locator('dd'),
+    ).toHaveText('Unknown');
+  } finally {
+    await s.close();
   }
 });

@@ -2,7 +2,7 @@
 
 # Agent engineering contract
 
-Shared standard: 1.0.0. Tooling decisions: docs/engineering/TOOLING.md.
+Shared standard: 1.1.0. Tooling decisions: docs/engineering/TOOLING.md.
 
 ## Start here
 - Read this file, [engineering standard](docs/engineering/STANDARD.md), and [project invariants](docs/engineering/PROJECT.md).
@@ -24,7 +24,7 @@ Shared standard: 1.0.0. Tooling decisions: docs/engineering/TOOLING.md.
 - Keep domain logic independent of CLI, web, process, Docker, and filesystem orchestration.
 - Use exhaustive outcome enums/discriminated unions; unknown, unavailable, failed, and successful are distinct.
 - Validate untrusted data once at each boundary; internal code uses validated types, not casts or guessed shapes.
-- Keep Rust JSON Schema canonical and check drift in CI. Consumer type generation/runtime validation is tracked follow-up work; do not claim it exists yet.
+- Keep Rust JSON Schema canonical. Regenerate browser types/validators with `pnpm contracts:generate`; CI fails on drift. Parse boundary data with the generated validators, never casts.
 - Make errors actionable and typed where callers need to distinguish them; preserve causes at CLI/API boundaries.
 - Bound process time/output, parsing, concurrency, and resource ownership. Cleanup and cancellation are part of correctness.
 - Add traits, factories, registries, state libraries, or architectural layers only when an actual boundary or use case benefits.
