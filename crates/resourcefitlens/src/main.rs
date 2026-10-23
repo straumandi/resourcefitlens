@@ -1,5 +1,6 @@
 mod api;
 mod model;
+mod privacy;
 mod runner;
 mod server;
 include!("common.rs");

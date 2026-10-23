@@ -56,6 +56,12 @@ pub fn validate(p: &Plan) -> Result<()> {
             && (1..=200).contains(&p.requests_per_second),
         "Preview supports measured 1–120s, warmup 0–30s, rate 1–200/s"
     );
+    ensure!(
+        !p.name.trim().is_empty()
+            && crate::model::utf16_len(&p.name) <= crate::model::TEXT_MAX
+            && !crate::privacy::has_control(&p.name),
+        "Plan name must be 1–1024 characters without control characters"
+    );
     for image in [&p.baseline, &p.candidate] {
         ensure!(
             !image.starts_with('-')
@@ -255,9 +261,21 @@ async fn load(
     ensure!(value["metrics"].is_object(), "Missing k6 metrics");
     Ok(value)
 }
+/// Writes a new file and refuses to follow or replace anything already at `path`,
+/// including a symlink planted there.
+fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
+    use std::io::Write;
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .with_context(|| format!("Refusing to write {}: it already exists", path.display()))?
+        .write_all(bytes)?;
+    Ok(())
+}
 fn ledger_write(path: &Path, ledger: &Ledger) -> Result<()> {
     let temp = path.with_extension("tmp");
-    std::fs::write(&temp, serde_json::to_vec_pretty(ledger)?)?;
+    write_new(&temp, &serde_json::to_vec_pretty(ledger)?)?;
     std::fs::rename(temp, path)?;
     Ok(())
 }
@@ -377,6 +395,17 @@ async fn one(
     docker(&["rm", "-f", &gen_name, &name]).await?;
     Ok(result)
 }
+/// Runner failure text kept in evidence: redacted, terminal-safe and within the contract bound.
+fn diagnostic(e: &anyhow::Error) -> String {
+    let text = crate::safe(&crate::privacy::Redactor::from_env().redact(&format!("{e:#}")));
+    let mut used = 0;
+    text.chars()
+        .take_while(|c| {
+            used += c.len_utf16();
+            used <= crate::model::ERROR_MAX
+        })
+        .collect()
+}
 pub async fn run(p: Plan, output: &Path) -> Result<Experiment> {
     validate(&p)?;
     ensure!(!output.exists(), "Output already exists; choose a new path");
@@ -470,7 +499,7 @@ pub async fn run(p: Plan, output: &Path) -> Result<Experiment> {
                                 exit_code: None,
                                 limits_verified: false,
                                 generator_healthy: None,
-                                error: Some(crate::safe(&e.to_string())),
+                                error: Some(diagnostic(&e)),
                                 evidence: "Runner setup/collection failure".into(),
                             });
                             bail!("Trial failed; partial evidence preserved");
@@ -483,7 +512,7 @@ pub async fn run(p: Plan, output: &Path) -> Result<Experiment> {
     };
     let result = tokio::select! {r=work=>r,_=tokio::signal::ctrl_c()=>Err(anyhow::anyhow!("Cancelled; partial evidence preserved"))};
     let cleaned = cleanup(&ledger).await;
-    std::fs::write(output, serde_json::to_vec_pretty(&experiment)?)?;
+    write_new(output, &serde_json::to_vec_pretty(&experiment)?)?;
     cleaned.context("Owned resources may remain; use resourcefitlens cleanup --ledger ...")?;
     std::fs::remove_file(ledger_path)?;
     result?;

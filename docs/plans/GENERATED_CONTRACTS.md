@@ -24,5 +24,5 @@ schemars → json-schema-to-typescript (types) + Ajv standalone (validators), sh
 ## Risks and limits
 
 - `Option` fields are optional in generated types because the engine accepts bundles that omit them; the UI renders missing metrics as unavailable.
-- Bounds are enforced by the engine's existing validation for inputs and by the browser for outputs. Rust does not re-check output string lengths.
+- Bounds are enforced by the engine's validation for inputs and by the browser for outputs. Since #5 the engine also rejects imported text over its contract bound (TRUST_HARDENING.md).
 - The bundled sample is validated when the module loads; a broken sample fails the page and the contract tests rather than rendering.

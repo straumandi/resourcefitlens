@@ -8,6 +8,7 @@ The first source preview delivers evidence analysis and inspection. The full exp
 - CLI comparison, JSON/portable HTML export, side-effect-free plan validation, an opt-in experimental Docker/k6 runner, and owned-resource cleanup.
 - Experimental runner uses locally available images, immutable target IDs, bounded built-in HTTP traffic, alternating variant order, readiness, separate warmup/measurement, limit inspection, k6 summaries, final target state, partial results and an ownership ledger.
 - Authenticated Host/Origin-checked loopback API. Browser evidence imports cannot execute containers or workloads.
+- [Threat model](engineering/THREAT_MODEL.md) with adversarial API/CLI tests, Fetch Metadata checks, Rust-side contract text bounds, symlink-safe output writes, terminal sanitizing and redacted runner diagnostics.
 - React budget table, outcome filters/search, per-version repetitions, metrics/termination evidence, policy detail, copy/export, coordinated themes and mobile layout.
 - Matching static project site, clearly illustrative sample, README identity/screenshots, contribution guidance, CI, manual engine-validation workflow and manual-only Pages publication.
 
