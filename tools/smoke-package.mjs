@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from './package.mjs';
+import { fileDigests } from './release-helpers.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const name = 'resourcefitlens';
@@ -47,6 +48,7 @@ try {
   const examples = path.join(install, `share/${name}/examples`);
   const listing = (dir) => fs.readdirSync(dir, { recursive: true }).map(String).sort();
   const before = listing(install);
+  const originalFiles = fileDigests(install);
   for (const file of [
     'LICENSE',
     'README.md',
@@ -165,6 +167,11 @@ try {
   spawnSync('chmod', ['-R', 'u+w', install]);
   assert.equal(JSON.parse(readonly.stdout).product, 'ResourceFitLens');
   assert.deepEqual(listing(install), before, 'Running the tool changed the installation.');
+  assert.deepEqual(
+    fileDigests(install),
+    originalFiles,
+    'Running the tool rewrote an installed file.',
+  );
   step('read-only installation works and is left unchanged');
 
   fs.rmSync(install, { recursive: true, force: true });

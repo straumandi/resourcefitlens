@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { releaseBuildEnv } from './release-helpers.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const product = {
@@ -175,9 +176,8 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
     throw new Error(`package.json ${version} and Cargo.toml ${crateVersion} versions differ.`);
   if (!args.includes('--skip-build')) {
     // Remap build-machine paths so the binary does not embed the builder's home directory.
-    const remap = `--remap-path-prefix=${root}=. --remap-path-prefix=${os.homedir()}=~`;
     run('cargo', ['build', '--release', '--locked'], {
-      env: { RUSTFLAGS: [process.env.RUSTFLAGS, remap].filter(Boolean).join(' ') },
+      env: releaseBuildEnv(root, os.homedir()),
     });
     run(process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', ['build:web']);
   }
