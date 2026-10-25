@@ -29,3 +29,11 @@ Run the documented baseline and browser checks on final code, plus real adapter/
 - Separate review and self-review completed.
 
 Remaining limits: a real power-loss event and daemon restart were not induced. Linux validation is delegated to CI. No owner merge or release action was taken.
+
+## CI follow-up: atomic protocol-double state
+
+The first pushed run failed in the normal Docker-double integration (GitHub run 40246411131). Concurrent stats processes could parse the state file between truncation and completion of `writeFileSync`, yielding an empty/partial JSON response and missing samples. A paused-writer reproduction matched the CI failure; no check was retried to establish success.
+
+Every fake state publication now writes a sibling temporary file and atomically renames it. A regression holds a write incomplete while an actual separate fake stats process reads the prior snapshot: it deterministically fails against the prior fake with `SyntaxError: Unexpected end of JSON input`, and passes with atomic publication. Failure diagnostics include saved trial errors before temporary evidence is removed. Existing exact sample counts and validity assertions are unchanged; real-engine behavior and production code are unchanged by this follow-up.
+
+`pnpm check` passed again with 24 integration tests; the final integration command, lint, formatting and separate review cover the final diagnostics change. The earlier 11 browser tests and five real-engine scenarios cover the unchanged production implementation. GitHub must verify the follow-up commit.
