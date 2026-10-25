@@ -384,7 +384,9 @@ fn group(trials: Vec<EvaluatedTrial>, p: &Policy, planned: usize) -> Group {
     let median_trial_p95_ms = if p95.is_empty() {
         None
     } else {
-        Some((p95[(p95.len() - 1) / 2] + p95[p95.len() / 2]) / 2.)
+        let lo = p95[(p95.len() - 1) / 2];
+        let hi = p95[p95.len() / 2];
+        Some(lo + (hi - lo) / 2.)
     };
     // An incomplete group stays inconclusive even when its recorded trials already decide it:
     // a partial run must neither pass silently nor attribute a regression.
@@ -624,6 +626,30 @@ mod tests {
             })
             .collect();
         assert_eq!(group(ts, &p, 3).median_trial_p95_ms, Some(20.));
+    }
+    #[test]
+    fn large_finite_latencies_keep_finite_even_and_odd_medians() {
+        let mut policy = p();
+        policy.p95_max_ms = 1.7e308;
+        for values in [
+            vec![1e308],
+            vec![1e308, 1.6e308],
+            vec![1e308, 1e308, 1.6e308],
+        ] {
+            let mut trial = t();
+            let trials = values
+                .iter()
+                .map(|value| {
+                    trial.p95_ms = Some(*value);
+                    evaluate(&trial, &policy)
+                })
+                .collect();
+            let median = group(trials, &policy, values.len())
+                .median_trial_p95_ms
+                .unwrap();
+            assert!(median.is_finite());
+            assert_eq!(median, if values.len() == 2 { 1.3e308 } else { 1e308 });
+        }
     }
     #[test]
     fn min_valid_trials_is_enforced() {
