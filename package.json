@@ -13,7 +13,7 @@
     "test:e2e": "playwright test",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
-    "test:integration": "node --test tests/integration.test.mjs tests/trust.test.mjs",
+    "test:integration": "node --test tests/integration.test.mjs tests/trust.test.mjs tests/outcomes.test.mjs",
     "test:contracts": "node --test tests/contracts.test.mjs",
     "demo:record": "node scripts/record-demo.mjs",
     "lint": "oxlint --deny-warnings apps packages tests scripts tools playwright.config.ts",

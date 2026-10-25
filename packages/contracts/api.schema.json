@@ -104,6 +104,15 @@
         "inconclusive"
       ]
     },
+    "Completion": {
+      "description": "How the capture ended. Only a complete run can produce a passing verdict.",
+      "type": "string",
+      "enum": [
+        "complete",
+        "cancelled",
+        "failed"
+      ]
+    },
     "EvaluatedTrial": {
       "type": "object",
       "properties": {
@@ -230,6 +239,9 @@
           "type": "string",
           "maxLength": 1024
         },
+        "completion": {
+          "$ref": "#/$defs/Completion"
+        },
         "host": {
           "type": "string",
           "maxLength": 1024
@@ -237,6 +249,13 @@
         "name": {
           "type": "string",
           "maxLength": 1024
+        },
+        "plannedRepetitions": {
+          "description": "Repetitions per variant and budget the capture set out to record.",
+          "type": "integer",
+          "format": "uint",
+          "maximum": 30,
+          "minimum": 1
         },
         "policy": {
           "$ref": "#/$defs/Policy"
@@ -271,6 +290,8 @@
         "baseline",
         "candidate",
         "policy",
+        "plannedRepetitions",
+        "completion",
         "budgets",
         "trials"
       ]
@@ -293,6 +314,20 @@
         "outcome": {
           "$ref": "#/$defs/GroupOutcome"
         },
+        "plannedTrials": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "reason": {
+          "description": "Why the repetition policy produced this outcome.",
+          "type": "string"
+        },
+        "recordedTrials": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
         "trials": {
           "type": "array",
           "items": {
@@ -309,6 +344,9 @@
       "additionalProperties": false,
       "required": [
         "outcome",
+        "reason",
+        "plannedTrials",
+        "recordedTrials",
         "validTrials",
         "failedTrials",
         "trials"
@@ -379,6 +417,9 @@
           "type": "integer",
           "const": 1
         },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        },
         "warnings": {
           "type": "array",
           "items": {
@@ -393,6 +434,7 @@
         "product",
         "experiment",
         "cells",
+        "verdict",
         "warnings"
       ]
     },
@@ -508,6 +550,70 @@
       "enum": [
         "baseline",
         "candidate"
+      ]
+    },
+    "Verdict": {
+      "description": "One decision for the whole report. The CLI exit code, `--json` and the UI summary all read\nit, so they cannot disagree.",
+      "type": "object",
+      "properties": {
+        "bothFail": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "exitCode": {
+          "description": "0 pass, 1 regression, 2 inconclusive. Inconclusive wins over regression.",
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 2,
+          "minimum": 0
+        },
+        "improved": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "inconclusive": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "outcome": {
+          "$ref": "#/$defs/VerdictOutcome"
+        },
+        "regressions": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "stable": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "outcome",
+        "exitCode",
+        "summary",
+        "regressions",
+        "improved",
+        "stable",
+        "bothFail",
+        "inconclusive"
+      ]
+    },
+    "VerdictOutcome": {
+      "description": "The whole report, as the CLI exit code and CI see it.",
+      "type": "string",
+      "enum": [
+        "pass",
+        "regression",
+        "inconclusive"
       ]
     }
   }

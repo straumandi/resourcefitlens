@@ -64,7 +64,9 @@ cargo run -- plan fixtures/resourcefitlens.plan.json
 
 Use [the illustrative bundle](fixtures/illustrative.json) as the input-format example, not as performance evidence. The authenticated local browser can import another experiment bundle for analysis. Imported evidence cannot start a workload or container. HTML export is a standalone readable JSON evidence document; existing files are not overwritten.
 
-CLI exit codes: **0** no newly observed regression under the policy, **1** at least one baseline-pass/candidate-fail cell, **2** invalid evidence, operational failure, or any inconclusive cell. Both versions failing stays visible even though it is not a newly introduced regression. `NO_COLOR` and piped output are supported.
+CLI exit codes: **0** no newly observed regression under the policy, **1** at least one baseline-pass/candidate-fail cell, **2** invalid evidence, operational failure, any inconclusive cell, or a cancelled/failed capture. Inconclusive wins over regression. Both versions failing stays visible even though it is not a newly introduced regression. The code is the report's `verdict.exitCode`, which the human output, `--json` and the UI all show. `NO_COLOR` and piped output are supported; with `--json --open` the session link goes to stderr.
+
+Evidence bundles record `plannedRepetitions` and `completion` (`complete`, `cancelled` or `failed`), so a partial run cannot pass. See [outcome semantics](docs/OUTCOMES.md) for the full decision tables and [CI usage](docs/CI.md) for a minimal workflow.
 
 ## Inspector
 
