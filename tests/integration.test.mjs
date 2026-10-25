@@ -195,6 +195,22 @@ test('plan is side-effect free, runner uses immutable images and cleans only own
       ledger.calls.filter((a) => a[0] === 'create').every((a) => a.at(-1).startsWith('sha256:')),
     );
     assert.ok(!ledger.calls.some((a) => a.includes('prune')));
+    assert.ok(
+      ledger.calls
+        .filter((a) => a[0] === 'run')
+        .every((a) => a.includes('sha256:' + 'c'.repeat(64))),
+    );
+    assert.ok(
+      ledger.calls.every((call, i) =>
+        call[0] === 'context'
+          ? ledger.endpoints[i] === null
+          : ledger.endpoints[i] === 'unix:///fake/docker.sock',
+      ),
+    );
+    const metadata = JSON.parse(await readFile(out.replace('.json', '.preflight.json'), 'utf8'));
+    assert.equal(metadata.context, 'fake-local');
+    assert.equal(metadata.generator.id, 'sha256:' + 'c'.repeat(64));
+    assert.equal(metadata.k6Version, '1.0.0');
     const failOut = path.join(dir, 'partial.json');
     const failure = spawnSync(bin, ['run', config, '--output', failOut, '--trust'], {
       env: { ...env, RESOURCEFITLENS_FAKE_FAIL: 'measure' },
@@ -208,6 +224,156 @@ test('plan is side-effect free, runner uses immutable images and cleans only own
     const clean = JSON.parse(await readFile(state, 'utf8'));
     assert.deepEqual(clean.containers, {});
     assert.deepEqual(clean.networks, {});
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight rejects remote, missing, incompatible and unenforceable engines before creating resources', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'resourcefitlens-preflight-'));
+  try {
+    const { copyFile, chmod } = await import('node:fs/promises');
+    await copyFile('tests/fake-docker.mjs', path.join(dir, 'docker'));
+    await chmod(path.join(dir, 'docker'), 0o755);
+    const plan = JSON.parse(await readFile('fixtures/resourcefitlens.plan.json', 'utf8'));
+    const config = path.join(dir, 'plan.json');
+    await writeFile(config, JSON.stringify(plan));
+    for (const failure of [
+      'remote',
+      'missing-image',
+      'wrong-arch',
+      'api',
+      'cgroup',
+      'memory',
+      'swap',
+      'cpu',
+      'capacity',
+    ]) {
+      const state = path.join(dir, failure + '.state.json');
+      const env = {
+        ...process.env,
+        PATH: dir + path.delimiter + process.env.PATH,
+        RESOURCEFITLENS_FAKE_STATE: state,
+        RESOURCEFITLENS_FAKE_PREFLIGHT: failure,
+      };
+      const run = spawnSync(
+        bin,
+        ['run', config, '--trust', '--output', path.join(dir, failure + '.json')],
+        { env, encoding: 'utf8', timeout: 15000 },
+      );
+      assert.equal(run.status, 2, failure + ': ' + run.stderr);
+      const calls = JSON.parse(await readFile(state, 'utf8')).calls;
+      assert.ok(calls.length > 0);
+      assert.ok(
+        calls.every((a) => ['context', 'info', 'version', 'image'].includes(a[0])),
+        failure + ': no container/network/pull operations allowed',
+      );
+    }
+    const over = {
+      ...plan,
+      budgets: Array.from({ length: 24 }, (_, i) => ({ id: 'b' + i, memoryMiB: 128, cpu: 1 })),
+      repetitions: 10,
+    };
+    await writeFile(config, JSON.stringify(over));
+    const state = path.join(dir, 'bounded-state.json');
+    const planned = spawnSync(bin, ['plan', config], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: dir + path.delimiter + process.env.PATH,
+        RESOURCEFITLENS_FAKE_STATE: state,
+      },
+    });
+    assert.equal(planned.status, 2);
+    assert.match(planned.stderr, /120 total trials/);
+    const { existsSync } = await import('node:fs');
+    assert.equal(existsSync(state), false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('k6 version mismatch runs only an owned isolated probe and no measured target', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'resourcefitlens-k6-version-'));
+  try {
+    const { copyFile, chmod } = await import('node:fs/promises');
+    await copyFile('tests/fake-docker.mjs', path.join(dir, 'docker'));
+    await chmod(path.join(dir, 'docker'), 0o755);
+    const state = path.join(dir, 'state.json');
+    const run = spawnSync(
+      bin,
+      [
+        'run',
+        'fixtures/resourcefitlens.plan.json',
+        '--trust',
+        '--output',
+        path.join(dir, 'out.json'),
+      ],
+      {
+        encoding: 'utf8',
+        timeout: 15000,
+        env: {
+          ...process.env,
+          PATH: dir + path.delimiter + process.env.PATH,
+          RESOURCEFITLENS_FAKE_STATE: state,
+          RESOURCEFITLENS_FAKE_PREFLIGHT: 'k6-version',
+        },
+      },
+    );
+    assert.equal(run.status, 2);
+    const ledger = JSON.parse(await readFile(state, 'utf8'));
+    assert.equal(ledger.calls.filter((a) => a[0] === 'run').length, 1);
+    assert.ok(
+      !ledger.calls.some((a) => a[0] === 'create' || (a[0] === 'network' && a[1] === 'create')),
+    );
+    assert.deepEqual(ledger.containers, {});
+    assert.deepEqual(ledger.networks, {});
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('replacement daemon blocks scheduling and cleanup, preserving the original ledger', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'resourcefitlens-daemon-'));
+  try {
+    const { copyFile, chmod } = await import('node:fs/promises');
+    await copyFile('tests/fake-docker.mjs', path.join(dir, 'docker'));
+    await chmod(path.join(dir, 'docker'), 0o755);
+    const state = path.join(dir, 'state.json');
+    const out = path.join(dir, 'out.json');
+    const env = {
+      ...process.env,
+      PATH: dir + path.delimiter + process.env.PATH,
+      RESOURCEFITLENS_FAKE_STATE: state,
+      RESOURCEFITLENS_FAKE_PREFLIGHT: 'daemon-change',
+    };
+    const run = spawnSync(
+      bin,
+      ['run', 'fixtures/resourcefitlens.plan.json', '--trust', '--output', out],
+      { encoding: 'utf8', timeout: 15000, env },
+    );
+    assert.equal(run.status, 2);
+    assert.match(run.stderr, /Owned resources may remain/);
+    const calls = JSON.parse(await readFile(state, 'utf8')).calls;
+    assert.equal(calls.filter((a) => a[0] === 'create').length, 0);
+    assert.equal(calls.filter((a) => a[0] === 'network' && a[1] === 'rm').length, 0);
+    const ledgerPath = path.join(dir, 'out.owned.json');
+    const ledger = JSON.parse(await readFile(ledgerPath, 'utf8'));
+    assert.equal(ledger.endpoint, 'unix:///fake/docker.sock');
+    const denied = spawnSync(bin, ['cleanup', '--ledger', ledgerPath], {
+      encoding: 'utf8',
+      timeout: 15000,
+      env,
+    });
+    assert.equal(denied.status, 2);
+    assert.match(denied.stderr, /daemon changed/);
+    const recovered = spawnSync(bin, ['cleanup', '--ledger', ledgerPath], {
+      encoding: 'utf8',
+      timeout: 15000,
+      env: { ...env, RESOURCEFITLENS_FAKE_PREFLIGHT: '' },
+    });
+    assert.equal(recovered.status, 0, recovered.stderr);
+    assert.deepEqual(JSON.parse(await readFile(state, 'utf8')).networks, {});
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

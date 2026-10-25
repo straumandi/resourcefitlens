@@ -1,0 +1,21 @@
+  Docker context: desktop-linux · unix://~/.docker/run/docker.sock · Engine 29.8.2 / API 1.56 · 14 CPUs / 8318976000 bytes · arm64 · cgroup 2
+  128 MiB / 1 CPU · baseline · repetition 1
+  128 MiB / 1 CPU · candidate · repetition 1
+  128 MiB / 1 CPU · candidate · repetition 2
+  128 MiB / 1 CPU · baseline · repetition 2
+  128 MiB / 1 CPU · baseline · repetition 3
+  128 MiB / 1 CPU · candidate · repetition 3
+
+  ▥ ResourceFitLens · release budget comparison
+
+  Issue 7 Docker Desktop identity smoke
+  Source: experimental Docker/k6 capture; host/generator utilization unavailable
+
+   128 MiB /   1 CPU  pass          → pass
+  Both versions pass this tested budget.
+
+  Policy: 3 valid trials, ≤0 failures, p95 ≤1500ms, error rate ≤1%
+
+  Results apply only to the recorded workload, host, and tested limits. They are not a production sizing recommendation.
+  Median of per-trial p95 values is not a pooled request percentile. Sampled memory can miss short peaks; no time-savings or statistical-significance claim is made.
+  Imported evidence assertions are supplied by the capture producer; the analyzer cannot independently verify past enforcement or host interference.

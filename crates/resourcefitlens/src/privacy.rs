@@ -50,6 +50,18 @@ impl Redactor {
             .filter(|h| h.len() > 1);
         Self { secrets, home }
     }
+    pub fn redact_value(&self, value: &mut serde_json::Value) {
+        match value {
+            serde_json::Value::String(text) => *text = self.redact(text),
+            serde_json::Value::Array(values) => {
+                values.iter_mut().for_each(|v| self.redact_value(v))
+            }
+            serde_json::Value::Object(values) => {
+                values.values_mut().for_each(|v| self.redact_value(v))
+            }
+            _ => {}
+        }
+    }
     pub fn redact(&self, text: &str) -> String {
         let mut text = text.to_owned();
         for secret in &self.secrets {

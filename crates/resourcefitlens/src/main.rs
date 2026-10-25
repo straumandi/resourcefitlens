@@ -1,6 +1,7 @@
 mod api;
 mod assets;
 mod model;
+mod preflight;
 mod privacy;
 mod runner;
 mod server;
@@ -138,7 +139,7 @@ async fn run(cli: Cli) -> Result<u8> {
             println!(
                 "{}",
                 serde_json::to_string_pretty(
-                    &serde_json::json!({"status":"validated (no Docker operations)","totalTrials":p.budgets.len()*p.repetitions*2,"plan":p,"limits":"CPU quotas, not dedicated cores. Experimental built-in HTTP workload; no external services or scripts."})
+                    &serde_json::json!({"status":"validated (no Docker operations)","totalTrials":p.budgets.len()*p.repetitions*2,"work":runner::work_summary(&p),"plan":p,"limits":"CPU quotas, not dedicated cores. Experimental built-in HTTP workload; no external services or scripts."})
                 )?
             );
             Ok(0)
