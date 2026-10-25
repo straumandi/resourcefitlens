@@ -42,6 +42,8 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
     const frame = (text) => `${Buffer.byteLength(text).toString(16)}\r\n${text}\r\n`;
     process.stdout.write('HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n');
     process.stdout.write(frame(sample(0, 21)) + frame(sample(1, 49)) + frame(sample(2, 31)));
+    // Tell the fake measured phase that this container's samples were delivered.
+    appendFileSync(filename + '.served', name + '\n');
     if (mode === 'closed') process.exit(0);
     // Like a live stream: stay open until the runner stops sampling.
     setInterval(() => {}, 1000);
@@ -162,7 +164,26 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
     };
     // Like Docker, the container exists while it runs, so the stats stream can attach.
     writeFileSync(filename, JSON.stringify(state));
-    if (flag('--name').endsWith('-measured')) await new Promise((r) => setTimeout(r, 800));
+    // A real measured phase lasts its configured duration; the double ends only after every
+    // stats stream this mode serves (target and generator) was delivered, so sampler startup
+    // time cannot drop samples. Bounded, so a regression fails assertions instead of hanging.
+    const measured = flag('--name');
+    if (measured.endsWith('-measured')) {
+      const mode = process.env.RESOURCEFITLENS_FAKE_STATS;
+      const target = measured.slice(0, -'-measured'.length);
+      const expected = [
+        ...(mode === 'none' ? [] : [measured]),
+        ...(mode === 'none' || mode === 'target-failed' ? [] : [target]),
+      ];
+      const served = () => {
+        const names = existsSync(filename + '.served')
+          ? readFileSync(filename + '.served', 'utf8').split('\n')
+          : [];
+        return expected.every((name) => names.includes(name));
+      };
+      for (let waited = 0; !served() && waited < 10000; waited += 25)
+        await new Promise((r) => setTimeout(r, 25));
+    }
     let input = '';
     for await (const chunk of process.stdin) input += chunk;
     if (
