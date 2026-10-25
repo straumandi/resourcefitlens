@@ -204,6 +204,9 @@ test('plan is side-effect free, runner uses immutable images and cleans only own
     for (const [mode, healthy] of [
       ['saturated', false],
       ['none', null],
+      ['target-failed', null],
+      ['target-empty', null],
+      ['closed', null],
     ]) {
       const variantOut = path.join(dir, `${mode}.json`);
       const variant = spawnSync(bin, ['run', config, '--output', variantOut, '--trust'], {
@@ -216,6 +219,17 @@ test('plan is side-effect free, runner uses immutable images and cleans only own
         trials.every((t) => t.generatorHealthy === healthy),
         mode,
       );
+      if (mode !== 'saturated') {
+        assert.ok(
+          trials.every((t) => /sampling/.test(t.error)),
+          `${mode}: diagnostics survive`,
+        );
+      }
+      if (mode === 'closed')
+        assert.ok(
+          trials.every((t) => t.generatorResources.samples === 3),
+          'partial samples survive',
+        );
       // A saturated or unobserved generator can never produce a passing comparison.
       assert.equal(variant.status, 2, `${mode}: ${variant.stdout}`);
     }

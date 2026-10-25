@@ -470,14 +470,34 @@ async fn one(
         false,
     )
     .await;
-    let target_samples = target_sampler.finish().await;
-    let generator_samples = generator_sampler.finish().await;
-    let target_resources = target_samples
-        .ok()
-        .map(|s| crate::stats::summarize(&s, Some(b.cpu)));
-    let generator_resources = generator_samples
-        .ok()
-        .map(|s| crate::stats::summarize(&s, None));
+    let (target_samples, generator_samples) =
+        tokio::join!(target_sampler.finish(), generator_sampler.finish());
+    let mut sampling_errors = Vec::new();
+    let mut resources =
+        |result: anyhow::Result<crate::stats::Collection>, label: &str, quota| match result {
+            Ok(collection) => {
+                if let Some(error) = collection.error {
+                    sampling_errors.push(format!("{label} sampling: {error}"));
+                }
+                let resources = crate::stats::summarize(&collection.samples, quota);
+                if resources.samples == 0
+                    || (label == "Target" && resources.peak_working_set_mi_b.is_none())
+                {
+                    sampling_errors.push(format!(
+                        "{label} sampling: required measured resource observations are unavailable"
+                    ));
+                }
+                Some(resources)
+            }
+            Err(error) => {
+                sampling_errors.push(format!("{label} sampling: {error}"));
+                None
+            }
+        };
+    let target_resources = resources(target_samples, "Target", Some(b.cpu));
+    let generator_resources = resources(generator_samples, "Generator", None);
+    let sampling_error = (!sampling_errors.is_empty())
+        .then(|| diagnostic(&anyhow::anyhow!(sampling_errors.join("; "))));
     let summary = match summary {
         Ok(summary) => summary,
         Err(e) => {
@@ -512,16 +532,20 @@ async fn one(
     let dropped = metrics["dropped_iterations"]["values"]["count"]
         .as_f64()
         .unwrap_or(0.);
-    let generator_healthy = generator_validity(
-        dropped,
-        requests,
-        p.requests_per_second as f64 * p.duration_seconds as f64,
-        generator_resources.as_ref(),
-    );
+    let generator_healthy = if sampling_error.is_some() {
+        None
+    } else {
+        generator_validity(
+            dropped,
+            requests,
+            p.requests_per_second as f64 * p.duration_seconds as f64,
+            generator_resources.as_ref(),
+        )
+    };
     let peak_memory_mi_b = target_resources
         .as_ref()
         .and_then(|r| r.peak_working_set_mi_b);
-    let result=Trial{variant,budget_id:b.id.clone(),repetition,requests,p95_ms:metrics["http_req_duration"]["values"]["p(95)"].as_f64(),error_rate:metrics["http_req_failed"]["values"]["rate"].as_f64(),peak_memory_mi_b,oom_killed:state["State"]["OOMKilled"].as_bool(),exit_code:state["State"]["ExitCode"].as_i64().map(|x|x as i32),limits_verified,generator_healthy,error:None,evidence:"Experimental Docker CLI adapter; inspected HostConfig limits + State; k6 1.0.0 measured-only custom summary; Docker Engine stats stream for target and generator during the measured phase (about 1 sample/s; peak memory is the largest sampled working set). Host interference beyond these containers is unavailable.".into(),target_resources,generator_resources};
+    let result=Trial{variant,budget_id:b.id.clone(),repetition,requests,p95_ms:metrics["http_req_duration"]["values"]["p(95)"].as_f64(),error_rate:metrics["http_req_failed"]["values"]["rate"].as_f64(),peak_memory_mi_b,oom_killed:state["State"]["OOMKilled"].as_bool(),exit_code:state["State"]["ExitCode"].as_i64().map(|x|x as i32),limits_verified,generator_healthy,error:sampling_error,evidence:"Experimental Docker CLI adapter; inspected HostConfig limits + State; k6 1.0.0 measured-only custom summary; Docker Engine stats stream for target and generator during the measured phase (about 1 sample/s; peak memory is the largest sampled working set). Host interference beyond these containers is unavailable.".into(),target_resources,generator_resources};
     docker(&["rm", "-f", &gen_name, &name]).await?;
     Ok(result)
 }

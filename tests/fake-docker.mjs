@@ -19,10 +19,8 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
     const mode = process.env.RESOURCEFITLENS_FAKE_STATS;
     const known =
       existsSync(filename) && JSON.parse(readFileSync(filename, 'utf8')).containers[name];
-    if (mode === 'none' || !known) {
-      process.stdout.write(
-        `HTTP/1.1 ${mode === 'none' ? 500 : 404} X\r\nContent-Length: 0\r\n\r\n`,
-      );
+    if (mode === 'none' || (mode === 'target-failed' && !name.endsWith('-measured')) || !known) {
+      process.stdout.write(`HTTP/1.1 ${known ? 500 : 404} X\r\nContent-Length: 0\r\n\r\n`);
       process.exit(0);
     }
     const generator = name.endsWith('-measured');
@@ -30,7 +28,10 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
     const sample = (i, mib) =>
       JSON.stringify({
         read: `2026-10-25T03:16:1${i}.000000000Z`,
-        memory_stats: { usage: mib * 1048576, limit: 134217728, stats: { inactive_file: 1048576 } },
+        memory_stats:
+          mode === 'target-empty' && !generator
+            ? {}
+            : { usage: mib * 1048576, limit: 134217728, stats: { inactive_file: 1048576 } },
         cpu_stats: {
           cpu_usage: { total_usage: 1e9 + (cpu / 2) * i },
           system_cpu_usage: 100e9 + 4e9 * i,
@@ -41,6 +42,7 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
     const frame = (text) => `${Buffer.byteLength(text).toString(16)}\r\n${text}\r\n`;
     process.stdout.write('HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n');
     process.stdout.write(frame(sample(0, 21)) + frame(sample(1, 49)) + frame(sample(2, 31)));
+    if (mode === 'closed') process.exit(0);
     // Like a live stream: stay open until the runner stops sampling.
     setInterval(() => {}, 1000);
   });

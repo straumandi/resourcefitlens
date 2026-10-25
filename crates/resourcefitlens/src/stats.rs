@@ -177,7 +177,7 @@ fn headers(buffer: &[u8]) -> Option<(String, usize)> {
 /// lifetime; dropping it kills the stream process.
 pub struct Sampler {
     stop: Option<oneshot::Sender<()>>,
-    task: JoinHandle<Result<Vec<Sample>>>,
+    task: JoinHandle<Collection>,
 }
 impl Sampler {
     pub fn start(endpoint: Option<String>, container: String, wait_for_container: bool) -> Self {
@@ -189,13 +189,13 @@ impl Sampler {
         }
     }
     /// Stops the stream and returns the samples, or why none could be collected.
-    pub async fn finish(mut self) -> Result<Vec<Sample>> {
+    pub async fn finish(mut self) -> Result<Collection> {
         if let Some(stop) = self.stop.take() {
             let _ = stop.send(());
         }
-        tokio::time::timeout(Duration::from_secs(5), &mut self.task)
+        Ok(tokio::time::timeout(Duration::from_secs(5), &mut self.task)
             .await
-            .context("Stats sampler did not stop")??
+            .context("Stats sampler did not stop")??)
     }
 }
 impl Drop for Sampler {
@@ -227,13 +227,39 @@ fn spawn(endpoint: &Option<String>) -> Result<Child> {
         .context("Docker CLI unavailable for stats")
 }
 
+/// Samples are preserved even if collection failed; only an owner-stopped stream
+/// establishes coverage through the end of this measured phase.
+pub struct Collection {
+    pub samples: Vec<Sample>,
+    pub error: Option<String>,
+}
 async fn collect(
     endpoint: Option<String>,
     container: String,
     wait_for_container: bool,
-    mut stopped: oneshot::Receiver<()>,
-) -> Result<Vec<Sample>> {
+    stopped: oneshot::Receiver<()>,
+) -> Collection {
     let mut samples = Vec::new();
+    let result = collect_samples(
+        endpoint,
+        container,
+        wait_for_container,
+        stopped,
+        &mut samples,
+    )
+    .await;
+    Collection {
+        samples,
+        error: result.err().map(|e| e.to_string()),
+    }
+}
+async fn collect_samples(
+    endpoint: Option<String>,
+    container: String,
+    wait_for_container: bool,
+    mut stopped: oneshot::Receiver<()>,
+    samples: &mut Vec<Sample>,
+) -> Result<()> {
     // A generator container is created by the load command itself; retry until it exists.
     for attempt in 0..50 {
         let mut child = spawn(&endpoint)?;
@@ -254,7 +280,7 @@ async fn collect(
         loop {
             let n = tokio::select! {
                 n = stdout.read(&mut buffer) => n?,
-                _ = &mut stopped => return Ok(samples),
+                _ = &mut stopped => return Ok(()),
             };
             if n == 0 {
                 break;
@@ -295,18 +321,20 @@ async fn collect(
         drop(stdin);
         let _ = child.kill().await;
         match status.as_deref() {
-            Some("200") => return Ok(samples),
+            Some("200") => {
+                bail!("Docker stats stream ended before measured-phase sampling was stopped")
+            }
             Some("404") if wait_for_container && attempt < 49 => {
                 tokio::select! {
                     _ = tokio::time::sleep(Duration::from_millis(200)) => continue,
-                    _ = &mut stopped => return Ok(samples),
+                    _ = &mut stopped => return Ok(()),
                 }
             }
             Some(code) => bail!("Docker stats request failed with HTTP {code}"),
             None => bail!("Docker stats stream closed before a response"),
         }
     }
-    Ok(samples)
+    Ok(())
 }
 
 #[cfg(test)]

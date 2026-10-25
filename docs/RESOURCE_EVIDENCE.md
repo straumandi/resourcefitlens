@@ -24,12 +24,14 @@ Each trial records `targetResources` and `generatorResources`:
 `generatorHealthy` is:
 
 - `false` when k6 dropped iterations, when fewer than 80% of scheduled requests completed, or when the generator used **≥ 80% of host CPU** (it may have limited the result)
-- `null` (unknown, so the trial is inconclusive) when fewer than two generator samples or no utilization could be observed
+- `null` (unknown, so the trial is inconclusive) when fewer than two generator samples or no utilization could be observed, required target observations are absent, or either stream failed/ended before owner stop
 - `true` only when the work completed **and** generator CPU was observed below the limit
 
 Interference from processes outside the target and generator containers is **not observable** through the Engine API and is not claimed. The host description records CPUs, memory, engine and cgroup version from preflight.
 
 ## Failures
+
+Both samplers are stopped concurrently as soon as load completes. A premature EOF, including a graceful chunked end before owner stop, cannot certify full measured-phase coverage. Partial samples remain available and collection diagnostics are retained on the trial; missing target stats cannot silently pass.
 
 If the measured load fails, the trial keeps the verified limits, the target's final state (`oomKilled`, `exitCode`) and the samples up to the failure, with the error. The trial stays invalid because measurement did not complete, but the termination evidence is not lost.
 
@@ -37,4 +39,5 @@ If the measured load fails, the trial keeps the verified limits, the target's fi
 
 - Two short-lived Docker CLI processes per trial (target, generator), each streaming about 1 sample/s. The stats collection itself runs in the Docker daemon.
 - Docker Desktop reports values from its Linux VM; CPU counts and memory refer to that VM.
-- Validated locally on Docker 29.8.2 (Docker Desktop, linux/arm64 VM, cgroup v2) with the fixture plan: 11 target and 10 generator samples per 10 s measured phase.
+- The earlier implementation at `fd34c1a` was validated locally on Docker29.8.2 (Docker Desktop, linux/arm64 VM, cgroupv2) with11 target and10 generator samples per10s phase. This is not evidence for the subsequent completion/error-handling changes.
+- Fresh native validation of these changes is blocked locally: the Docker Desktop socket is unavailable. CI must exercise the changed lifecycle. In particular, a generator stream that naturally closes just before the load future returns is conservatively unavailable; that operational race needs real-engine evidence before release.
