@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { chmod, copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
@@ -97,6 +97,30 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
     }
   });
 }
+
+test('a cancellation checkpoint failure still cleans up and durably saves final evidence', async () => {
+  const t = await setup();
+  try {
+    const run = await t.start();
+    await rm(t.files.partial);
+    await mkdir(t.files.partial);
+    run.child.kill('SIGTERM');
+    assert.equal((await run.exited).code, 2);
+    assert.match(run.stderr(), /cancellation checkpoint could not be saved/);
+    assert.match(run.stderr(), /Owned resources were cleaned up/);
+    assert.match(run.stderr(), /Recover with: resourcefitlens cleanup --ledger/);
+    const experiment = JSON.parse(await readFile(t.files.out, 'utf8'));
+    assert.ok(validateExperiment(experiment), JSON.stringify(validateExperiment.errors));
+    assert.equal(experiment.completion, 'cancelled');
+    assert.equal(experiment.trials.at(-1).oomKilled, false);
+    const docker = await t.docker();
+    assert.deepEqual(docker.containers, {});
+    assert.deepEqual(docker.networks, {});
+    assert.ok(existsSync(t.files.ledger), 'ledger kept with checkpoint write diagnostic');
+  } finally {
+    await t.close();
+  }
+});
 
 test('a killed runner leaves a ledger and checkpoint; cleanup is conservative, exact and idempotent', async () => {
   const t = await setup();

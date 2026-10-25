@@ -418,9 +418,18 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
         let _ = std::fs::remove_file(&temp);
         return Err(e).with_context(|| format!("Could not save {}", path.display()));
     }
+    sync_parent(path)
+}
+fn sync_parent(path: &Path) -> Result<()> {
     #[cfg(unix)]
-    if let Ok(d) = std::fs::File::open(dir) {
-        let _ = d.sync_all();
+    {
+        let dir = path
+            .parent()
+            .filter(|d| !d.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        std::fs::File::open(dir)
+            .and_then(|d| d.sync_all())
+            .with_context(|| format!("Could not sync the directory for {}", path.display()))?;
     }
     Ok(())
 }
@@ -496,13 +505,19 @@ async fn load(
 /// including a symlink planted there.
 fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
     use std::io::Write;
-    std::fs::OpenOptions::new()
+    let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(path)
-        .with_context(|| format!("Refusing to write {}: it already exists", path.display()))?
-        .write_all(bytes)?;
-    Ok(())
+        .with_context(|| {
+            format!(
+                "Could not create {}; choose a new writable path",
+                path.display()
+            )
+        })?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    sync_parent(path)
 }
 fn ledger_write(path: &Path, ledger: &Ledger) -> Result<()> {
     atomic_write(path, &serde_json::to_vec_pretty(ledger)?)
@@ -936,6 +951,7 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
     };
     experiment.completion = completion;
     let interrupted_trial = in_flight.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let mut checkpoint_error = None;
     if completion == Completion::Cancelled
         && let Some((budget_id, variant, repetition, target)) = interrupted_trial
     {
@@ -965,7 +981,8 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
             target_resources: None,
             generator_resources: None,
         });
-        checkpoint(&checkpoint_path, &experiment)?;
+        // A failed evidence write must never bypass owned-resource cleanup or the final save.
+        checkpoint_error = checkpoint(&checkpoint_path, &experiment).err();
     }
     let cleaned = cleanup(&ledger).await;
     let recover = format!(
@@ -980,6 +997,18 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
             ledger_path.display()
         )
     })?;
+    if let Some(error) = checkpoint_error {
+        let cleanup_status = match &cleaned {
+            Ok(report) if report.complete() => "Owned resources were cleaned up.".to_owned(),
+            Ok(report) => format!("Owned resources remain: {}", report.residual.join("; ")),
+            Err(error) => format!("Cleanup could not finish: {}", diagnostic(error)),
+        };
+        bail!(
+            "The cancellation checkpoint could not be saved ({}). The final evidence was saved to {}. {cleanup_status} The ledger was kept. Recover with: {recover}",
+            diagnostic(&error),
+            output.display()
+        );
+    }
     std::fs::remove_file(&checkpoint_path)?;
     match cleaned {
         Ok(report) if report.complete() => std::fs::remove_file(&ledger_path)?,

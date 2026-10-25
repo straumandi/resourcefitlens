@@ -1,0 +1,31 @@
+# PR review fixes — 26 October 2026
+
+## Acceptance criteria
+
+Review the current PR diff for introduced correctness and security defects in cancellation, durable evidence, and ownership-safe recovery. Reproduce confirmed findings, add focused regression coverage, and push only related fixes to the existing PR branch. Preserve unrelated work and leave owner merge decisions unchanged.
+
+## Approach and risks
+
+Read repository policy, PR context, CI and existing tests; seek a separate review pass. Check evidence and negative cases at I/O boundaries, especially cancellation, containment, bounded work and stale evidence. Keep generated contracts canonical. Avoid speculative rewrites.
+
+## Verification and handoff
+
+Run the documented baseline and browser checks on final code, plus real adapter/engine checks for changed risk areas. Record exact results and any blockers here before pushing. Existing CI was green at review start; this does not establish correctness of subsequent fixes.
+
+## Confirmed findings and fixes
+
+- A cancellation checkpoint failure returned before cleanup and final output. Preserve the error, always attempt cleanup and final save, retain the ledger, and report a recovery command.
+- Final evidence was not synced before deleting durable recovery files. Sync the new file and parent directory first; propagate directory sync failures from atomic replacement.
+- Regression coverage includes a planted directory at the checkpoint path, using both the Docker protocol double and a real engine during measurement.
+
+## Verification result
+
+- `pnpm install --frozen-lockfile`: passed with pnpm 11.25.0.
+- `pnpm check`: passed, including Rust 36 tests, generated contracts, and 23 integration tests.
+- `pnpm check:ui`: passed, 11 tests, including both themes, keyboard, responsive layouts and axe.
+- `pnpm test:engine`: passed on Docker Engine 29.8.2, five real scenarios: SIGTERM during measurement, cancellation checkpoint failure, Ctrl+C during readiness, SIGKILL during measurement, SIGKILL after network creation. Exact before/after inventories confirmed unrelated resources survived.
+- `pnpm format:check` and `git diff --check`: passed after documentation updates.
+- `pnpm check:security`: blocked locally at `actionlint --version` (ENOENT); subsequent scanners did not run. GitHub must verify the pushed commit.
+- Separate review and self-review completed.
+
+Remaining limits: a real power-loss event and daemon restart were not induced. Linux validation is delegated to CI. No owner merge or release action was taken.
