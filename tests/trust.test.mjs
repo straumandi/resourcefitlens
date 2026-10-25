@@ -175,8 +175,10 @@ test('exports and runner files refuse to follow or replace planted paths', async
     plan.policy.minValidTrials = 1;
     const config = path.join(dir, 'plan.json');
     await writeFile(config, JSON.stringify(plan));
-    // A ledger temp file planted as a symlink must not redirect the runner's write.
+    // Planted symlinks must not redirect the runner's writes: ledger temporaries use fresh
+    // unpredictable names with create_new, and an existing checkpoint path stops the run.
     await symlink(victim, path.join(dir, 'experiment.owned.tmp'));
+    await symlink(victim, path.join(dir, 'experiment.partial.json'));
     const run = spawnSync(
       bin,
       ['run', config, '--output', path.join(dir, 'experiment.json'), '--trust'],

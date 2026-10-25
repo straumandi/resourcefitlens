@@ -2437,3 +2437,25 @@ pre {
   font-size: var(--text-meta);
   line-height: 1.7;
 }
+
+/* A cancelled or failed capture is called out before any numbers. */
+.incomplete-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  border: 1px solid var(--warn);
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--ink);
+  line-height: 1.6;
+}
+.incomplete-notice > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--warn);
+}
+.incomplete-notice code {
+  overflow-wrap: anywhere;
+}

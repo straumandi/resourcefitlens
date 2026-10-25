@@ -31,7 +31,9 @@ test('matrix workflow, trial evidence, themes, export, and mobile', async ({ pag
   await page.getByRole('button', { name: 'Switch to light theme' }).click();
   await audit(page);
   await page.screenshot({ path: preview('app-light.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Inspect 512 MiB / 1 CPU', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Inspect 512 MiB / 1 CPU: Both pass', exact: true })
+    .click();
   await expect(
     page.getByRole('heading', { name: 'Both versions pass this tested budget.' }),
   ).toBeVisible();
@@ -86,6 +88,23 @@ test('live Rust session imports evidence and preserves inconclusive state', asyn
     await expect(verdict).toContainText('VERDICT · INCONCLUSIVE · CLI EXIT 2');
     await expect(verdict).toContainText('6 of 6 budgets lack the valid evidence');
     await expect(page.getByText(/0 of 3 planned repetitions recorded\. Only 0 of 3/)).toBeVisible();
+    // A cancelled capture is announced before any numbers, with the recovery command.
+    await page.getByRole('button', { name: 'Open evidence' }).click();
+    data.completion = 'cancelled';
+    await page.getByLabel('Experiment bundle').setInputFiles({
+      name: 'cancelled.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(data)),
+    });
+    await page.getByRole('button', { name: 'Analyze evidence' }).click();
+    await page.getByRole('button', { name: 'Close dialog' }).click();
+    const notice = page.getByRole('status').filter({ hasText: 'This run was cancelled.' });
+    await expect(notice).toContainText('0 trials were recorded of 36 planned');
+    await expect(notice).toContainText('resourcefitlens cleanup --ledger');
+    const audit = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(audit.violations).toEqual([]);
   } finally {
     await s.close();
   }

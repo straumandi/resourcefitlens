@@ -21,7 +21,7 @@
     "tools/install-security.mjs": "1c509611d86af61715b01ef61d9e9973ee1db4086c8246789e37e1e5caff6f64",
     "tools/quality-gate.mjs": "3d4e0a8d5dee99fe08cfdc4ec708e89c3e118fd7e8e3442b23e6e9023572d264",
     "tools/quality-gate.test.mjs": "2f3a55622e63415a1de6841e17f575bd892f0410d498e836599269f4992cdf68",
-    "docs/engineering/STANDARD.md": "bb8b2dfe1ab3e28b33b53bcb7c944489a188eefc3f2b560476519ada3c1ecbe9",
-    "docs/engineering/TOOLING.md": "04df5c1fb1d87af21469b648f7d50d793a65175c9b57c2e6bdc819d27e37d3c9"
+    "docs/engineering/STANDARD.md": "1a12e5db79975402df6aef05f2fbfe544954fa70f84d37f56b7f4fd428160324",
+    "docs/engineering/TOOLING.md": "9970e0b509cc8fd4cbcd13f56766d75009cb3154c226e51f1ad7be23fb7f2740"
   }
 }

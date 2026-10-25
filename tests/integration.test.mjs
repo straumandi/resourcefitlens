@@ -401,7 +401,11 @@ test('replacement daemon blocks scheduling and cleanup, preserving the original 
       { encoding: 'utf8', timeout: 15000, env },
     );
     assert.equal(run.status, 2);
-    assert.match(run.stderr, /Owned resources may remain/);
+    assert.match(
+      run.stderr,
+      /Cleanup could not finish .*Recover with: resourcefitlens cleanup --ledger .*out\.owned\.json/s,
+    );
+    assert.ok(JSON.parse(await readFile(out, 'utf8')).completion === 'failed', 'evidence saved');
     const calls = JSON.parse(await readFile(state, 'utf8')).calls;
     assert.equal(calls.filter((a) => a[0] === 'create').length, 0);
     assert.equal(calls.filter((a) => a[0] === 'network' && a[1] === 'rm').length, 0);

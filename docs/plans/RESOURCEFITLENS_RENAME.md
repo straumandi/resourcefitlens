@@ -6,9 +6,9 @@ Owner decision: 18 October 2026. WorkloadLens is already used by a SQL workload-
 
 - Rename the displayed product, CLI/crate/workspace, project instructions, exports, docs, banner, tests, and fixture-plan file to ResourceFitLens/resourcefitlens.
 - Update workflow executable paths and fixture image names together; do not change measured or illustrative experiment values, report schemas, outcome rules, or runner scheduling.
-- Keep existing Docker ownership names and `dev.headroom.run` labels stable so recovery of earlier ledgers remains possible without broadening cleanup authority.
+- Docker ownership names use the `resourcefitlens-<run-id>-` prefix and the `dev.resourcefitlens.run` label (changed in #9 while the project is private). Ledgers from earlier previews are not recognized; inspect their resources manually.
 - The owner renamed the GitHub repository to `straumandi/resourcefitlens`; align links, Pages routing, and browser checks with its new name.
-- Preserve identical reviewed shared engineering files/hashes. Historical names in standard 1.0.0 are intentional.
+- Preserve identical reviewed shared engineering files/hashes across the three projects.
 - Remove previous-brand raster screenshots; new browser review artifacts must come from the running application.
 
 ## Verification and handoff

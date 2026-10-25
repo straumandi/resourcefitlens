@@ -121,16 +121,22 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
         writeFileSync(filename, JSON.stringify(state));
         process.exit(1);
       }
-      output([{ Labels: { 'dev.headroom.run': id } }]);
+      output([{ Labels: { 'dev.resourcefitlens.run': id } }]);
     } else if (args[1] === 'rm') {
       delete state.networks[args[2]];
       output('removed');
     } else if (args[1] === 'ls') {
-      output(Object.keys(state.networks).join('\n'));
+      const wanted = args.includes('--filter') ? flag('--filter').replace(/^label=/, '') : null;
+      output(
+        Object.entries(state.networks)
+          .filter(([, id]) => !wanted || `dev.resourcefitlens.run=${id}` === wanted)
+          .map(([name]) => name)
+          .join('\n'),
+      );
     }
   } else if (args[0] === 'create') {
     state.containers[flag('--name')] = {
-      Config: { Labels: { 'dev.headroom.run': label() } },
+      Config: { Labels: { 'dev.resourcefitlens.run': label() } },
       HostConfig: {
         Memory: Number(flag('--memory')),
         MemorySwap: Number(flag('--memory-swap')),
@@ -154,12 +160,22 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
       delete state.containers[name];
     output('removed');
   } else if (args[0] === 'ps') {
-    output(Object.keys(state.containers).join('\n'));
+    const wanted = args.includes('--filter') ? flag('--filter').replace(/^label=/, '') : null;
+    output(
+      Object.entries(state.containers)
+        .filter(
+          ([, c]) =>
+            !wanted ||
+            `dev.resourcefitlens.run=${c.Config.Labels['dev.resourcefitlens.run']}` === wanted,
+        )
+        .map(([name]) => name)
+        .join('\n'),
+    );
   } else if (args[0] === 'run' && args.at(-1) === 'version') {
     output(fail === 'k6-version' ? 'k6 v9.0.0' : 'k6 v1.0.0 (fake)');
   } else if (args[0] === 'run') {
     state.containers[flag('--name')] = {
-      Config: { Labels: { 'dev.headroom.run': label() } },
+      Config: { Labels: { 'dev.resourcefitlens.run': label() } },
       State: { OOMKilled: false, ExitCode: 0, Running: false },
     };
     // Like Docker, the container exists while it runs, so the stats stream can attach.
@@ -183,6 +199,11 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
       };
       for (let waited = 0; !served() && waited < 10000; waited += 25)
         await new Promise((r) => setTimeout(r, 25));
+    }
+    if (process.env.RESOURCEFITLENS_FAKE_HOLD === 'measure' && measured.endsWith('-measured')) {
+      // Signal the test that the measured phase is running, then stay until killed.
+      writeFileSync(filename + '.holding', measured);
+      for (;;) await new Promise((r) => setTimeout(r, 1000));
     }
     let input = '';
     for await (const chunk of process.stdin) input += chunk;

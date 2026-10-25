@@ -4,6 +4,8 @@ All notable changes to ResourceFitLens are recorded here. Versions follow [Seman
 
 ## Unreleased
 
+- Ownership-safe recovery: the ledger is written atomically and durably before each resource exists, and a checkpoint of the experiment is saved after every trial. Ctrl+C and SIGTERM record the in-flight target's final state before cleanup. `cleanup` also removes labelled resources missing from the ledger, never removes ambiguous ones, reports `removed`/`absent`/`REMAINS` per resource, points to the partial evidence, and exits 2 when anything remains. Owned Docker resources now use the `resourcefitlens-<run-id>-` prefix and `dev.resourcefitlens.run` label.
+- Inspector: a cancelled or failed capture is announced before any numbers with the trial count and recovery command; budget rows name their outcome to screen readers; trial errors are labelled.
 - Runner samples target and generator containers during the measured phase (Docker Engine stats via `docker system dial-stdio`): sampled peak working set, CPU utilization and throttling per trial. A saturated or unobserved generator is no longer healthy. Measured-phase failures keep target state and samples.
 - **Experiment format:** bundles now require `plannedRepetitions` and `completion` (`complete`, `cancelled`, `failed`); the runner records both. A group with fewer recorded trials than planned, or a cancelled/failed capture, is inconclusive and can never pass.
 - **Report format:** reports carry one engine `verdict` (outcome, exit code, summary, counts) plus a per-group `reason` and planned/recorded trial counts. CLI exit codes, human output, `--json` and the UI read it.

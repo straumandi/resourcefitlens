@@ -38,7 +38,7 @@ Imported bundles are not rewritten: they are the user's own evidence and are sho
 - **Pattern-based secret redaction.** A secret in a variable with an unmatched name, or shorter than 8 characters, is not recognized; a secret-named variable with an ordinary value over-redacts that word. Review the export preview before sharing.
 - **Imported identifiers are shown as supplied.** Host descriptions and image references in a bundle are not redacted; the export dialog warns about them.
 - **Local credential exposure.** Anyone who can read the terminal output or the inspector tab's `sessionStorage` can use the read-only session.
-- **Lifecycle.** Daemon loss, crash recovery and cancellation ownership are #9; the run output is written once at the end, so a crash before that point leaves only the ledger.
+- **Lifecycle.** A crash leaves the atomic ledger and an inconclusive checkpoint; cleanup removes only prefix-named resources whose label matches the run, reports anything ambiguous instead of removing it, and refuses another daemon. Daemon restart mid-run is not exercised on a real engine (it would disrupt other workloads); see [RUNNER.md](../RUNNER.md#crash-and-daemon-loss).
 
 ## Docker identity metadata (#7)
 
