@@ -522,6 +522,8 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     </div>
   );
 }
+const percent = (v: number | null | undefined) =>
+  v == null ? 'Unavailable' : `${Number((v * 100).toFixed(1))}%`;
 function TrialDetail({ trial: t, headingLevel }: { trial: EvaluatedTrial; headingLevel: number }) {
   return (
     <div className="trial-detail">
@@ -546,8 +548,14 @@ function TrialDetail({ trial: t, headingLevel }: { trial: EvaluatedTrial; headin
           <strong>{number(t.errorRate == null ? null : t.errorRate * 100, '%')}</strong>
         </div>
         <div>
-          <small>PEAK OBSERVED MEMORY</small>
+          <small>SAMPLED PEAK MEMORY</small>
           <strong>{number(t.peakMemoryMiB, ' MiB')}</strong>
+          {t.targetResources && t.targetResources.samples > 0 && (
+            <span className="metric-note">
+              Largest of {plural(t.targetResources.samples, 'sample', 'samples')}; short spikes can
+              be missed
+            </span>
+          )}
         </div>
       </div>
       <details className="state-evidence">
@@ -568,6 +576,30 @@ function TrialDetail({ trial: t, headingLevel }: { trial: EvaluatedTrial; headin
           <div>
             <dt>Target exit code</dt>
             <dd>{t.exitCode ?? 'Unknown'}</dd>
+          </div>
+          <div>
+            <dt>Target CPU (of quota)</dt>
+            <dd>{percent(t.targetResources?.cpuUtilization)}</dd>
+          </div>
+          <div>
+            <dt>CPU throttled periods</dt>
+            <dd>
+              {t.targetResources?.throttledPeriods == null || t.targetResources.periods == null
+                ? 'Unavailable'
+                : `${t.targetResources.throttledPeriods} of ${t.targetResources.periods}`}
+            </dd>
+          </div>
+          <div>
+            <dt>Generator CPU (of host)</dt>
+            <dd>{percent(t.generatorResources?.cpuUtilization)}</dd>
+          </div>
+          <div>
+            <dt>Resource samples (measured phase)</dt>
+            <dd>
+              {t.targetResources || t.generatorResources
+                ? `${t.targetResources?.samples ?? 0} target · ${t.generatorResources?.samples ?? 0} generator`
+                : 'Unavailable'}
+            </dd>
           </div>
         </dl>
         <p>{t.evidence}</p>

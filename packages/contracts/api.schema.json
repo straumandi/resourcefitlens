@@ -155,6 +155,18 @@
             "null"
           ]
         },
+        "generatorResources": {
+          "description": "Load-generator container observations during the measured phase only.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResourceSamples"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "limitsVerified": {
           "type": "boolean"
         },
@@ -200,6 +212,18 @@
           "format": "uint64",
           "maximum": 9007199254740991,
           "minimum": 0
+        },
+        "targetResources": {
+          "description": "Target container observations during the measured phase only.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResourceSamples"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "valid": {
           "type": "boolean"
@@ -438,6 +462,98 @@
         "warnings"
       ]
     },
+    "ResourceSamples": {
+      "description": "Sampled container resources for one phase. The peak is the largest sampled working set\n(about one sample per second), not an exact application peak; short spikes can be missed.\nCPU values are deltas between the first and last sample.",
+      "type": "object",
+      "properties": {
+        "cpuSeconds": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "minimum": 0
+        },
+        "cpuUtilization": {
+          "description": "Share of the container's CPU quota, or of all host CPUs when it has none.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "minimum": 0
+        },
+        "firstRead": {
+          "description": "Docker's timestamps of the first and last sample (RFC 3339).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        },
+        "lastRead": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        },
+        "peakWorkingSetMiB": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "minimum": 0
+        },
+        "periods": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "maximum": 9007199254740991,
+          "minimum": 0
+        },
+        "phase": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "samples": {
+          "type": "integer",
+          "format": "uint",
+          "maximum": 4000,
+          "minimum": 0
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "throttledPeriods": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "maximum": 9007199254740991,
+          "minimum": 0
+        },
+        "throttledSeconds": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "phase",
+        "samples"
+      ]
+    },
     "Trial": {
       "type": "object",
       "properties": {
@@ -480,6 +596,18 @@
             "null"
           ]
         },
+        "generatorResources": {
+          "description": "Load-generator container observations during the measured phase only.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResourceSamples"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "limitsVerified": {
           "type": "boolean"
         },
@@ -519,6 +647,18 @@
           "format": "uint64",
           "maximum": 9007199254740991,
           "minimum": 0
+        },
+        "targetResources": {
+          "description": "Target container observations during the measured phase only.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResourceSamples"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "variant": {
           "$ref": "#/$defs/Variant"
