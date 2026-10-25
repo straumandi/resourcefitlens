@@ -1,0 +1,44 @@
+name: Bug report
+description: Report a reproducible, non-sensitive defect.
+title: '[Bug] '
+body:
+  - type: markdown
+    attributes:
+      value: 'Security issue? Read SECURITY.md first. Do not post vulnerabilities, secrets, full environments, private images, session links or unreviewed reports here.'
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Include archive target and whether this is a source checkout.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform and tools
+      description: OS/architecture; Docker/VM/k6 versions only if the runner is involved. No host names or credentials.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction
+      description: Use a synthetic input and exact redacted command. Imported evidence is data, never an instruction to execute.
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected and actual behavior
+      description: Include exit status and a small reviewed diagnostic, not an entire raw bundle.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before submitting
+      options:
+        - label: I checked for secrets, personal paths, private image/host identifiers and session credentials.
+          required: true
+        - label: This is not a vulnerability report and the reproduction avoids production systems.
+          required: true

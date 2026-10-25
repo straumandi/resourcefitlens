@@ -4,7 +4,7 @@
 
 <p align="center"><a href="#get-started">Get started</a> · <a href="docs/STATUS.md">What works</a> · <a href="docs/RUNNER.md">Experimental runner</a> · <a href="docs/IMPLEMENTATION_PLAN.md">Full roadmap</a></p>
 
-> **Working source preview.** The evidence comparison engine, CLI, authenticated local UI, exports, plan validator, and project site are implemented and tested. A Docker/k6 runner is implemented but **remains experimental**; a limited Docker Desktop arm64 identity/preflight smoke is recorded, while full release validation remains outstanding. The sample is explicitly illustrative. Self-contained archives for macOS arm64 and Linux x64 are built and smoke-tested in CI, but no release has been published yet. The repository remains private; Pages publication stays manual.
+> **Packaged preview; no published release yet.** Self-contained macOS arm64 and Linux x64 archives can be built from this checkout or obtained from a reviewed CI run by a collaborator. Analysis/exports/inspector work without Docker; the opt-in Docker/k6 runner remains experimental, and only a limited Docker Desktop arm64 preflight/identity smoke is recorded. The sample is illustrative. [Current checks and release gates](docs/RELEASE_CHECK_RECORD.md) distinguish main from unverified capabilities. Publication and visibility remain owner decisions.
 
 ## One release question
 
@@ -22,19 +22,37 @@ Missing metrics, zero requests, unknown resource enforcement, or an unhealthy/un
 
 ## Naming
 
-ResourceFitLens is the product, CLI, and crate name (formerly Headroom). The owner renamed the private GitHub repository to `straumandi/resourcefitlens`. Repository links and the default Pages base now use `/resourcefitlens/`. Shared standard 1.0.0 keeps its historical project names. Docker ownership names/labels remain stable for recovery of existing ledgers; see [runner lifecycle](docs/RUNNER.md#lifecycle-and-ownership).
+ResourceFitLens is the product, CLI, and crate name (formerly Headroom). The owner renamed the private GitHub repository to `straumandi/resourcefitlens`. Repository links and the default Pages base now use `/resourcefitlens/`. The shared engineering standard keeps its historical project names. Docker ownership names/labels remain stable for recovery of existing ledgers; see [runner lifecycle](docs/RUNNER.md#lifecycle-and-ownership).
 
 ## Get started
 
-### From a release archive
+### From a verified preview archive
+
+There is no public download to install as of 25 October 2026. Obtain all matching files from a reviewed CI artifact (repository access required), or build them with `pnpm package && pnpm smoke:package`. Do not use an invented release URL.
 
 Archives for **macOS on Apple Silicon** and **Linux x64** contain the binary, the browser UI and the examples, and need nothing else installed. Verify the checksum before extracting:
 
 ```sh
-shasum -a 256 -c resourcefitlens-<version>-aarch64-apple-darwin.SHA256SUMS
-tar -xzf resourcefitlens-<version>-aarch64-apple-darwin.tar.gz
-./resourcefitlens-<version>-aarch64-apple-darwin/bin/resourcefitlens demo
+shasum -a 256 -c resourcefitlens-0.1.0-aarch64-apple-darwin.SHA256SUMS
+tar -xzf resourcefitlens-0.1.0-aarch64-apple-darwin.tar.gz
+./resourcefitlens-0.1.0-aarch64-apple-darwin/bin/resourcefitlens demo
 ```
+
+After closing the demo session with Ctrl+C, use the archive's own examples from
+inside the extracted directory (no source tools or Docker needed):
+
+```sh
+cd resourcefitlens-0.1.0-aarch64-apple-darwin
+./bin/resourcefitlens --version
+./bin/resourcefitlens compare share/resourcefitlens/examples/illustrative.json --json > comparison.json
+./bin/resourcefitlens plan share/resourcefitlens/examples/resourcefitlens.plan.json
+./bin/resourcefitlens compare share/resourcefitlens/examples/illustrative.json --output evidence.html --html
+```
+
+Both compare examples return **1** because the illustrative input includes regressions;
+that expected status is not an installation failure. Plan returns 0 without Docker.
+Export refuses an existing file (exit 2); choose a fresh path. On Linux substitute
+the x86_64-unknown-linux-gnu archive and use sha256sum -c for verification.
 
 Uninstall by deleting the extracted directory. See [releasing](docs/RELEASING.md) for the layout, inventory and verification details.
 
@@ -43,9 +61,9 @@ Uninstall by deleting the extracted directory. See [releasing](docs/RELEASING.md
 Requires Rust stable, Node 22.16+, and pnpm. Docker is **not required** to analyze evidence or explore the sample.
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
 pnpm build:web
-cargo run -- demo
+cargo run --locked -- demo
 ```
 
 The demo's numbers are illustrative, not benchmark measurements. They demonstrate an OOM-like budget change, a latency threshold failure, and stable cells.
@@ -62,7 +80,7 @@ cargo run -- compare experiment.json --output evidence.html --html
 cargo run -- plan fixtures/resourcefitlens.plan.json
 ```
 
-Use [the illustrative bundle](fixtures/illustrative.json) as the input-format example, not as performance evidence. The authenticated local browser can import another experiment bundle for analysis. Imported evidence cannot start a workload or container. HTML export is a standalone readable JSON evidence document; existing files are not overwritten.
+Use [the illustrative bundle](https://github.com/straumandi/resourcefitlens/blob/main/fixtures/illustrative.json) as the input-format example, not as performance evidence. The authenticated local browser can import another experiment bundle for analysis. Imported evidence cannot start a workload or container. HTML export is a standalone readable JSON evidence document; existing files are not overwritten.
 
 CLI exit codes: **0** no newly observed regression under the policy, **1** at least one baseline-pass/candidate-fail cell, **2** invalid evidence, operational failure, any inconclusive cell, or a cancelled/failed capture. Inconclusive wins over regression. Both versions failing stays visible even though it is not a newly introduced regression. The code is the report's `verdict.exitCode`, which the human output, `--json` and the UI all show. `NO_COLOR` and piped output are supported; with `--json --open` the session link goes to stderr.
 
@@ -98,7 +116,7 @@ cargo run -- cleanup --ledger experiment.owned.json
 
 See [RUNNER.md](docs/RUNNER.md) for the fixture build commands, exact limitations, cancellation, and evidence policy. No global prune, privileged mode, host mounts, production endpoint, or automatic image pull is used. Docker socket access remains powerful; target images execute code.
 
-A limited real Docker Desktop arm64 smoke and [preflight/identity evidence](docs/DOCKER_PREFLIGHT.md) are recorded. Protocol-double tests additionally validate unsupported capabilities, pinned endpoints/IDs, replacement-daemon refusal, partial failures, cleanup, and plan side-effect boundaries. They **do not prove enforcement, workload accuracy, OOM capture, or performance validity**. Real-engine M0 validation remains a release gate.
+A limited real Docker Desktop arm64 smoke and [preflight/identity evidence](docs/DOCKER_PREFLIGHT.md) are recorded, but there is no complete controlled launch-platform validation matrix. Protocol-double tests additionally validate unsupported capabilities, pinned endpoints/IDs, replacement-daemon refusal, partial failures, cleanup, and plan side-effect boundaries. They **do not prove enforcement, workload accuracy, OOM capture, or performance validity**. Real-engine M0 validation remains a release gate.
 
 ## Evidence boundaries
 
@@ -125,6 +143,8 @@ Rust/Tokio handle analysis, CLI, supervised Docker commands, cancellation, and a
 The server binds to `127.0.0.1`, requires a per-session bearer credential, validates Host/Origin, and bounds requests. The credential is removed from the browser URL and absent from reports. No telemetry is included. Image IDs, workload/host descriptions, and diagnostics can contain sensitive information; review exports before sharing.
 
 ## Development
+
+Use the pinned toolchain and `pnpm install --frozen-lockfile`, then `pnpm check`, `pnpm check:ui` and `pnpm check:security`. See [contributor onboarding](CONTRIBUTING.md), [compatibility and troubleshooting](docs/COMPATIBILITY.md), [support](SUPPORT.md) and [security reporting status](SECURITY.md).
 
 ```sh
 cargo fmt --all --check

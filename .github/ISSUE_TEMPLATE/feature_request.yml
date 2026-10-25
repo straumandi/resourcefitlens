@@ -1,0 +1,23 @@
+name: Feature request
+description: Describe a concrete investigation the current preview cannot answer.
+title: '[Feature] '
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Investigation and current limitation
+      description: What question are you trying to answer? Describe the cache/resource/workload boundary without private data.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Available evidence and desired behavior
+      description: Which actual tool output could support this? Distinguish observations from assumptions; do not attach unreviewed reports.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and acceptance example
+      description: A small synthetic before/after example is more useful than a general integration request.

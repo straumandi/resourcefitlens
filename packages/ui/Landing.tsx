@@ -20,7 +20,7 @@ import recordedSample from '../contracts/demo.json';
 import { parseReport } from '../contracts';
 
 const repository = 'https://github.com/straumandi/resourcefitlens';
-const setup = 'pnpm install\npnpm build:web\ncargo run -- demo';
+const setup = 'pnpm install --frozen-lockfile\npnpm build:web\ncargo run -- demo';
 const sample = parseReport(recordedSample, 'The bundled example');
 const cpus = [...new Set(sample.cells.map((c) => c.budget.cpu))];
 const memories = [...new Set(sample.cells.map((c) => c.budget.memoryMiB))];
@@ -285,8 +285,8 @@ export function Landing({ children }: { children: ReactNode }) {
               required to analyze an evidence bundle.
             </p>
             <p className="setup-requirements">
-              Early source preview. Requires Rust stable, Node 22.16+ and pnpm. No published package
-              yet; the repository is private during incubation.
+              No release is published yet. Verified preview archives need no Node, Rust or Docker
+              for analysis. Building from source requires Rust 1.99.1, Node 22.16+ and pnpm 11.25.0.
             </p>
             <a className="text-link" href={`${repository}/blob/main/README.md`}>
               Read the setup guide <ArrowUpRight size={16} />
@@ -303,7 +303,7 @@ export function Landing({ children }: { children: ReactNode }) {
               <code>
                 <span className="terminal-comment"># Open the illustrative experiment</span>
                 {'\n'}
-                <span>$ </span>pnpm install{'\n'}
+                <span>$ </span>pnpm install --frozen-lockfile{'\n'}
                 <span>$ </span>pnpm build:web{'\n'}
                 <span>$ </span>cargo run -- demo
               </code>

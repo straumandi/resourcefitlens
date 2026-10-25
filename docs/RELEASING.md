@@ -21,6 +21,8 @@ resourcefitlens-<version>-<target>/
   share/resourcefitlens/examples/resourcefitlens.plan.json    an example runner plan
   sbom.cdx.json                                               CycloneDX inventory: Rust crates, UI bundle
   LICENSE  README.md  THIRD_PARTY_NOTICES.md
+  SECURITY.md  SUPPORT.md  CONTRIBUTING.md  CODE_OF_CONDUCT.md
+  docs/  assets/                                             linked help and preview images
 ```
 
 Next to each archive: `<name>.cdx.json` (the same inventory) and `<name>.SHA256SUMS` covering both.

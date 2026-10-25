@@ -1,6 +1,6 @@
 # Experimental Docker/k6 adapter
 
-This is an opt-in prototype behind `resourcefitlens run ... --trust`. **Full release validation is outstanding.** A limited Docker Desktop arm64 preflight/identity smoke is recorded in [DOCKER_PREFLIGHT.md](DOCKER_PREFLIGHT.md). The automated protocol double checks orchestration behavior, not real enforcement or benchmark quality. Do not use this preview as a production release gate without validating it on your host.
+This is an opt-in prototype behind `resourcefitlens run ... --trust`. **Full release validation is outstanding.** Main has a limited Linux CI smoke and a limited Docker Desktop arm64 preflight/identity smoke recorded in [DOCKER_PREFLIGHT.md](DOCKER_PREFLIGHT.md); the complete controlled release matrix remains outstanding. The automated protocol double checks orchestration behavior, not real enforcement or benchmark quality. Do not use this preview as a production release gate without validating it on your host.
 
 ## Supported preview path
 
