@@ -1,0 +1,6 @@
+macOS arm64 / Docker Desktop 4.95.0 / Engine 29.8.2 / API 1.56 / cgroup 2
+Passed: six measured trials, requests/latency/error metrics present, limitsVerified true, no trial errors.
+Passed: baseline/candidate immutable IDs match the preflight identities; native arm64 generator matches pinned k6 index.
+Passed: no containers or networks with this run label remain after completion; ownership ledger removed.
+Sanitization: daemonId replaced by <local-daemon-id>; endpoint home already redacted by runner; terminal trailing whitespace trimmed.
+Limits: no Linux x64 run, no kernel-time quota enforcement probe, no host/generator utilization measurement, no OOM/noise/daemon-loss/cancellation release matrix.

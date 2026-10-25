@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "name": "Issue 7 Docker Desktop identity smoke",
+  "source": "experimental Docker/k6 capture; host/generator utilization unavailable",
+  "workload": "GET /work \u00b7 10 requests/s \u00b7 2s measured \u00b7 1s separate warmup",
+  "host": "Docker Desktop / arm64 / Engine 29.8.2 API 1.56 / 14 CPUs / 8318976000 bytes / cgroup 2 cgroupfs / context desktop-linux",
+  "baseline": "sha256:59b20f7f35ac158ee1812686e0b4a33e02dd38dc47cd9693879e010bfcf99152",
+  "candidate": "sha256:e1caeaa99d13f3608894a7e09dc316578d037c562a51a45fc8cc269cad5ef08c",
+  "policy": {
+    "minValidTrials": 3,
+    "allowedFailures": 0,
+    "p95MaxMs": 1500.0,
+    "errorRateMax": 0.01
+  },
+  "budgets": [
+    {
+      "id": "128-1",
+      "memoryMiB": 128,
+      "cpu": 1.0
+    }
+  ],
+  "trials": [
+    {
+      "variant": "baseline",
+      "budgetId": "128-1",
+      "repetition": 1,
+      "requests": 21,
+      "p95Ms": 2.162917,
+      "errorRate": 0.0,
+      "peakMemoryMiB": null,
+      "oomKilled": false,
+      "exitCode": 0,
+      "limitsVerified": true,
+      "generatorHealthy": true,
+      "error": null,
+      "evidence": "Experimental Docker CLI adapter; inspected HostConfig limits + State; k6 1.0.0 measured-only custom summary. Peak memory and host/generator utilization unavailable."
+    },
+    {
+      "variant": "candidate",
+      "budgetId": "128-1",
+      "repetition": 1,
+      "requests": 21,
+      "p95Ms": 42.423167,
+      "errorRate": 0.0,
+      "peakMemoryMiB": null,
+      "oomKilled": false,
+      "exitCode": 0,
+      "limitsVerified": true,
+      "generatorHealthy": true,
+      "error": null,
+      "evidence": "Experimental Docker CLI adapter; inspected HostConfig limits + State; k6 1.0.0 measured-only custom summary. Peak memory and host/generator utilization unavailable."
+    },
+    {
+      "variant": "candidate",
+      "budgetId": "128-1",
+      "repetition": 2,
+      "requests": 21,
+      "p95Ms": 42.9065,
+      "errorRate": 0.0,
+      "peakMemoryMiB": null,
+      "oomKilled": false,
+      "exitCode": 0,
+      "limitsVerified": true,
+      "generatorHealthy": true,
+      "error": null,
+      "evidence": "Experimental Docker CLI adapter; inspected HostConfig limits + State; k6 1.0.0 measured-only custom summary. Peak memory and host/generator utilization unavailable."
+    },
+    {
+      "variant": "baseline",
+      "budgetId": "128-1",
+      "repetition": 2,
+      "requests": 20,
+      "p95Ms": 2.5415374999999996,
+      "errorRate": 0.0,
+      "peakMemoryMiB": null,
+      "oomKilled": false,
+      "exitCode": 0,
+      "limitsVerified": true,
+      "generatorHealthy": true,
+      "error": null,
+      "evidence": "Experimental Docker CLI adapter; inspected HostConfig limits + State; k6 1.0.0 measured-only custom summary. Peak memory and host/generator utilization unavailable."
+    },
+    {
+      "variant": "baseline",
+      "budgetId": "128-1",
+      "repetition": 3,
+      "requests": 21,
+      "p95Ms": 2.286833,
+      "errorRate": 0.0,
+      "peakMemoryMiB": null,
+      "oomKilled": false,
+      "exitCode": 0,
+      "limitsVerified": true,
+      "generatorHealthy": true,
+      "error": null,
+      "evidence": "Experimental Docker CLI adapter; inspected HostConfig limits + State; k6 1.0.0 measured-only custom summary. Peak memory and host/generator utilization unavailable."
+    },
+    {
+      "variant": "candidate",
+      "budgetId": "128-1",
+      "repetition": 3,
+      "requests": 21,
+      "p95Ms": 42.609708,
+      "errorRate": 0.0,
+      "peakMemoryMiB": null,
+      "oomKilled": false,
+      "exitCode": 0,
+      "limitsVerified": true,
+      "generatorHealthy": true,
+      "error": null,
+      "evidence": "Experimental Docker CLI adapter; inspected HostConfig limits + State; k6 1.0.0 measured-only custom summary. Peak memory and host/generator utilization unavailable."
+    }
+  ]
+}

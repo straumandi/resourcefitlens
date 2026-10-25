@@ -4,7 +4,7 @@
 
 <p align="center"><a href="#get-started">Get started</a> · <a href="docs/STATUS.md">What works</a> · <a href="docs/RUNNER.md">Experimental runner</a> · <a href="docs/IMPLEMENTATION_PLAN.md">Full roadmap</a></p>
 
-> **Working source preview.** The evidence comparison engine, CLI, authenticated local UI, exports, plan validator, and project site are implemented and tested. A Docker/k6 runner is implemented but **has not been validated against a real Docker engine** in this development environment. The sample is explicitly illustrative. Self-contained archives for macOS arm64 and Linux x64 are built and smoke-tested in CI, but no release has been published yet. The repository remains private; Pages publication stays manual.
+> **Working source preview.** The evidence comparison engine, CLI, authenticated local UI, exports, plan validator, and project site are implemented and tested. A Docker/k6 runner is implemented but **remains experimental**; a limited Docker Desktop arm64 identity/preflight smoke is recorded, while full release validation remains outstanding. The sample is explicitly illustrative. Self-contained archives for macOS arm64 and Linux x64 are built and smoke-tested in CI, but no release has been published yet. The repository remains private; Pages publication stays manual.
 
 ## One release question
 
@@ -87,7 +87,7 @@ The opt-in runner accepts two **already local** images and a bounded built-in HT
 
 ```sh
 # Review the plan, source, Docker context, and local images first.
-# Requires a running compatible Docker engine and local grafana/k6:1.0.0 image.
+# Requires a compatible local engine and the digest-pinned k6 image (docs/DOCKER_PREFLIGHT.md).
 cargo run -- run fixtures/resourcefitlens.plan.json --output experiment.json --trust
 
 # Recover only the resources recorded by an interrupted run
@@ -96,7 +96,7 @@ cargo run -- cleanup --ledger experiment.owned.json
 
 See [RUNNER.md](docs/RUNNER.md) for the fixture build commands, exact limitations, cancellation, and evidence policy. No global prune, privileged mode, host mounts, production endpoint, or automatic image pull is used. Docker socket access remains powerful; target images execute code.
 
-The development environment has no Docker engine. Protocol-double tests validate lifecycle calls, immutable IDs, partial failures, cleanup, and plan side-effect boundaries. They **do not prove enforcement, workload accuracy, OOM capture, or performance validity**. Real-engine M0 validation remains a release gate.
+A limited real Docker Desktop arm64 smoke and [preflight/identity evidence](docs/DOCKER_PREFLIGHT.md) are recorded. Protocol-double tests additionally validate unsupported capabilities, pinned endpoints/IDs, replacement-daemon refusal, partial failures, cleanup, and plan side-effect boundaries. They **do not prove enforcement, workload accuracy, OOM capture, or performance validity**. Real-engine M0 validation remains a release gate.
 
 ## Evidence boundaries
 

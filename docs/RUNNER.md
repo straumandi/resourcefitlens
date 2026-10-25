@@ -1,18 +1,18 @@
 # Experimental Docker/k6 adapter
 
-This is an opt-in prototype behind `resourcefitlens run ... --trust`. **Real-engine validation is outstanding.** The development environment has no Docker CLI/engine. The automated protocol double checks orchestration behavior, not real enforcement or benchmark quality. Do not use this preview as a production release gate without validating it on your host.
+This is an opt-in prototype behind `resourcefitlens run ... --trust`. **Full release validation is outstanding.** A limited Docker Desktop arm64 preflight/identity smoke is recorded in [DOCKER_PREFLIGHT.md](DOCKER_PREFLIGHT.md). The automated protocol double checks orchestration behavior, not real enforcement or benchmark quality. Do not use this preview as a production release gate without validating it on your host.
 
 ## Supported preview path
 
-One HTTP target per trial, no supporting services, no host mounts, no supplied workload scripts, and no persisted application state. A bounded built-in k6 constant-arrival-rate workload sends GET requests to the target's private-network alias. The Docker context comes from the operator's environment; inspect it before execution. This is not a sandbox for hostile images.
+One HTTP target per trial, no supporting services, no host mounts, no supplied workload scripts, and no persisted application state. A bounded built-in k6 constant-arrival-rate workload sends GET requests to the target's private-network alias. The selected local Unix-socket context is inspected and pinned before execution; remote contexts and platform emulation are rejected. This is not a sandbox for hostile images.
 
-The runner requires locally available target images and `grafana/k6:1.0.0`. It does not pull images. Resolve target tags to immutable image IDs before the first trial; use those IDs to create targets. The k6 image is version-pinned by tag but not digest-pinned in this prototype; image supply-chain verification remains work before a release.
+The runner requires locally available target images and the digest-pinned k6 1.0.0 image documented in [DOCKER_PREFLIGHT.md](DOCKER_PREFLIGHT.md). It never pulls. All images are resolved to immutable native-architecture identities before scheduling; actual k6 version is checked in a separate owned isolated probe. See that document for capability gates, bounded plan totals, metadata sidecars and the CLI/typed-client decision.
 
 ```sh
 # Explicitly build/pull only when you intend to run the experiment.
 docker build -t resourcefitlens-fixture:baseline --build-arg VARIANT=baseline fixtures/http
 docker build -t resourcefitlens-fixture:candidate --build-arg VARIANT=candidate fixtures/http
-docker pull grafana/k6:1.0.0
+docker pull grafana/k6@sha256:f21270290d702cbf0a7d6ba5d7ed100b63bcb233b558b885ed787547b3488279
 
 cargo run -- plan fixtures/resourcefitlens.plan.json
 cargo run -- run fixtures/resourcefitlens.plan.json --output experiment.json --trust
@@ -33,7 +33,7 @@ Commands are invoked as argument arrays, not shell strings, with deadlines and b
 cargo run -- cleanup --ledger experiment.owned.json
 ```
 
-The Docker ownership protocol deliberately retains the internal `headroom-<run-id>-` prefix and `dev.headroom.run` label so earlier crash-recovery ledgers remain recoverable with the renamed CLI. These are stable internal identifiers, not the displayed product name.
+The Docker ownership protocol deliberately retains the internal `headroom-<run-id>-` prefix and `dev.headroom.run` label for name/label ownership continuity. Ledgers must also contain a pinned endpoint/daemon; legacy ledgers require manual inspection before recovery. These are stable internal identifiers, not the displayed product name.
 
 Cleanup validates UUID/name scope and matching `dev.headroom.run` labels before removing resources. It never uses global prune. If ownership or engine state is ambiguous, it stops instead of guessing. The cleanup command retains the ledger; a successfully completed runner removes it. Interrupted container-start operations and daemon failures still require real-engine crash/cancellation validation.
 
@@ -43,7 +43,7 @@ Cleanup validates UUID/name scope and matching `dev.headroom.run` labels before 
 - Target inspection: configured memory/NanoCPU limits and final `State.OOMKilled`/exit status.
 - Generator health screen: no reported dropped iterations and at least 80% of the configured request count completed. This is a limited screen, not proof of spare host/generator capacity.
 - Host description: Docker OS/architecture/operating-system/CPU/memory metadata, including VM descriptions when the engine exposes them.
-- **Unavailable:** peak container memory, CPU utilization/throttling, full generator utilization, host contention, immutable k6 digest verification, and raw distribution pooling. These are not fabricated.
+- **Unavailable:** peak container memory, CPU utilization/throttling, full generator utilization, host contention, full image-signature verification, and raw distribution pooling. These are not fabricated.
 
 A target OOM before readiness is a setup failure, not a completed measured trial. OOM during load may also make generator completion insufficient; the conservative policy can keep that trial inconclusive. A manual exit 137 without `OOMKilled=true` is a target failure. Future real-engine validation must preserve final evidence even when generator capture fails.
 
