@@ -1,6 +1,6 @@
 # ResourceFitLens implementation plan
 
-Status: the initial evidence-comparison source preview is implemented; the Docker/k6 runner is experimental and awaits real-engine validation. See [STATUS.md](STATUS.md) for exact coverage. This document preserves the broader target; unimplemented commands and endpoints remain proposed.
+Status: the initial evidence-comparison source preview is implemented; the Docker/k6 runner is experimental and awaits real-engine validation. See [STATUS.md](STATUS.md) for current scope and [RELEASE_CHECK_RECORD.md](RELEASE_CHECK_RECORD.md) for dated evidence. This is the target roadmap, not installed capability. This document preserves the broader target; unimplemented commands and endpoints remain proposed.
 
 ## 1. Product contract
 

@@ -1,30 +1,46 @@
-# Current implementation
+# Implementation status
 
-The first source preview delivers evidence analysis and inspection. The full experiment-validation milestone remains incomplete until real Docker trials succeed.
+This is a main-based packaged preview, not a published release. Date and exact
+check evidence live in [the release record](RELEASE_CHECK_RECORD.md); that record
+must be refreshed for each final release commit rather than copying old test counts.
 
-## Implemented
+## Available
 
-- Rust versioned experiment contracts/JSON Schema, strict validation, explicit validity, repetition/threshold policy, paired outcomes, and a named median-of-trial-p95 statistic.
-- CLI comparison, JSON/portable HTML export, side-effect-free plan validation, an opt-in experimental Docker/k6 runner, and owned-resource cleanup.
-- Experimental runner uses locally available images, immutable target IDs, bounded built-in HTTP traffic, alternating variant order, readiness, separate warmup/measurement, limit inspection, k6 summaries, final target state, partial results and an ownership ledger.
-- Authenticated Host/Origin-checked loopback API. Browser evidence imports cannot execute containers or workloads.
-- [Threat model](engineering/THREAT_MODEL.md) with adversarial API/CLI tests, Fetch Metadata checks, Rust-side contract text bounds, symlink-safe output writes, terminal sanitizing and redacted runner diagnostics.
-- React budget table, outcome filters/search, per-version repetitions, metrics/termination evidence, policy detail, copy/export, coordinated themes and mobile layout.
-- Release archives for macOS arm64 and Linux x64 (binary, UI, examples, CycloneDX inventory, checksums), a packaged smoke test in CI, and an owner-triggered draft-release workflow.
-- Matching static project site, clearly illustrative sample, README identity/screenshots, contribution guidance, CI, manual engine-validation workflow and manual-only Pages publication.
+- Rust schema-1 evidence comparison, JSON/portable HTML export, side-effect-free
+  plan validation and a local authenticated evidence inspector.
+- Generated browser types/validators from canonical Rust schemas; strict boundary
+  validation, body/text limits, escaped exports and redacted runner diagnostics.
+- Illustrative sample, per-budget/version/trial evidence, honest median-of-trial-p95,
+  keyboard/tabs/search/export and both themes/mobile layouts.
+- Experimental trusted Docker/k6 built-in HTTP runner: local images, target IDs,
+  readiness, separate warmup/measurement, inspected configured limits/final state,
+  partial output and owned-resource ledger cleanup.
+- Self-contained macOS arm64/Linux x64 archive tooling, inventories/checksums,
+  extracted-install smoke, manual draft-release workflow and manual-only Pages.
+- [Compatibility/troubleshooting](COMPATIBILITY.md), contributor/support/conduct
+  guidance and non-sensitive bug/feature forms. Private security intake is blocked
+  until the owner verifies a route; see [SECURITY.md](../SECURITY.md).
 
-## Validation and limits
+## Evidence limits and pending work
 
-Nine Rust tests and three Node integration tests pass. They cover missing evidence, policy minimums, OOM versus exit 137, enforcement/generator requirements, median semantics, both-fail behavior, API authorization/Host/Origin/body limits, portable export escaping/overwrite refusal, and experimental runner lifecycle/cleanup against a protocol double.
+Main's successful Linux CI smoke is limited real-engine evidence. Protocol-double
+checks validate calls/ownership, not performance or enforcement; illustrative values
+are not measurements. Pending #7/PR #34 has a Desktop arm64/context/identity smoke,
+but that code is not installed by this main-based docs PR. Pending #16 owns outcome
+policy and CLI semantics; it is not silently incorporated here.
 
-Three browser checks cover the matrix-to-trial journey, both themes, export, mobile, live evidence import preserving inconclusive outcomes, and the project site. Automated axe checks pass on inspected views; this is not comprehensive accessibility certification. Rust formatting/clippy, frontend type/format checks and both production builds pass.
+Peak memory, CPU/throttling, full host/generator utilization, user-supplied workloads,
+reset/support services, browser scheduling, broad OOM-under-load/host-noise/daemon-loss/
+crash/cancellation recovery coverage and a complete launch-platform matrix remain
+release work. Rootless/Desktop variants and other versions require real evidence.
+A configured quota is not proof of measurement-time enforcement. The runner stays
+experimental and does not recommend production capacity or statistical significance.
 
-Local browser checks used Chromium 131 in separate invocations because current Playwright browser installation was unavailable; CI uses Playwright-managed Chromium. CI outcomes are separate from local results.
+## Release gates
 
-**No real Docker engine was available.** Protocol doubles and illustrative sample values are not resource-enforcement or performance measurements. Peak memory, CPU/throttling, complete host/generator-utilization evidence, OOM-under-load reliability, rootless/Desktop behavior, daemon loss and crash/cancellation recovery remain unvalidated. The runner stays experimental. See [RUNNER.md](RUNNER.md).
-
-## Next
-
-Complete real-engine M0 with controlled fixtures before treating ResourceFitLens as a release gate. Then add stronger generator/host validity checks, peak/cgroup observations, supplied workloads, reset/support-service contracts, and crash recovery. Release archives exist (see [releasing](RELEASING.md)); publishing one remains an owner decision. No production sizing or statistical-significance claim is made.
-
-The repository remains private. The source preview and its PR do not publish Pages.
+No release, npm/crates package or Pages publication was performed by this task.
+The repository remains private. Before public launch, verify both final platform
+artifacts, private security intake, complete real-engine evidence and distribution
+license/notice requirements, then obtain the owner's separate publication decision.
+The [implementation plan](IMPLEMENTATION_PLAN.md) is the broader roadmap; commands
+and endpoints there may be proposals. Use README/--help for current commands.

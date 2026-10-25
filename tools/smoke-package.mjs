@@ -49,6 +49,25 @@ try {
   const listing = (dir) => fs.readdirSync(dir, { recursive: true }).map(String).sort();
   const before = listing(install);
   const originalFiles = fileDigests(install);
+  // Documentation must work from the extracted archive, not only the checkout.
+  const readme = fs.readFileSync(path.join(install, 'README.md'), 'utf8');
+  for (const match of readme.matchAll(/!?\[[^\]]*\]\(([^)]+)\)/g)) {
+    const link = match[1];
+    if (/^(https?:|mailto:|#)/.test(link)) continue;
+    assert.ok(
+      fs.existsSync(path.resolve(install, link.split('#')[0])),
+      `Packaged README link is missing: ${link}`,
+    );
+  }
+  for (const doc of [
+    'SECURITY.md',
+    'SUPPORT.md',
+    'CONTRIBUTING.md',
+    'CODE_OF_CONDUCT.md',
+    'docs/COMPATIBILITY.md',
+  ])
+    assert.ok(fs.existsSync(path.join(install, doc)), `Missing packaged support document ${doc}`);
+
   for (const file of [
     'LICENSE',
     'README.md',

@@ -1,6 +1,6 @@
 # Experimental Docker/k6 adapter
 
-This is an opt-in prototype behind `resourcefitlens run ... --trust`. **Real-engine validation is outstanding.** The development environment has no Docker CLI/engine. The automated protocol double checks orchestration behavior, not real enforcement or benchmark quality. Do not use this preview as a production release gate without validating it on your host.
+This is an opt-in prototype behind `resourcefitlens run ... --trust`. **Real-engine validation is outstanding.** Main has a limited Linux CI smoke; the complete controlled release matrix remains outstanding. Pending PR #34 adds separate Desktop/context evidence and is not included here. The automated protocol double checks orchestration behavior, not real enforcement or benchmark quality. Do not use this preview as a production release gate without validating it on your host.
 
 ## Supported preview path
 
