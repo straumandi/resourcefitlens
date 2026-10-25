@@ -12,7 +12,7 @@ use std::path::PathBuf;
 #[command(
     version,
     about = "Compare releases under explicit resource budgets.",
-    after_help = "Start: resourcefitlens demo\nSample data is illustrative. The experimental Docker runner is opt-in and needs Docker plus the local grafana/k6:1.0.0 image."
+    after_help = "Start: resourcefitlens demo\nSample data is illustrative. The experimental Docker runner is opt-in and needs Docker plus the local grafana/k6:1.0.0 image.\n\nEXIT CODES (compare, run)\n  0  pass: every budget decided, no regression\n  1  regression: a budget where the baseline passed and the candidate failed\n  2  inconclusive evidence, an incomplete or cancelled run, invalid input, or an operational failure\n     (inconclusive wins over regression; see verdict in --json)"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -91,7 +91,7 @@ async fn run(cli: Cli) -> Result<u8> {
         }
         Commands::Demo { no_browser, port } => {
             let r = model::analyze(read(&assets::Assets::locate()?.sample)?)?;
-            server::serve(r, port, no_browser).await?;
+            server::serve(r, port, no_browser, false).await?;
             Ok(0)
         }
         Commands::Compare {
@@ -112,23 +112,10 @@ async fn run(cli: Cli) -> Result<u8> {
             } else {
                 render(&report);
             }
-            let code = if report
-                .cells
-                .iter()
-                .any(|c| c.outcome == model::CellOutcome::Inconclusive)
-            {
-                2
-            } else if report
-                .cells
-                .iter()
-                .any(|c| c.outcome == model::CellOutcome::Regression)
-            {
-                1
-            } else {
-                0
-            };
+            let code = report.verdict.exit_code;
             if open {
-                server::serve(report, port, no_browser).await?;
+                // With --json, stdout holds only the report; the session link goes to stderr.
+                server::serve(report, port, no_browser, json).await?;
             }
             Ok(code)
         }
@@ -156,23 +143,7 @@ async fn run(cli: Cli) -> Result<u8> {
             let e = runner::run(p, &output).await?;
             let report = model::analyze(serde_json::to_value(e)?)?;
             render(&report);
-            Ok(
-                if report
-                    .cells
-                    .iter()
-                    .any(|c| c.outcome == model::CellOutcome::Inconclusive)
-                {
-                    2
-                } else if report
-                    .cells
-                    .iter()
-                    .any(|c| c.outcome == model::CellOutcome::Regression)
-                {
-                    1
-                } else {
-                    0
-                },
-            )
+            Ok(report.verdict.exit_code)
         }
         Commands::Cleanup { ledger } => {
             let value: runner::Ledger = serde_json::from_value(read(&ledger)?)?;
@@ -192,12 +163,30 @@ fn render(r: &model::Report) {
         safe(&r.experiment.name),
         safe(&r.experiment.source)
     );
+    if r.experiment.completion != model::Completion::Complete {
+        println!(
+            "  Capture {}: {} repetitions were planned per version and budget.\n",
+            r.experiment.completion, r.experiment.planned_repetitions
+        );
+    }
     for c in &r.cells {
         println!(
             "  {:>4} MiB / {:>3} CPU  {:<13} → {:<13}\n  {}\n",
             c.budget.memory_mi_b, c.budget.cpu, c.baseline.outcome, c.candidate.outcome, c.title
         );
+        if c.outcome == model::CellOutcome::Inconclusive {
+            for (variant, g) in [("baseline", &c.baseline), ("candidate", &c.candidate)] {
+                if g.outcome == model::GroupOutcome::Inconclusive {
+                    println!("    {variant}: {}", g.reason);
+                }
+            }
+            println!();
+        }
     }
+    println!(
+        "  {accent}Verdict: {}{reset} (exit {})\n  {}\n",
+        r.verdict.outcome, r.verdict.exit_code, r.verdict.summary
+    );
     println!(
         "  Policy: {} valid trials, ≤{} failures, p95 ≤{}ms, error rate ≤{}%\n",
         r.experiment.policy.min_valid_trials,

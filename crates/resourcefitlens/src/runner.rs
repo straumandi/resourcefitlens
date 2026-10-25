@@ -1,6 +1,6 @@
 //! Experimental Docker CLI adapter. Requires explicit trust and locally available images.
 use crate::model::{
-    Budget, Experiment, ExperimentVersion, Policy, Trial, Variant, validate_budgets,
+    Budget, Completion, Experiment, ExperimentVersion, Policy, Trial, Variant, validate_budgets,
     validate_policy,
 };
 use anyhow::{Context, Result, bail, ensure};
@@ -445,6 +445,9 @@ pub async fn run(p: Plan, output: &Path) -> Result<Experiment> {
         baseline,
         candidate,
         policy: p.policy.clone(),
+        planned_repetitions: p.repetitions,
+        // Rewritten from the run's actual ending before the evidence is saved.
+        completion: Completion::Failed,
         budgets: p.budgets.clone(),
         trials: vec![],
     };
@@ -510,7 +513,17 @@ pub async fn run(p: Plan, output: &Path) -> Result<Experiment> {
         }
         Ok::<_, anyhow::Error>(())
     };
-    let result = tokio::select! {r=work=>r,_=tokio::signal::ctrl_c()=>Err(anyhow::anyhow!("Cancelled; partial evidence preserved"))};
+    let (result, completion) = tokio::select! {
+        r = work => {
+            let completion = if r.is_ok() { Completion::Complete } else { Completion::Failed };
+            (r, completion)
+        }
+        _ = tokio::signal::ctrl_c() => (
+            Err(anyhow::anyhow!("Cancelled; partial evidence preserved")),
+            Completion::Cancelled,
+        ),
+    };
+    experiment.completion = completion;
     let cleaned = cleanup(&ledger).await;
     write_new(output, &serde_json::to_vec_pretty(&experiment)?)?;
     cleaned.context("Owned resources may remain; use resourcefitlens cleanup --ledger ...")?;

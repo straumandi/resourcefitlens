@@ -15,6 +15,8 @@
       "p95MaxMs": 300.0,
       "errorRateMax": 0.01
     },
+    "plannedRepetitions": 3,
+    "completion": "complete",
     "budgets": [
       {
         "id": "128-0.5",
@@ -599,6 +601,9 @@
       },
       "baseline": {
         "outcome": "pass",
+        "reason": "3 valid trials with 0 failed; the policy allows 0.",
+        "plannedTrials": 3,
+        "recordedTrials": 3,
         "validTrials": 3,
         "failedTrials": 0,
         "medianTrialP95Ms": 94.0,
@@ -661,6 +666,9 @@
       },
       "candidate": {
         "outcome": "fail",
+        "reason": "3 of 3 valid trials failed; the policy allows 0.",
+        "plannedTrials": 3,
+        "recordedTrials": 3,
         "validTrials": 3,
         "failedTrials": 3,
         "medianTrialP95Ms": null,
@@ -733,6 +741,9 @@
       },
       "baseline": {
         "outcome": "pass",
+        "reason": "3 valid trials with 0 failed; the policy allows 0.",
+        "plannedTrials": 3,
+        "recordedTrials": 3,
         "validTrials": 3,
         "failedTrials": 0,
         "medianTrialP95Ms": 94.0,
@@ -795,6 +806,9 @@
       },
       "candidate": {
         "outcome": "fail",
+        "reason": "3 of 3 valid trials failed; the policy allows 0.",
+        "plannedTrials": 3,
+        "recordedTrials": 3,
         "validTrials": 3,
         "failedTrials": 3,
         "medianTrialP95Ms": 336.0,
@@ -867,6 +881,9 @@
       },
       "baseline": {
         "outcome": "pass",
+        "reason": "3 valid trials with 0 failed; the policy allows 0.",
+        "plannedTrials": 3,
+        "recordedTrials": 3,
         "validTrials": 3,
         "failedTrials": 0,
         "medianTrialP95Ms": 94.0,
@@ -929,6 +946,9 @@
       },
       "candidate": {
         "outcome": "fail",
+        "reason": "3 of 3 valid trials failed; the policy allows 0.",
+        "plannedTrials": 3,
+        "recordedTrials": 3,
         "validTrials": 3,
         "failedTrials": 3,
         "medianTrialP95Ms": 336.0,
@@ -1001,6 +1021,9 @@
       },
       "baseline": {
         "outcome": "pass",
+        "reason": "3 valid trials with 0 failed; the policy allows 0.",
+        "plannedTrials": 3,
+        "recordedTrials": 3,
         "validTrials": 3,
         "failedTrials": 0,
         "medianTrialP95Ms": 94.0,
@@ -1063,6 +1086,9 @@
       },
       "candidate": {
         "outcome": "fail",
+        "reason": "3 of 3 valid trials failed; the policy allows 0.",
+        "plannedTrials": 3,
+        "recordedTrials": 3,
         "validTrials": 3,
         "failedTrials": 3,
         "medianTrialP95Ms": null,
@@ -1135,6 +1161,9 @@
       },
       "baseline": {
         "outcome": "pass",
+        "reason": "3 valid trials with 0 failed; the policy allows 0.",
+        "plannedTrials": 3,
+        "recordedTrials": 3,
         "validTrials": 3,
         "failedTrials": 0,
         "medianTrialP95Ms": 94.0,
@@ -1197,6 +1226,9 @@
       },
       "candidate": {
         "outcome": "pass",
+        "reason": "3 valid trials with 0 failed; the policy allows 0.",
+        "plannedTrials": 3,
+        "recordedTrials": 3,
         "validTrials": 3,
         "failedTrials": 0,
         "medianTrialP95Ms": 124.0,
@@ -1269,6 +1301,9 @@
       },
       "baseline": {
         "outcome": "pass",
+        "reason": "3 valid trials with 0 failed; the policy allows 0.",
+        "plannedTrials": 3,
+        "recordedTrials": 3,
         "validTrials": 3,
         "failedTrials": 0,
         "medianTrialP95Ms": 94.0,
@@ -1331,6 +1366,9 @@
       },
       "candidate": {
         "outcome": "pass",
+        "reason": "3 valid trials with 0 failed; the policy allows 0.",
+        "plannedTrials": 3,
+        "recordedTrials": 3,
         "validTrials": 3,
         "failedTrials": 0,
         "medianTrialP95Ms": 124.0,
@@ -1396,6 +1434,16 @@
       "explanation": "Both met the configured policy. This does not prove statistical equivalence or production capacity."
     }
   ],
+  "verdict": {
+    "outcome": "regression",
+    "exitCode": 1,
+    "summary": "4 of 6 budgets regress: the baseline passed and the candidate failed.",
+    "regressions": 4,
+    "improved": 0,
+    "stable": 2,
+    "bothFail": 0,
+    "inconclusive": 0
+  },
   "warnings": [
     "Illustrative sample, not benchmark measurements. No Docker experiment was run to create this sample.",
     "Results apply only to the recorded workload, host, and tested limits. They are not a production sizing recommendation.",
