@@ -134,6 +134,43 @@ pub struct Trial {
     pub error: Option<String>,
     #[schemars(length(max = EVIDENCE_MAX))]
     pub evidence: String,
+    /// Target container observations during the measured phase only.
+    #[serde(default)]
+    pub target_resources: Option<ResourceSamples>,
+    /// Load-generator container observations during the measured phase only.
+    #[serde(default)]
+    pub generator_resources: Option<ResourceSamples>,
+}
+/// Sampled container resources for one phase. The peak is the largest sampled working set
+/// (about one sample per second), not an exact application peak; short spikes can be missed.
+/// CPU values are deltas between the first and last sample.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ResourceSamples {
+    #[schemars(length(max = 64))]
+    pub source: String,
+    #[schemars(length(max = 32))]
+    pub phase: String,
+    #[schemars(range(max = 4000))]
+    pub samples: usize,
+    /// Docker's timestamps of the first and last sample (RFC 3339).
+    #[schemars(length(max = 64))]
+    pub first_read: Option<String>,
+    #[schemars(length(max = 64))]
+    pub last_read: Option<String>,
+    #[schemars(range(min = 0))]
+    pub peak_working_set_mi_b: Option<f64>,
+    #[schemars(range(min = 0))]
+    pub cpu_seconds: Option<f64>,
+    /// Share of the container's CPU quota, or of all host CPUs when it has none.
+    #[schemars(range(min = 0))]
+    pub cpu_utilization: Option<f64>,
+    #[schemars(range(max = 9_007_199_254_740_991_u64))]
+    pub periods: Option<u64>,
+    #[schemars(range(max = 9_007_199_254_740_991_u64))]
+    pub throttled_periods: Option<u64>,
+    #[schemars(range(min = 0))]
+    pub throttled_seconds: Option<f64>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -387,6 +424,34 @@ pub fn analyze(value: Value) -> Result<Report> {
             identities.insert((&t.variant, &t.budget_id, t.repetition)),
             "Duplicate variant/budget/repetition"
         );
+        for r in [&t.target_resources, &t.generator_resources]
+            .into_iter()
+            .flatten()
+        {
+            ensure!(
+                r.samples <= 4000
+                    && utf16_len(&r.source) <= 64
+                    && utf16_len(&r.phase) <= 32
+                    && [&r.first_read, &r.last_read]
+                        .into_iter()
+                        .flatten()
+                        .all(|s| utf16_len(s) <= 64)
+                    && [
+                        r.peak_working_set_mi_b,
+                        r.cpu_seconds,
+                        r.cpu_utilization,
+                        r.throttled_seconds
+                    ]
+                    .into_iter()
+                    .flatten()
+                    .all(|v| v.is_finite() && v >= 0.)
+                    && [r.periods, r.throttled_periods]
+                        .into_iter()
+                        .flatten()
+                        .all(|n| n <= 9_007_199_254_740_991),
+                "Resource samples must be bounded, finite and non-negative"
+            );
+        }
         ensure!(
             t.p95_ms.is_none_or(|v| v.is_finite() && v >= 0.)
                 && t.peak_memory_mi_b.is_none_or(|v| v.is_finite() && v >= 0.)
@@ -439,6 +504,8 @@ mod tests {
             generator_healthy: Some(true),
             error: None,
             evidence: "fixture".into(),
+            target_resources: None,
+            generator_resources: None,
         }
     }
     #[test]

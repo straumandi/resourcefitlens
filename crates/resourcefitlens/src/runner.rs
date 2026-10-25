@@ -457,6 +457,10 @@ async fn one(
     let gen_name = format!("{name}-measured");
     ledger.containers.push(gen_name.clone());
     ledger_write(ledger_path, ledger)?;
+    // Sample only the measured phase: readiness and warmup traffic are already over.
+    let endpoint = ENDPOINT.try_with(Clone::clone).ok();
+    let target_sampler = crate::stats::Sampler::start(endpoint.clone(), name.clone(), false);
+    let generator_sampler = crate::stats::Sampler::start(endpoint, gen_name.clone(), true);
     let summary = load(
         p,
         ledger,
@@ -465,7 +469,41 @@ async fn one(
         &p.request_path,
         false,
     )
-    .await?;
+    .await;
+    let target_samples = target_sampler.finish().await;
+    let generator_samples = generator_sampler.finish().await;
+    let target_resources = target_samples
+        .ok()
+        .map(|s| crate::stats::summarize(&s, Some(b.cpu)));
+    let generator_resources = generator_samples
+        .ok()
+        .map(|s| crate::stats::summarize(&s, None));
+    let summary = match summary {
+        Ok(summary) => summary,
+        Err(e) => {
+            // Keep what the target and generator did before the failure; the trial stays
+            // invalid because measurement did not complete.
+            let state = inspect(&name).await.unwrap_or(Value::Null);
+            let _ = docker(&["rm", "-f", &gen_name, &name]).await;
+            return Ok(Trial {
+                variant,
+                budget_id: b.id.clone(),
+                repetition,
+                requests: None,
+                p95_ms: None,
+                error_rate: None,
+                peak_memory_mi_b: target_resources.as_ref().and_then(|r| r.peak_working_set_mi_b),
+                oom_killed: state["State"]["OOMKilled"].as_bool(),
+                exit_code: state["State"]["ExitCode"].as_i64().map(|x| x as i32),
+                limits_verified,
+                generator_healthy: None,
+                error: Some(diagnostic(&e)),
+                evidence: "Measured phase failed; target state and resource samples up to the failure are preserved.".into(),
+                target_resources,
+                generator_resources,
+            });
+        }
+    };
     let state = inspect(&name).await?;
     let metrics = &summary["metrics"];
     let requests = metrics["http_reqs"]["values"]["count"]
@@ -474,15 +512,34 @@ async fn one(
     let dropped = metrics["dropped_iterations"]["values"]["count"]
         .as_f64()
         .unwrap_or(0.);
-    let generator_healthy = Some(
-        dropped == 0.
-            && requests.is_some_and(|n| {
-                n as f64 >= p.requests_per_second as f64 * p.duration_seconds as f64 * 0.8
-            }),
+    let generator_healthy = generator_validity(
+        dropped,
+        requests,
+        p.requests_per_second as f64 * p.duration_seconds as f64,
+        generator_resources.as_ref(),
     );
-    let result=Trial{variant,budget_id:b.id.clone(),repetition,requests,p95_ms:metrics["http_req_duration"]["values"]["p(95)"].as_f64(),error_rate:metrics["http_req_failed"]["values"]["rate"].as_f64(),peak_memory_mi_b:None,oom_killed:state["State"]["OOMKilled"].as_bool(),exit_code:state["State"]["ExitCode"].as_i64().map(|x|x as i32),limits_verified,generator_healthy,error:None,evidence:"Experimental Docker CLI adapter; inspected HostConfig limits + State; k6 1.0.0 measured-only custom summary. Peak memory and host/generator utilization unavailable.".into()};
+    let peak_memory_mi_b = target_resources
+        .as_ref()
+        .and_then(|r| r.peak_working_set_mi_b);
+    let result=Trial{variant,budget_id:b.id.clone(),repetition,requests,p95_ms:metrics["http_req_duration"]["values"]["p(95)"].as_f64(),error_rate:metrics["http_req_failed"]["values"]["rate"].as_f64(),peak_memory_mi_b,oom_killed:state["State"]["OOMKilled"].as_bool(),exit_code:state["State"]["ExitCode"].as_i64().map(|x|x as i32),limits_verified,generator_healthy,error:None,evidence:"Experimental Docker CLI adapter; inspected HostConfig limits + State; k6 1.0.0 measured-only custom summary; Docker Engine stats stream for target and generator during the measured phase (about 1 sample/s; peak memory is the largest sampled working set). Host interference beyond these containers is unavailable.".into(),target_resources,generator_resources};
     docker(&["rm", "-f", &gen_name, &name]).await?;
     Ok(result)
+}
+/// Generator saturation share above which load generation itself may have limited the result.
+pub const GENERATOR_CPU_MAX: f64 = 0.8;
+/// Known-bad generator evidence is unhealthy; missing utilization evidence is unknown, never a
+/// healthy pass.
+pub fn generator_validity(
+    dropped: f64,
+    requests: Option<u64>,
+    scheduled: f64,
+    generator: Option<&crate::model::ResourceSamples>,
+) -> Option<bool> {
+    if dropped > 0. || requests.is_none_or(|n| (n as f64) < scheduled * 0.8) {
+        return Some(false);
+    }
+    let utilization = generator.filter(|g| g.samples >= 2)?.cpu_utilization?;
+    Some(utilization < GENERATOR_CPU_MAX)
 }
 /// Runner failure text kept in evidence: redacted, terminal-safe and within the contract bound.
 fn diagnostic(e: &anyhow::Error) -> String {
@@ -545,7 +602,7 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
     let mut experiment = Experiment {
         schema_version: ExperimentVersion,
         name: p.name.clone(),
-        source: "experimental Docker/k6 capture; host/generator utilization unavailable".into(),
+        source: "experimental Docker/k6 capture; target and generator sampled via Engine stats; other host load unavailable".into(),
         workload: format!(
             "GET {} · {} requests/s · {}s measured · {}s separate warmup",
             p.request_path, p.requests_per_second, p.duration_seconds, p.warmup_seconds
@@ -629,6 +686,11 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
                     )
                     .await;
                     match trial {
+                        // A measured-phase failure keeps its termination state and samples.
+                        Ok(t) if t.error.is_some() => {
+                            experiment.trials.push(t);
+                            bail!("Trial failed; partial evidence preserved");
+                        }
                         Ok(t) => experiment.trials.push(t),
                         Err(e) => {
                             experiment.trials.push(Trial {
@@ -645,6 +707,8 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
                                 generator_healthy: None,
                                 error: Some(diagnostic(&e)),
                                 evidence: "Runner setup/collection failure".into(),
+                                target_resources: None,
+                                generator_resources: None,
                             });
                             bail!("Trial failed; partial evidence preserved");
                         }
@@ -665,6 +729,52 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn generator_validity_needs_complete_work_and_unsaturated_cpu_evidence() {
+        let samples = |n, u| crate::model::ResourceSamples {
+            source: "s".into(),
+            phase: "measured".into(),
+            samples: n,
+            first_read: None,
+            last_read: None,
+            peak_working_set_mi_b: None,
+            cpu_seconds: None,
+            cpu_utilization: u,
+            periods: None,
+            throttled_periods: None,
+            throttled_seconds: None,
+        };
+        let healthy = samples(10, Some(0.2));
+        assert_eq!(
+            generator_validity(0., Some(100), 100., Some(&healthy)),
+            Some(true)
+        );
+        assert_eq!(
+            generator_validity(1., Some(100), 100., Some(&healthy)),
+            Some(false)
+        );
+        assert_eq!(
+            generator_validity(0., Some(79), 100., Some(&healthy)),
+            Some(false)
+        );
+        assert_eq!(
+            generator_validity(0., Some(100), 100., Some(&samples(10, Some(0.85)))),
+            Some(false)
+        );
+        assert_eq!(
+            generator_validity(0., Some(100), 100., None),
+            None,
+            "missing stats are unknown"
+        );
+        assert_eq!(
+            generator_validity(0., Some(100), 100., Some(&samples(1, Some(0.1)))),
+            None
+        );
+        assert_eq!(
+            generator_validity(0., Some(100), 100., Some(&samples(10, None))),
+            None
+        );
+    }
     #[test]
     fn plan_rejects_unbounded_runs() {
         let mut p: Plan =

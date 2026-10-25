@@ -5,6 +5,7 @@ mod preflight;
 mod privacy;
 mod runner;
 mod server;
+mod stats;
 include!("common.rs");
 use anyhow::Result;
 use clap::{Parser, Subcommand};

@@ -50,3 +50,5 @@ A target OOM before readiness is a setup failure, not a completed measured trial
 ## Release gates
 
 Validate actual CPU/memory enforcement, Docker Desktop/rootless behavior, warmup separation, OOM/manual-kill distinction, concurrent-host noise, saturation, cancellation, daemon loss, and recovery on controlled Linux runners. Do not promote the runner from experimental until those observations reproduce the intended fixture behavior. User-supplied k6 workloads, reset contracts, supporting services, stronger resource ledgers, and portable packaging remain later milestones.
+
+Resource sampling during the measured phase, its units and validity rules are described in [RESOURCE_EVIDENCE.md](RESOURCE_EVIDENCE.md).

@@ -96,13 +96,48 @@ errorRate?: (number | null)
 evidence: string
 exitCode?: (number | null)
 generatorHealthy?: (boolean | null)
+/**
+ * Load-generator container observations during the measured phase only.
+ */
+generatorResources?: (ResourceSamples | null)
 limitsVerified: boolean
 oomKilled?: (boolean | null)
 p95Ms?: (number | null)
 peakMemoryMiB?: (number | null)
 repetition: number
 requests?: (number | null)
+/**
+ * Target container observations during the measured phase only.
+ */
+targetResources?: (ResourceSamples | null)
 variant: Variant
+}
+/**
+ * Sampled container resources for one phase. The peak is the largest sampled working set
+ * (about one sample per second), not an exact application peak; short spikes can be missed.
+ * CPU values are deltas between the first and last sample.
+ * 
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "ResourceSamples".
+ */
+export interface ResourceSamples {
+cpuSeconds?: (number | null)
+/**
+ * Share of the container's CPU quota, or of all host CPUs when it has none.
+ */
+cpuUtilization?: (number | null)
+/**
+ * Docker's timestamps of the first and last sample (RFC 3339).
+ */
+firstRead?: (string | null)
+lastRead?: (string | null)
+peakWorkingSetMiB?: (number | null)
+periods?: (number | null)
+phase: string
+samples: number
+source: string
+throttledPeriods?: (number | null)
+throttledSeconds?: (number | null)
 }
 /**
  * This interface was referenced by `ApiContract`'s JSON-Schema
@@ -158,6 +193,10 @@ errorRate?: (number | null)
 evidence: string
 exitCode?: (number | null)
 generatorHealthy?: (boolean | null)
+/**
+ * Load-generator container observations during the measured phase only.
+ */
+generatorResources?: (ResourceSamples | null)
 limitsVerified: boolean
 oomKilled?: (boolean | null)
 outcome: TrialOutcome
@@ -166,6 +205,10 @@ peakMemoryMiB?: (number | null)
 reason: string
 repetition: number
 requests?: (number | null)
+/**
+ * Target container observations during the measured phase only.
+ */
+targetResources?: (ResourceSamples | null)
 valid: boolean
 variant: Variant
 }

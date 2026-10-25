@@ -188,6 +188,37 @@ test('plan is side-effect free, runner uses immutable images and cleans only own
     const captured = JSON.parse(await readFile(out, 'utf8'));
     assert.equal(captured.trials.length, 2);
     assert.ok(captured.trials.every((t) => t.limitsVerified));
+    // Measured-phase samples from the Engine stats stream (protocol double values).
+    for (const t of captured.trials) {
+      assert.equal(t.targetResources.phase, 'measured');
+      assert.equal(t.targetResources.samples, 3);
+      assert.equal(t.targetResources.peakWorkingSetMiB, 48);
+      assert.equal(t.peakMemoryMiB, 48, 'peak memory is the sampled working set');
+      assert.equal(t.targetResources.cpuUtilization, 0.25);
+      assert.equal(t.targetResources.throttledPeriods, 4);
+      assert.equal(t.generatorResources.cpuUtilization, 0.05);
+      assert.equal(t.generatorHealthy, true);
+    }
+    const statsEndpoints = (await readFile(state + '.stats', 'utf8')).trim().split('\n');
+    assert.ok(statsEndpoints.every((e) => JSON.parse(e) === 'unix:///fake/docker.sock'));
+    for (const [mode, healthy] of [
+      ['saturated', false],
+      ['none', null],
+    ]) {
+      const variantOut = path.join(dir, `${mode}.json`);
+      const variant = spawnSync(bin, ['run', config, '--output', variantOut, '--trust'], {
+        env: { ...env, RESOURCEFITLENS_FAKE_STATS: mode },
+        encoding: 'utf8',
+        timeout: 30000,
+      });
+      const trials = JSON.parse(await readFile(variantOut, 'utf8')).trials;
+      assert.ok(
+        trials.every((t) => t.generatorHealthy === healthy),
+        mode,
+      );
+      // A saturated or unobserved generator can never produce a passing comparison.
+      assert.equal(variant.status, 2, `${mode}: ${variant.stdout}`);
+    }
     const ledger = JSON.parse(await readFile(state, 'utf8'));
     assert.deepEqual(ledger.containers, {});
     assert.deepEqual(ledger.networks, {});
@@ -219,8 +250,11 @@ test('plan is side-effect free, runner uses immutable images and cleans only own
     });
     assert.equal(failure.status, 2);
     const partial = JSON.parse(await readFile(failOut, 'utf8'));
-    assert.equal(partial.trials[0].limitsVerified, false);
+    // A measured-phase failure keeps the verified limits, target state and samples so far.
+    assert.equal(partial.trials[0].limitsVerified, true);
     assert.ok(partial.trials[0].error);
+    assert.equal(partial.trials[0].oomKilled, false);
+    assert.equal(partial.trials[0].targetResources.samples, 3);
     const clean = JSON.parse(await readFile(state, 'utf8'));
     assert.deepEqual(clean.containers, {});
     assert.deepEqual(clean.networks, {});

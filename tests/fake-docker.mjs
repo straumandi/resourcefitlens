@@ -5,135 +5,186 @@ const rawArgs = process.argv.slice(2);
 const endpoint = rawArgs[0] === '--host' ? rawArgs[1] : null;
 const args = endpoint ? rawArgs.slice(2) : rawArgs;
 const filename = process.env.RESOURCEFITLENS_FAKE_STATE;
-let state = existsSync(filename)
-  ? JSON.parse(readFileSync(filename, 'utf8'))
-  : { containers: {}, networks: {}, calls: [] };
-state.calls.push(args);
-(state.endpoints ||= []).push(endpoint);
-const flag = (k) => args[args.indexOf(k) + 1];
-const label = () => flag('--label')?.split('=').slice(1).join('=');
-const output = (v) => process.stdout.write(typeof v === 'string' ? v : JSON.stringify(v));
-const fail = process.env.RESOURCEFITLENS_FAKE_PREFLIGHT;
-const ids = {
-  baseline: 'sha256:' + 'a'.repeat(64),
-  candidate: 'sha256:' + 'b'.repeat(64),
-  generator: 'sha256:' + 'c'.repeat(64),
-};
-if (args[0] === 'context') {
-  if (args[1] === 'show') output('fake-local');
-  else
-    output({
-      Name: 'fake-local',
-      Endpoints: {
-        docker: { Host: fail === 'remote' ? 'ssh://example' : 'unix:///fake/docker.sock' },
-      },
-    });
-} else if (args[0] === 'image') {
-  if (fail === 'missing-image') {
-    writeFileSync(filename, JSON.stringify(state));
-    process.exit(1);
-  }
-  const id = args[2].includes('grafana/k6')
-    ? ids.generator
-    : args[2].includes('candidate')
-      ? ids.candidate
-      : ids.baseline;
-  output({
-    Id: id,
-    RepoDigests: [],
-    Os: 'linux',
-    Architecture: fail === 'wrong-arch' ? 'amd64' : 'arm64',
+// Engine stats stream over `docker system dial-stdio`. It runs concurrently with other fake
+// calls, so it never rewrites the shared state file; it only appends its endpoint.
+if (args[0] === 'system' && args[1] === 'dial-stdio') {
+  const { appendFileSync } = await import('node:fs');
+  appendFileSync(filename + '.stats', JSON.stringify(endpoint) + '\n');
+  let request = '';
+  process.stdin.on('data', (chunk) => {
+    request += chunk;
+    if (!request.includes('\r\n\r\n') || request === null) return;
+    const name = request.match(/containers\/([^/]+)\/stats/)?.[1] ?? '';
+    request = null;
+    const mode = process.env.RESOURCEFITLENS_FAKE_STATS;
+    const known =
+      existsSync(filename) && JSON.parse(readFileSync(filename, 'utf8')).containers[name];
+    if (mode === 'none' || !known) {
+      process.stdout.write(
+        `HTTP/1.1 ${mode === 'none' ? 500 : 404} X\r\nContent-Length: 0\r\n\r\n`,
+      );
+      process.exit(0);
+    }
+    const generator = name.endsWith('-measured');
+    const cpu = generator ? (mode === 'saturated' ? 7.6e9 : 0.4e9) : 0.5e9;
+    const sample = (i, mib) =>
+      JSON.stringify({
+        read: `2026-10-25T03:16:1${i}.000000000Z`,
+        memory_stats: { usage: mib * 1048576, limit: 134217728, stats: { inactive_file: 1048576 } },
+        cpu_stats: {
+          cpu_usage: { total_usage: 1e9 + (cpu / 2) * i },
+          system_cpu_usage: 100e9 + 4e9 * i,
+          online_cpus: 4,
+          throttling_data: { periods: 10 * i, throttled_periods: 2 * i, throttled_time: 1e6 * i },
+        },
+      }) + '\n';
+    const frame = (text) => `${Buffer.byteLength(text).toString(16)}\r\n${text}\r\n`;
+    process.stdout.write('HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n');
+    process.stdout.write(frame(sample(0, 21)) + frame(sample(1, 49)) + frame(sample(2, 31)));
+    // Like a live stream: stay open until the runner stops sampling.
+    setInterval(() => {}, 1000);
   });
-} else if (args[0] === 'version') {
-  output({ Version: '29.8.2', ApiVersion: fail === 'api' ? '1.99' : '1.56' });
-} else if (args[0] === 'info') {
-  output({
-    ID:
-      fail === 'daemon-change' && state.calls.some((a) => a[0] === 'network')
-        ? 'changed'
-        : 'fake-daemon',
-    OSType: 'linux',
-    Architecture: 'aarch64',
-    OperatingSystem: 'Protocol double (not measurement)',
-    KernelVersion: 'fake',
-    CgroupVersion: fail === 'cgroup' ? '' : '2',
-    CgroupDriver: 'cgroupfs',
-    NCPU: 4,
-    MemTotal: fail === 'capacity' ? 256 * 1024 * 1024 : 8 * 1024 * 1024 * 1024,
-    MemoryLimit: fail !== 'memory',
-    SwapLimit: fail !== 'swap',
-    CpuCfsQuota: fail !== 'cpu',
-    CpuCfsPeriod: true,
-    SecurityOptions: [],
-  });
-} else if (args[0] === 'network') {
-  if (args[1] === 'create') {
-    state.networks[args.at(-1)] = label();
-    output('fake-network');
-  } else if (args[1] === 'inspect') {
-    const id = state.networks[args[2]];
-    if (!id) {
+  process.stdin.on('end', () => process.exit(0));
+} else {
+  let state = existsSync(filename)
+    ? JSON.parse(readFileSync(filename, 'utf8'))
+    : { containers: {}, networks: {}, calls: [] };
+  state.calls.push(args);
+  (state.endpoints ||= []).push(endpoint);
+  const flag = (k) => args[args.indexOf(k) + 1];
+  const label = () => flag('--label')?.split('=').slice(1).join('=');
+  const output = (v) => process.stdout.write(typeof v === 'string' ? v : JSON.stringify(v));
+  const fail = process.env.RESOURCEFITLENS_FAKE_PREFLIGHT;
+  const ids = {
+    baseline: 'sha256:' + 'a'.repeat(64),
+    candidate: 'sha256:' + 'b'.repeat(64),
+    generator: 'sha256:' + 'c'.repeat(64),
+  };
+  if (args[0] === 'context') {
+    if (args[1] === 'show') output('fake-local');
+    else
+      output({
+        Name: 'fake-local',
+        Endpoints: {
+          docker: { Host: fail === 'remote' ? 'ssh://example' : 'unix:///fake/docker.sock' },
+        },
+      });
+  } else if (args[0] === 'image') {
+    if (fail === 'missing-image') {
       writeFileSync(filename, JSON.stringify(state));
       process.exit(1);
     }
-    output([{ Labels: { 'dev.headroom.run': id } }]);
-  } else if (args[1] === 'rm') {
-    delete state.networks[args[2]];
+    const id = args[2].includes('grafana/k6')
+      ? ids.generator
+      : args[2].includes('candidate')
+        ? ids.candidate
+        : ids.baseline;
+    output({
+      Id: id,
+      RepoDigests: [],
+      Os: 'linux',
+      Architecture: fail === 'wrong-arch' ? 'amd64' : 'arm64',
+    });
+  } else if (args[0] === 'version') {
+    output({ Version: '29.8.2', ApiVersion: fail === 'api' ? '1.99' : '1.56' });
+  } else if (args[0] === 'info') {
+    output({
+      ID:
+        fail === 'daemon-change' && state.calls.some((a) => a[0] === 'network')
+          ? 'changed'
+          : 'fake-daemon',
+      OSType: 'linux',
+      Architecture: 'aarch64',
+      OperatingSystem: 'Protocol double (not measurement)',
+      KernelVersion: 'fake',
+      CgroupVersion: fail === 'cgroup' ? '' : '2',
+      CgroupDriver: 'cgroupfs',
+      NCPU: 4,
+      MemTotal: fail === 'capacity' ? 256 * 1024 * 1024 : 8 * 1024 * 1024 * 1024,
+      MemoryLimit: fail !== 'memory',
+      SwapLimit: fail !== 'swap',
+      CpuCfsQuota: fail !== 'cpu',
+      CpuCfsPeriod: true,
+      SecurityOptions: [],
+    });
+  } else if (args[0] === 'network') {
+    if (args[1] === 'create') {
+      state.networks[args.at(-1)] = label();
+      output('fake-network');
+    } else if (args[1] === 'inspect') {
+      const id = state.networks[args[2]];
+      if (!id) {
+        writeFileSync(filename, JSON.stringify(state));
+        process.exit(1);
+      }
+      output([{ Labels: { 'dev.headroom.run': id } }]);
+    } else if (args[1] === 'rm') {
+      delete state.networks[args[2]];
+      output('removed');
+    } else if (args[1] === 'ls') {
+      output(Object.keys(state.networks).join('\n'));
+    }
+  } else if (args[0] === 'create') {
+    state.containers[flag('--name')] = {
+      Config: { Labels: { 'dev.headroom.run': label() } },
+      HostConfig: {
+        Memory: Number(flag('--memory')),
+        MemorySwap: Number(flag('--memory-swap')),
+        NanoCpus: Number(flag('--cpus')) * 1e9,
+      },
+      Image: args.at(-1),
+      State: { OOMKilled: false, ExitCode: 0, Running: true },
+    };
+    output('fake-container');
+  } else if (args[0] === 'start') {
+    output(args[1]);
+  } else if (args[0] === 'inspect') {
+    const v = state.containers[args[1]];
+    if (!v) {
+      writeFileSync(filename, JSON.stringify(state));
+      process.exit(1);
+    }
+    output([v]);
+  } else if (args[0] === 'rm') {
+    for (const name of args.slice(1).filter((x) => !x.startsWith('-')))
+      delete state.containers[name];
     output('removed');
-  } else if (args[1] === 'ls') {
-    output(Object.keys(state.networks).join('\n'));
-  }
-} else if (args[0] === 'create') {
-  state.containers[flag('--name')] = {
-    Config: { Labels: { 'dev.headroom.run': label() } },
-    HostConfig: {
-      Memory: Number(flag('--memory')),
-      MemorySwap: Number(flag('--memory-swap')),
-      NanoCpus: Number(flag('--cpus')) * 1e9,
-    },
-    Image: args.at(-1),
-    State: { OOMKilled: false, ExitCode: 0, Running: true },
-  };
-  output('fake-container');
-} else if (args[0] === 'start') {
-  output(args[1]);
-} else if (args[0] === 'inspect') {
-  const v = state.containers[args[1]];
-  if (!v) {
+  } else if (args[0] === 'ps') {
+    output(Object.keys(state.containers).join('\n'));
+  } else if (args[0] === 'run' && args.at(-1) === 'version') {
+    output(fail === 'k6-version' ? 'k6 v9.0.0' : 'k6 v1.0.0 (fake)');
+  } else if (args[0] === 'run') {
+    state.containers[flag('--name')] = {
+      Config: { Labels: { 'dev.headroom.run': label() } },
+      State: { OOMKilled: false, ExitCode: 0, Running: false },
+    };
+    // Like Docker, the container exists while it runs, so the stats stream can attach.
     writeFileSync(filename, JSON.stringify(state));
+    if (flag('--name').endsWith('-measured')) await new Promise((r) => setTimeout(r, 800));
+    let input = '';
+    for await (const chunk of process.stdin) input += chunk;
+    if (
+      process.env.RESOURCEFITLENS_FAKE_FAIL === 'measure' &&
+      flag('--name').endsWith('-measured')
+    ) {
+      writeFileSync(filename, JSON.stringify(state));
+      process.stderr.write(
+        process.env.RESOURCEFITLENS_FAKE_STDERR ?? 'Deliberate generator failure',
+      );
+      process.exit(1);
+    }
+    output({
+      metrics: {
+        checks: { values: { rate: 1 } },
+        http_reqs: { values: { count: 100 } },
+        http_req_duration: { values: { 'p(95)': 42 } },
+        http_req_failed: { values: { rate: 0 } },
+        dropped_iterations: { values: { count: 0 } },
+      },
+    });
+  } else {
+    process.stderr.write('Unknown fake operation');
     process.exit(1);
   }
-  output([v]);
-} else if (args[0] === 'rm') {
-  for (const name of args.slice(1).filter((x) => !x.startsWith('-'))) delete state.containers[name];
-  output('removed');
-} else if (args[0] === 'ps') {
-  output(Object.keys(state.containers).join('\n'));
-} else if (args[0] === 'run' && args.at(-1) === 'version') {
-  output(fail === 'k6-version' ? 'k6 v9.0.0' : 'k6 v1.0.0 (fake)');
-} else if (args[0] === 'run') {
-  state.containers[flag('--name')] = {
-    Config: { Labels: { 'dev.headroom.run': label() } },
-    State: { OOMKilled: false, ExitCode: 0, Running: false },
-  };
-  let input = '';
-  for await (const chunk of process.stdin) input += chunk;
-  if (process.env.RESOURCEFITLENS_FAKE_FAIL === 'measure' && flag('--name').endsWith('-measured')) {
-    writeFileSync(filename, JSON.stringify(state));
-    process.stderr.write(process.env.RESOURCEFITLENS_FAKE_STDERR ?? 'Deliberate generator failure');
-    process.exit(1);
-  }
-  output({
-    metrics: {
-      checks: { values: { rate: 1 } },
-      http_reqs: { values: { count: 100 } },
-      http_req_duration: { values: { 'p(95)': 42 } },
-      http_req_failed: { values: { rate: 0 } },
-      dropped_iterations: { values: { count: 0 } },
-    },
-  });
-} else {
-  process.stderr.write('Unknown fake operation');
-  process.exit(1);
+  writeFileSync(filename, JSON.stringify(state));
 }
-writeFileSync(filename, JSON.stringify(state));

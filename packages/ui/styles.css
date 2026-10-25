@@ -2389,3 +2389,11 @@ pre {
 :root[data-theme-switching] *::after {
   transition: none;
 }
+/* Qualifies a sampled value next to its number. */
+.metric-note {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  line-height: 1.5;
+}

@@ -339,3 +339,46 @@ test('omitted optional health evidence stays unknown', async ({ page }) => {
     await s.close();
   }
 });
+test('sampled resource evidence is labelled and missing samples stay unavailable', async ({
+  page,
+}) => {
+  const s = await session();
+  const report = parseReport(JSON.parse(await readFile('packages/contracts/demo.json', 'utf8')));
+  const trial = report.cells[0].candidate.trials[0];
+  const sampled = {
+    source: 'docker-engine-stats-stream',
+    phase: 'measured',
+    samples: 11,
+    firstRead: '2026-10-25T03:16:10Z',
+    lastRead: '2026-10-25T03:16:20Z',
+    peakWorkingSetMiB: 23.5,
+    cpuSeconds: 4.1,
+    cpuUtilization: 0.4127,
+    periods: 99,
+    throttledPeriods: 0,
+    throttledSeconds: 0,
+  };
+  trial.peakMemoryMiB = 23.5;
+  trial.targetResources = sampled;
+  trial.generatorResources = { ...sampled, samples: 10, cpuUtilization: 0.0008, periods: null };
+  await page.route('**/api/report', (route) => route.fulfill({ json: report }));
+  try {
+    await page.goto(s.url);
+    await expect(page.getByText('Largest of 11 samples; short spikes can be missed')).toBeVisible();
+    await page.getByText('Container & collection evidence').click();
+    const row = (label: string) =>
+      page
+        .locator('.state-evidence div')
+        .filter({ has: page.getByText(label, { exact: true }) })
+        .locator('dd');
+    await expect(row('Target CPU (of quota)')).toHaveText('41.3%');
+    await expect(row('CPU throttled periods')).toHaveText('0 of 99');
+    await expect(row('Generator CPU (of host)')).toHaveText('0.1%');
+    await expect(row('Resource samples (measured phase)')).toHaveText('11 target · 10 generator');
+    await page.getByRole('button', { name: 'Baseline' }).first().click();
+    await expect(row('Target CPU (of quota)')).toHaveText('Unavailable');
+    await expect(row('Resource samples (measured phase)')).toHaveText('Unavailable');
+  } finally {
+    await s.close();
+  }
+});
