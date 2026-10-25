@@ -37,3 +37,9 @@ The first pushed run failed in the normal Docker-double integration (GitHub run 
 Every fake state publication now writes a sibling temporary file and atomically renames it. A regression holds a write incomplete while an actual separate fake stats process reads the prior snapshot: it deterministically fails against the prior fake with `SyntaxError: Unexpected end of JSON input`, and passes with atomic publication. Failure diagnostics include saved trial errors before temporary evidence is removed. Existing exact sample counts and validity assertions are unchanged; real-engine behavior and production code are unchanged by this follow-up.
 
 `pnpm check` passed again with 24 integration tests; the final integration command, lint, formatting and separate review cover the final diagnostics change. The earlier 11 browser tests and five real-engine scenarios cover the unchanged production implementation. GitHub must verify the follow-up commit.
+
+### Detached fixture lifecycle and final verification
+
+Crash tests also left their held fake generator processes running after ledger cleanup. The held client now exits when its container is removed or the fixture state disappears. State mutations from the recovery test and the PID-bearing readiness marker are published atomically too. The test proves the process is alive before cleanup and absent after cleanup, rather than counting an unrelated parser crash as successful lifecycle cleanup.
+
+One intermediate redundant integration run returned Rust exit 101 from the redaction test with no captured stderr. This result was not relabelled as success: the isolated diagnostic case passed, a subsequent full `pnpm check` passed, and the final 24-test integration suite, lint and formatting all passed. The assertion now captures stderr for any recurrence; the original exit 101 remains unattributed. No validity assertion, timeout, retry policy or CI requirement was relaxed.

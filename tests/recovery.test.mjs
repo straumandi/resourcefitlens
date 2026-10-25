@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { chmod, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
@@ -36,7 +36,11 @@ async function setup() {
     partial: path.join(dir, 'experiment.partial.json'),
   };
   const docker = async () => JSON.parse(await readFile(state, 'utf8'));
-  const save = async (value) => writeFile(state, JSON.stringify(value));
+  const save = async (value) => {
+    const temporary = state + '.test.tmp';
+    await writeFile(temporary, JSON.stringify(value));
+    await rename(temporary, state);
+  };
   // Starts a run and resolves once its first measured phase is in progress.
   const start = async () => {
     const child = spawn(bin, ['run', config, '--output', out, '--trust'], {
@@ -50,7 +54,8 @@ async function setup() {
     );
     for (let i = 0; i < 300 && !existsSync(state + '.holding'); i++) await sleep(50);
     assert.ok(existsSync(state + '.holding'), 'measured phase started: ' + stderr);
-    return { child, exited, stderr: () => stderr };
+    const held = JSON.parse(await readFile(state + '.holding', 'utf8'));
+    return { child, exited, generatorPid: held.pid, stderr: () => stderr };
   };
   const cleanup = (ledger = files.ledger) =>
     spawnSync(bin, ['cleanup', '--ledger', ledger], { env, encoding: 'utf8', timeout: 30000 });
@@ -148,6 +153,10 @@ test('a killed runner leaves a ledger and checkpoint; cleanup is conservative, e
     docker.containers['looks-owned'] = label(ledger.runId);
     docker.networks['unrelated-net'] = 'someone-else';
     await t.save(docker);
+    assert.doesNotThrow(
+      () => process.kill(run.generatorPid, 0),
+      'the held process is alive before cleanup',
+    );
     const first = t.cleanup();
     assert.equal(first.status, 2, first.stderr + first.stdout);
     assert.match(first.stdout, /removed\s+container resourcefitlens-.*-late/);
@@ -174,6 +183,17 @@ test('a killed runner leaves a ledger and checkpoint; cleanup is conservative, e
     assert.match(second.stdout, /absent\s+container/);
     assert.match(second.stdout, /No owned resources remain/);
     assert.equal(t.cleanup().status, 0, 'idempotent');
+    const generatorExists = () => {
+      try {
+        process.kill(run.generatorPid, 0);
+        return true;
+      } catch (error) {
+        if (error.code === 'ESRCH') return false;
+        throw error;
+      }
+    };
+    for (let i = 0; i < 100 && generatorExists(); i++) await sleep(25);
+    assert.equal(generatorExists(), false, 'cleanup stops the detached fake measured process');
     after = await t.docker();
     assert.deepEqual(Object.keys(after.containers).sort(), ['other-run', 'unrelated-db']);
     assert.ok(!after.calls.some((c) => c.includes('prune')));
