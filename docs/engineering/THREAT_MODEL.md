@@ -34,8 +34,12 @@ Imported bundles are not rewritten: they are the user's own evidence and are sho
 
 ## Residual risks
 
-- **Trust means running images.** `run --trust` starts the configured local images with the operator's Docker context. Hostile images are out of scope; see RUNNER.md.
+- **Trust means running images.** `run --trust` starts the configured local images on an inspected and pinned local Unix socket. Remote contexts, rootless engines, unsupported capabilities and emulation are rejected; context/identity/capability details are in [DOCKER_PREFLIGHT.md](../DOCKER_PREFLIGHT.md). Hostile images are out of scope; see RUNNER.md.
 - **Pattern-based secret redaction.** A secret in a variable with an unmatched name, or shorter than 8 characters, is not recognized; a secret-named variable with an ordinary value over-redacts that word. Review the export preview before sharing.
 - **Imported identifiers are shown as supplied.** Host descriptions and image references in a bundle are not redacted; the export dialog warns about them.
 - **Local credential exposure.** Anyone who can read the terminal output or the inspector tab's `sessionStorage` can use the read-only session.
 - **Lifecycle.** Daemon loss, crash recovery and cancellation ownership are #9; the run output is written once at the end, so a crash before that point leaves only the ledger.
+
+## Docker identity metadata (#7)
+
+Static preflight is read-only and the plan never contacts Docker. Trusted execution first validates the digest-pinned generator’s actual version in an isolated owned container. All later calls, including recovery, use the recorded socket and require the same daemon identity; target and generator IDs/native architecture are fixed before scheduling. The preflight sidecar redacts home paths/secrets. The private recovery ledger retains the original socket and must not be shared as a portable report. Tests reject remote contexts, absent/wrong-architecture images, missing quota/memory/swap/cgroup capabilities and daemon replacement before further scheduling. The real Desktop smoke is limited evidence; Linux x64 and full lifecycle/benchmark validity remain release gates.

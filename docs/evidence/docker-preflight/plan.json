@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "name": "Issue 7 Docker Desktop identity smoke",
+  "baseline": "resourcefitlens-issue7:baseline",
+  "candidate": "resourcefitlens-issue7:candidate",
+  "port": 3000,
+  "healthPath": "/health",
+  "requestPath": "/work",
+  "budgets": [
+    {
+      "id": "128-1",
+      "memoryMiB": 128,
+      "cpu": 1.0
+    }
+  ],
+  "policy": {
+    "minValidTrials": 3,
+    "allowedFailures": 0,
+    "p95MaxMs": 1500,
+    "errorRateMax": 0.01
+  },
+  "repetitions": 3,
+  "warmupSeconds": 1,
+  "durationSeconds": 2,
+  "requestsPerSecond": 10
+}

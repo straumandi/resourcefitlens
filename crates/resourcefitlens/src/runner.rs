@@ -3,6 +3,7 @@ use crate::model::{
     Budget, Completion, Experiment, ExperimentVersion, Policy, Trial, Variant, validate_budgets,
     validate_policy,
 };
+use crate::preflight;
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -35,6 +36,14 @@ pub struct Ledger {
     pub run_id: String,
     pub containers: Vec<String>,
     pub network: String,
+    #[serde(default)]
+    pub endpoint: Option<String>,
+    #[serde(default)]
+    pub daemon_id: Option<String>,
+    #[serde(default)]
+    pub generator_id: Option<String>,
+    #[serde(default)]
+    pub platform: Option<String>,
 }
 pub fn validate(p: &Plan) -> Result<()> {
     ensure!(p.schema_version == 1, "Unsupported plan schema");
@@ -80,10 +89,38 @@ pub fn validate(p: &Plan) -> Result<()> {
             "Expected a relative HTTP path"
         );
     }
+    ensure!(
+        p.budgets.len() * p.repetitions * 2 <= 120,
+        "Preview supports at most 120 total trials"
+    );
+    ensure!(
+        p.budgets.len() as u64 * p.repetitions as u64 * 2 * (p.duration_seconds + p.warmup_seconds)
+            <= 3600,
+        "Preview supports at most 3600 aggregate workload seconds"
+    );
     Ok(())
 }
+pub fn work_summary(p: &Plan) -> Value {
+    let trials = p.budgets.len() as u64 * p.repetitions as u64 * 2;
+    json!({"totalTrials": trials, "measuredSeconds": trials * p.duration_seconds, "warmupSeconds": trials * p.warmup_seconds, "scheduledRequests": trials * (p.duration_seconds + p.warmup_seconds) * u64::from(p.requests_per_second), "readinessAttemptsMax": trials * 5, "note":"Sequential trials; readiness probes and Docker/setup/cleanup time are additional. CPU quotas are not dedicated cores."})
+}
+tokio::task_local! { static ENDPOINT: String; }
 async fn command(args: &[String], stdin: Option<String>, seconds: u64) -> Result<(i32, String)> {
-    let mut child = Command::new("docker")
+    let mut builder = Command::new("docker");
+    if let Ok(endpoint) = ENDPOINT.try_with(Clone::clone) {
+        builder.args(["--host", &endpoint]);
+        for name in [
+            "DOCKER_HOST",
+            "DOCKER_CONTEXT",
+            "DOCKER_TLS_VERIFY",
+            "DOCKER_CERT_PATH",
+            "DOCKER_API_VERSION",
+            "DOCKER_DEFAULT_PLATFORM",
+        ] {
+            builder.env_remove(name);
+        }
+    }
+    let mut child = builder
         .args(args)
         .stdin(if stdin.is_some() {
             Stdio::piped()
@@ -139,7 +176,7 @@ async fn command(args: &[String], stdin: Option<String>, seconds: u64) -> Result
         .await
         .context("Docker operation timed out")?
 }
-async fn docker(args: &[&str]) -> Result<String> {
+pub(crate) async fn docker(args: &[&str]) -> Result<String> {
     command(
         &args.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
         None,
@@ -155,6 +192,26 @@ async fn inspect(name: &str) -> Result<Value> {
         .context("Missing container inspect result")
 }
 pub async fn cleanup(ledger: &Ledger) -> Result<()> {
+    let endpoint = ledger.endpoint.as_ref().context(
+        "Legacy ledger has no pinned Docker endpoint; inspect resources manually before recovery",
+    )?;
+    ensure!(
+        endpoint.starts_with("unix:///"),
+        "Remote ledger endpoints are unsupported"
+    );
+    ENDPOINT
+        .scope(endpoint.clone(), async {
+            let info: Value =
+                serde_json::from_str(&docker(&["info", "--format", "{{json .}}"]).await?)?;
+            ensure!(
+                info["ID"].as_str() == ledger.daemon_id.as_deref() && ledger.daemon_id.is_some(),
+                "Docker daemon changed; refusing cleanup on a different engine"
+            );
+            cleanup_owned(ledger).await
+        })
+        .await
+}
+async fn cleanup_owned(ledger: &Ledger) -> Result<()> {
     ensure!(
         uuid::Uuid::parse_str(&ledger.run_id).is_ok(),
         "Invalid run identity"
@@ -239,6 +296,11 @@ async fn load(
     let args = [
         "run",
         "--pull=never",
+        "--platform",
+        ledger
+            .platform
+            .as_deref()
+            .context("Missing native platform")?,
         "--name",
         name,
         "--label",
@@ -249,7 +311,10 @@ async fn load(
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges",
         "-i",
-        "grafana/k6:1.0.0",
+        ledger
+            .generator_id
+            .as_deref()
+            .context("Missing pinned generator image")?,
         "run",
         "--quiet",
         "--log-output=stderr",
@@ -259,6 +324,22 @@ async fn load(
     let (_, data) = command(&args, Some(script(p, path, seconds, ready)), seconds + 30).await?;
     let value: Value = serde_json::from_str(data.trim()).context("Invalid k6 custom summary")?;
     ensure!(value["metrics"].is_object(), "Missing k6 metrics");
+    for (metric, field) in [
+        ("http_reqs", "count"),
+        ("http_req_duration", "p(95)"),
+        ("http_req_failed", "rate"),
+        ("checks", "rate"),
+    ] {
+        let number = value["metrics"][metric]["values"][field]
+            .as_f64()
+            .with_context(|| {
+                format!("Missing required k6 metric {metric}.{field}; no valid measurement")
+            })?;
+        ensure!(
+            number.is_finite() && number >= 0. && (field != "rate" || number <= 1.),
+            "Invalid k6 metric {metric}.{field}"
+        );
+    }
     Ok(value)
 }
 /// Writes a new file and refuses to follow or replace anything already at `path`,
@@ -303,6 +384,11 @@ async fn one(
     docker(&[
         "create",
         "--pull=never",
+        "--platform",
+        ledger
+            .platform
+            .as_deref()
+            .context("Missing native platform")?,
         "--name",
         &name,
         "--label",
@@ -329,6 +415,9 @@ async fn one(
         && initial["HostConfig"]["NanoCpus"]
             .as_u64()
             .is_some_and(|n| n == (b.cpu * 1_000_000_000.).round() as u64);
+    let limits_verified = limits_verified
+        && initial["HostConfig"]["MemorySwap"].as_u64() == Some(b.memory_mi_b * 1024 * 1024)
+        && initial["Image"].as_str() == Some(image);
     ensure!(
         limits_verified,
         "Docker did not preserve the requested resource limits"
@@ -414,34 +503,57 @@ pub async fn run(p: Plan, output: &Path) -> Result<Experiment> {
         !ledger_path.exists(),
         "Ownership ledger already exists; inspect/clean it first"
     );
-    // Local image inspection is intentional: no silent registry pulls.
-    let baseline = docker(&["image", "inspect", &p.baseline, "--format", "{{.Id}}"])
-        .await?
-        .trim()
-        .to_owned();
-    let candidate = docker(&["image", "inspect", &p.candidate, "--format", "{{.Id}}"])
-        .await?
-        .trim()
-        .to_owned();
-    docker(&["image", "inspect", "grafana/k6:1.0.0"]).await?;
-    let host=docker(&["info","--format","{{.OSType}} / {{.Architecture}} / {{.OperatingSystem}} / {{.NCPU}} CPUs / {{.MemTotal}} bytes"]).await?;
+    let (context, endpoint) = preflight::selected().await?;
+    ENDPOINT.scope(endpoint.clone(), async move {
+        let checked = preflight::inspect(&p, context, endpoint).await?;
+        eprintln!("  Docker context: {} · {} · Engine {} / API {} · {} CPUs / {} bytes · {} · cgroup {}", crate::safe(&checked.context), crate::safe(&crate::privacy::Redactor::from_env().redact(&checked.endpoint)), checked.engine_version, checked.api_version, checked.cpus, checked.memory_bytes, checked.architecture, checked.cgroup_version);
+        run_checked(p, output, checked).await
+    }).await
+}
+async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> Result<Experiment> {
+    let ledger_path = output.with_extension("owned.json");
+    let metadata_path = output.with_extension("preflight.json");
+    ensure!(
+        !metadata_path.exists(),
+        "Preflight metadata output already exists"
+    );
+    let baseline = checked.baseline.id.clone();
+    let candidate = checked.candidate.id.clone();
+    let host = format!(
+        "{} / {} / Engine {} API {} / {} CPUs / {} bytes / cgroup {} {} / context {}",
+        checked.operating_system,
+        checked.architecture,
+        checked.engine_version,
+        checked.api_version,
+        checked.cpus,
+        checked.memory_bytes,
+        checked.cgroup_version,
+        checked.cgroup_driver,
+        checked.context
+    );
     let id = uuid::Uuid::new_v4().to_string();
     let mut ledger = Ledger {
         run_id: id.clone(),
         containers: vec![],
         network: format!("headroom-{id}-network"),
+        endpoint: Some(checked.endpoint.clone()),
+        daemon_id: Some(checked.daemon_id.clone()),
+        generator_id: Some(checked.generator.id.clone()),
+        platform: Some(format!("linux/{}", checked.architecture)),
     };
     ledger_write(&ledger_path, &ledger)?;
     let mut experiment = Experiment {
         schema_version: ExperimentVersion,
         name: p.name.clone(),
-        source: "experimental Docker/k6 capture (runner not validated in development environment)"
-            .into(),
+        source: "experimental Docker/k6 capture; host/generator utilization unavailable".into(),
         workload: format!(
             "GET {} · {} requests/s · {}s measured · {}s separate warmup",
             p.request_path, p.requests_per_second, p.duration_seconds, p.warmup_seconds
         ),
-        host: host.trim().into(),
+        host: crate::safe(&crate::privacy::Redactor::from_env().redact(host.trim()))
+            .chars()
+            .take(512)
+            .collect(),
         baseline,
         candidate,
         policy: p.policy.clone(),
@@ -452,6 +564,37 @@ pub async fn run(p: Plan, output: &Path) -> Result<Experiment> {
         trials: vec![],
     };
     let work = async {
+        let probe = format!("headroom-{id}-version");
+        ledger.containers.push(probe.clone());
+        ledger_write(&ledger_path, &ledger)?;
+        let version = docker(&[
+            "run",
+            "--rm",
+            "--pull=never",
+            "--platform",
+            ledger.platform.as_deref().unwrap(),
+            "--name",
+            &probe,
+            "--label",
+            &format!("dev.headroom.run={id}"),
+            "--network=none",
+            "--read-only",
+            "--cap-drop=ALL",
+            "--security-opt=no-new-privileges",
+            &checked.generator.id,
+            "version",
+        ])
+        .await?;
+        ensure!(
+            version.split_whitespace().nth(1) == Some(&format!("v{}", preflight::K6_VERSION)),
+            "Unsupported actual k6 version; expected {}",
+            preflight::K6_VERSION
+        );
+        let mut metadata = serde_json::to_value(&checked)?;
+        metadata["runId"] = json!(id);
+        crate::privacy::Redactor::from_env().redact_value(&mut metadata);
+        write_new(&metadata_path, &serde_json::to_vec_pretty(&metadata)?)?;
+        preflight::verify_daemon(&checked).await?;
         docker(&[
             "network",
             "create",
@@ -468,6 +611,7 @@ pub async fn run(p: Plan, output: &Path) -> Result<Experiment> {
                     [Variant::Candidate, Variant::Baseline]
                 };
                 for variant in order {
+                    preflight::verify_daemon(&checked).await?;
                     eprintln!(
                         "  {} MiB / {} CPU · {variant} · repetition {repetition}",
                         b.memory_mi_b, b.cpu

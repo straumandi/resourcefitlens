@@ -1,23 +1,71 @@
 #!/usr/bin/env node
 // Protocol double, not a Docker engine. Exercises orchestration and ownership, never performance.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-const args = process.argv.slice(2);
+const rawArgs = process.argv.slice(2);
+const endpoint = rawArgs[0] === '--host' ? rawArgs[1] : null;
+const args = endpoint ? rawArgs.slice(2) : rawArgs;
 const filename = process.env.RESOURCEFITLENS_FAKE_STATE;
 let state = existsSync(filename)
   ? JSON.parse(readFileSync(filename, 'utf8'))
   : { containers: {}, networks: {}, calls: [] };
 state.calls.push(args);
+(state.endpoints ||= []).push(endpoint);
 const flag = (k) => args[args.indexOf(k) + 1];
 const label = () => flag('--label')?.split('=').slice(1).join('=');
 const output = (v) => process.stdout.write(typeof v === 'string' ? v : JSON.stringify(v));
-if (args[0] === 'image') {
-  output(
-    args.includes('--format')
-      ? `sha256:${args.includes('resourcefitlens-fixture:candidate') ? 'b' : 'a'}`
-      : '[]',
-  );
+const fail = process.env.RESOURCEFITLENS_FAKE_PREFLIGHT;
+const ids = {
+  baseline: 'sha256:' + 'a'.repeat(64),
+  candidate: 'sha256:' + 'b'.repeat(64),
+  generator: 'sha256:' + 'c'.repeat(64),
+};
+if (args[0] === 'context') {
+  if (args[1] === 'show') output('fake-local');
+  else
+    output({
+      Name: 'fake-local',
+      Endpoints: {
+        docker: { Host: fail === 'remote' ? 'ssh://example' : 'unix:///fake/docker.sock' },
+      },
+    });
+} else if (args[0] === 'image') {
+  if (fail === 'missing-image') {
+    writeFileSync(filename, JSON.stringify(state));
+    process.exit(1);
+  }
+  const id = args[2].includes('grafana/k6')
+    ? ids.generator
+    : args[2].includes('candidate')
+      ? ids.candidate
+      : ids.baseline;
+  output({
+    Id: id,
+    RepoDigests: [],
+    Os: 'linux',
+    Architecture: fail === 'wrong-arch' ? 'amd64' : 'arm64',
+  });
+} else if (args[0] === 'version') {
+  output({ Version: '29.8.2', ApiVersion: fail === 'api' ? '1.99' : '1.56' });
 } else if (args[0] === 'info') {
-  output('Fake engine for lifecycle tests only');
+  output({
+    ID:
+      fail === 'daemon-change' && state.calls.some((a) => a[0] === 'network')
+        ? 'changed'
+        : 'fake-daemon',
+    OSType: 'linux',
+    Architecture: 'aarch64',
+    OperatingSystem: 'Protocol double (not measurement)',
+    KernelVersion: 'fake',
+    CgroupVersion: fail === 'cgroup' ? '' : '2',
+    CgroupDriver: 'cgroupfs',
+    NCPU: 4,
+    MemTotal: fail === 'capacity' ? 256 * 1024 * 1024 : 8 * 1024 * 1024 * 1024,
+    MemoryLimit: fail !== 'memory',
+    SwapLimit: fail !== 'swap',
+    CpuCfsQuota: fail !== 'cpu',
+    CpuCfsPeriod: true,
+    SecurityOptions: [],
+  });
 } else if (args[0] === 'network') {
   if (args[1] === 'create') {
     state.networks[args.at(-1)] = label();
@@ -38,7 +86,12 @@ if (args[0] === 'image') {
 } else if (args[0] === 'create') {
   state.containers[flag('--name')] = {
     Config: { Labels: { 'dev.headroom.run': label() } },
-    HostConfig: { Memory: Number(flag('--memory')), NanoCpus: Number(flag('--cpus')) * 1e9 },
+    HostConfig: {
+      Memory: Number(flag('--memory')),
+      MemorySwap: Number(flag('--memory-swap')),
+      NanoCpus: Number(flag('--cpus')) * 1e9,
+    },
+    Image: args.at(-1),
     State: { OOMKilled: false, ExitCode: 0, Running: true },
   };
   output('fake-container');
@@ -56,6 +109,8 @@ if (args[0] === 'image') {
   output('removed');
 } else if (args[0] === 'ps') {
   output(Object.keys(state.containers).join('\n'));
+} else if (args[0] === 'run' && args.at(-1) === 'version') {
+  output(fail === 'k6-version' ? 'k6 v9.0.0' : 'k6 v1.0.0 (fake)');
 } else if (args[0] === 'run') {
   state.containers[flag('--name')] = {
     Config: { Labels: { 'dev.headroom.run': label() } },
