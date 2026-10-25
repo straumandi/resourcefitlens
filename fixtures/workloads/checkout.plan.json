@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "name": "Checkout workload (user k6 script)",
+  "baseline": "resourcefitlens-fixture:baseline",
+  "candidate": "resourcefitlens-fixture:candidate",
+  "port": 3000,
+  "healthPath": "/health",
+  "workload": { "script": "checkout.js" },
+  "budgets": [{ "id": "128-1", "memoryMiB": 128, "cpu": 1.0 }],
+  "policy": { "minValidTrials": 3, "allowedFailures": 0, "p95MaxMs": 300, "errorRateMax": 0.01 },
+  "repetitions": 3,
+  "warmupSeconds": 2,
+  "durationSeconds": 10,
+  "requestsPerSecond": 5
+}

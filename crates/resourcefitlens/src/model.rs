@@ -205,6 +205,40 @@ pub struct Experiment {
     pub budgets: Vec<Budget>,
     #[schemars(length(max = 1440))]
     pub trials: Vec<Trial>,
+    /// What the load generator ran. Absent in bundles written before workload identities.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workload_identity: Option<WorkloadIdentity>,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum WorkloadKind {
+    Builtin,
+    Script,
+}
+/// Identity and configuration of the k6 workload, recorded in every run.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WorkloadIdentity {
+    pub kind: WorkloadKind,
+    #[schemars(length(max = 1024))]
+    pub name: String,
+    #[schemars(length(min = 64, max = 64))]
+    pub sha256: Option<String>,
+    #[schemars(range(max = 65536))]
+    pub bytes: Option<u64>,
+    /// Immutable generator image ID.
+    #[schemars(length(max = 256))]
+    pub generator: String,
+    #[schemars(length(max = 32))]
+    pub k6_version: String,
+    #[schemars(range(min = 1, max = 200))]
+    pub iterations_per_second: u32,
+    #[schemars(range(min = 1, max = 120))]
+    pub measured_seconds: u64,
+    #[schemars(range(max = 30))]
+    pub warmup_seconds: u64,
+    #[schemars(length(max = 1024))]
+    pub phases: String,
 }
 // Serde cannot deny unknown fields through `flatten`; the schema still closes the object.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]

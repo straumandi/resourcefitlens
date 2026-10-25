@@ -13,6 +13,11 @@ export type Completion = ("complete" | "cancelled" | "failed")
  */
 export type Variant = ("baseline" | "candidate")
 /**
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "WorkloadKind".
+ */
+export type WorkloadKind = ("builtin" | "script")
+/**
  * One version at one budget after applying the repetition policy.
  * 
  * This interface was referenced by `ApiContract`'s JSON-Schema
@@ -84,6 +89,10 @@ source: string
  */
 trials: Trial[]
 workload: string
+/**
+ * What the load generator ran. Absent in bundles written before workload identities.
+ */
+workloadIdentity?: (WorkloadIdentity | null)
 }
 /**
  * This interface was referenced by `ApiContract`'s JSON-Schema
@@ -157,6 +166,27 @@ samples: number
 source: string
 throttledPeriods?: (number | null)
 throttledSeconds?: (number | null)
+}
+/**
+ * Identity and configuration of the k6 workload, recorded in every run.
+ * 
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "WorkloadIdentity".
+ */
+export interface WorkloadIdentity {
+bytes?: (number | null)
+/**
+ * Immutable generator image ID.
+ */
+generator: string
+iterationsPerSecond: number
+k6Version: string
+kind: WorkloadKind
+measuredSeconds: number
+name: string
+phases: string
+sha256?: (string | null)
+warmupSeconds: number
 }
 /**
  * This interface was referenced by `ApiContract`'s JSON-Schema

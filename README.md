@@ -99,7 +99,7 @@ A resource-budget table leads to per-version repetitions, measured fields, valid
 
 ## Experimental Docker/k6 runner
 
-The opt-in runner accepts two **already local** images and a bounded built-in HTTP workload. It resolves images to immutable IDs, alternates baseline/candidate order, creates a labeled private network, enforces/inspects target limits, checks readiness, runs separate warmup and measured invocations, captures k6 summaries and final target state, and cleans only resources whose names and ownership labels match its ledger.
+The opt-in runner accepts two **already local** images and either a bounded built-in HTTP workload or your own k6 script under an explicit [workload contract](docs/WORKLOADS.md) (k6 built-in imports only, target injected as `__ENV.TARGET`, runner-owned rate/duration/summary, measured-only counters; preview its SHA-256 and risks with `plan`). It resolves images to immutable IDs, alternates baseline/candidate order, creates a labeled private network, enforces/inspects target limits, checks readiness, runs separate warmup and measured invocations, captures k6 summaries and final target state, and cleans only resources whose names and ownership labels match its ledger.
 
 ```sh
 # Review the plan, source, Docker context, and local images first.

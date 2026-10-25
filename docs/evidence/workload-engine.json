@@ -1,0 +1,44 @@
+{
+  "recordedAt": "2026-10-25T23:46:07.080Z",
+  "engine": {
+    "version": "29.8.2",
+    "os": "Docker Desktop",
+    "arch": "aarch64"
+  },
+  "scenarios": [
+    {
+      "scenario": "user-workload",
+      "workload": {
+        "kind": "script",
+        "name": "checkout.js",
+        "sha256": "a3c710bdb68d2ca4d2a1bc79a41a7d8f4ff583c1c309cbd1b560f944e2a0f466",
+        "bytes": 917,
+        "generator": "sha256:f21270290d702cbf0a7d6ba5d7ed100b63bcb233b558b885ed787547b3488279",
+        "k6Version": "1.0.0",
+        "iterationsPerSecond": 5,
+        "measuredSeconds": 4,
+        "warmupSeconds": 1,
+        "phases": "Readiness uses a built-in single-request probe. Warmup and measurement are separate k6 runs against the same target; only the measured run's scenario-tagged counters are recorded, so setup()/teardown() traffic and warmup are excluded."
+      },
+      "trials": [
+        {
+          "variant": "baseline",
+          "requests": 42,
+          "p95Ms": 1.8707332999999997,
+          "errorRate": 0
+        },
+        {
+          "variant": "candidate",
+          "requests": 40,
+          "p95Ms": 47.560400349999995,
+          "errorRate": 0
+        }
+      ]
+    },
+    {
+      "scenario": "broken-workload",
+      "exitCode": 2,
+      "error": "Docker command failed (exit 107): time=\"2026-10-25T23:46:06Z\" level=error msg=\"Error: broken workload\\n\\tat file:///-:21:7(21)\\n\" hint=\"script exception\"\n"
+    }
+  ]
+}

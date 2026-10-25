@@ -23,6 +23,9 @@ must be refreshed for each final release commit rather than copying old test cou
   Ctrl+C/SIGTERM cancellation that records the in-flight target's final state,
   label-discovered conservative cleanup with an exact residual inventory, and
   real-engine fault injection (`pnpm test:engine`). See [runner](RUNNER.md).
+- User-supplied k6 workloads (#8) under an explicit, validated contract with
+  plan-time identity/risk preview, measured-only counters and recorded workload
+  identity. See [workloads](WORKLOADS.md).
 - Measured-phase target and generator resource samples from the Docker Engine stats
   stream (sampled peak working set, CPU utilization, throttling) and a
   generator-saturation validity rule. See [resource evidence](RESOURCE_EVIDENCE.md).
@@ -42,7 +45,7 @@ validate calls/ownership, not performance or enforcement; illustrative values ar
 not measurements. Sampled peak working set and CPU/throttling are stats-stream
 samples, not exact application peaks or proof of enforcement.
 
-Full host/generator utilization, user-supplied workloads,
+Full host/generator utilization, stateful-target
 reset/support services, browser scheduling, broad OOM-under-load/host-noise coverage,
 an automated daemon-restart drill, Linux real-engine recovery runs and a complete
 launch-platform matrix remain

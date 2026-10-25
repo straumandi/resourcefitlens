@@ -4,7 +4,7 @@ This is an opt-in prototype behind `resourcefitlens run ... --trust`. **Full rel
 
 ## Supported preview path
 
-One HTTP target per trial, no supporting services, no host mounts, no supplied workload scripts, and no persisted application state. A bounded built-in k6 constant-arrival-rate workload sends GET requests to the target's private-network alias. The selected local Unix-socket context is inspected and pinned before execution; remote contexts and platform emulation are rejected. This is not a sandbox for hostile images.
+One HTTP target per trial, no supporting services, no host mounts, no persisted application state. Either the bounded built-in k6 constant-arrival-rate workload sends GET requests to the target's private-network alias. The selected local Unix-socket context is inspected and pinned before execution; remote contexts and platform emulation are rejected. This is not a sandbox for hostile images. or one user-supplied k6 script under the [workload contract](WORKLOADS.md).
 
 The runner requires locally available target images and the digest-pinned k6 1.0.0 image documented in [DOCKER_PREFLIGHT.md](DOCKER_PREFLIGHT.md). It never pulls. All images are resolved to immutable native-architecture identities before scheduling; actual k6 version is checked in a separate owned isolated probe. See that document for capability gates, bounded plan totals, metadata sidecars and the CLI/typed-client decision.
 
@@ -71,6 +71,6 @@ A target OOM before readiness is a setup failure, not a completed measured trial
 
 ## Release gates
 
-Validate actual CPU/memory enforcement, Docker Desktop/rootless behavior, warmup separation, OOM/manual-kill distinction, concurrent-host noise, saturation, cancellation, daemon loss, and recovery on controlled Linux runners. Do not promote the runner from experimental until those observations reproduce the intended fixture behavior. User-supplied k6 workloads, reset contracts, supporting services, stronger resource ledgers, and portable packaging remain later milestones.
+Validate actual CPU/memory enforcement, Docker Desktop/rootless behavior, warmup separation, OOM/manual-kill distinction, concurrent-host noise, saturation, cancellation, daemon loss, and recovery on controlled Linux runners. Do not promote the runner from experimental until those observations reproduce the intended fixture behavior. Reset contracts for stateful targets, supporting services, stronger resource ledgers, and portable packaging remain later milestones.
 
 Resource sampling during the measured phase, its units and validity rules are described in [RESOURCE_EVIDENCE.md](RESOURCE_EVIDENCE.md).

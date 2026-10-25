@@ -88,13 +88,24 @@ jobs:
           set -e
           test "$result" -le 1
           python3 tools/verify-engine.py
+      - name: Real engine user k6 workload
+        shell: bash
+        run: |
+          set +e
+          target/debug/resourcefitlens run fixtures/workloads/checkout.plan.json --output workload.json --trust
+          result=$?
+          set -e
+          test "$result" -le 1
+          python3 tools/verify-engine.py workload.json --script
       - name: Recover owned resources
         if: always()
         shell: bash
         run: |
-          if test -f experiment.owned.json; then
-            target/debug/resourcefitlens cleanup --ledger experiment.owned.json
-          fi
+          for ledger in experiment.owned.json workload.owned.json; do
+            if test -f "$ledger"; then
+              target/debug/resourcefitlens cleanup --ledger "$ledger"
+            fi
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -102,6 +113,8 @@ jobs:
           path: |
             experiment.json
             experiment.owned.json
+            workload.json
+            workload.owned.json
   quality-gate:
     if: always()
     needs: [check, security, engine]

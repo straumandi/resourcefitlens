@@ -302,6 +302,17 @@
         "workload": {
           "type": "string",
           "maxLength": 1024
+        },
+        "workloadIdentity": {
+          "description": "What the load generator ran. Absent in bundles written before workload identities.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkloadIdentity"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -754,6 +765,85 @@
         "pass",
         "regression",
         "inconclusive"
+      ]
+    },
+    "WorkloadIdentity": {
+      "description": "Identity and configuration of the k6 workload, recorded in every run.",
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "maximum": 65536,
+          "minimum": 0
+        },
+        "generator": {
+          "description": "Immutable generator image ID.",
+          "type": "string",
+          "maxLength": 256
+        },
+        "iterationsPerSecond": {
+          "type": "integer",
+          "format": "uint32",
+          "maximum": 200,
+          "minimum": 1
+        },
+        "k6Version": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "kind": {
+          "$ref": "#/$defs/WorkloadKind"
+        },
+        "measuredSeconds": {
+          "type": "integer",
+          "format": "uint64",
+          "maximum": 120,
+          "minimum": 1
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "phases": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64,
+          "minLength": 64
+        },
+        "warmupSeconds": {
+          "type": "integer",
+          "format": "uint64",
+          "maximum": 30,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name",
+        "generator",
+        "k6Version",
+        "iterationsPerSecond",
+        "measuredSeconds",
+        "warmupSeconds",
+        "phases"
+      ]
+    },
+    "WorkloadKind": {
+      "type": "string",
+      "enum": [
+        "builtin",
+        "script"
       ]
     }
   }

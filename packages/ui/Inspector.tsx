@@ -198,6 +198,32 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             <span>
               <small>WORKLOAD</small>
               {e.workload}
+              {e.workloadIdentity && (
+                <details className="workload-identity">
+                  <summary>Workload identity</summary>
+                  <dl>
+                    <dt>Kind</dt>
+                    <dd>
+                      {e.workloadIdentity.kind === 'script' ? 'User k6 script' : 'Built-in GET'}
+                    </dd>
+                    {e.workloadIdentity.sha256 && (
+                      <>
+                        <dt>Script SHA-256</dt>
+                        <dd>
+                          <code>{e.workloadIdentity.sha256}</code>
+                        </dd>
+                      </>
+                    )}
+                    <dt>Generator</dt>
+                    <dd>
+                      <code>{e.workloadIdentity.generator}</code> · k6{' '}
+                      {e.workloadIdentity.k6Version}
+                    </dd>
+                    <dt>Phases</dt>
+                    <dd>{e.workloadIdentity.phases}</dd>
+                  </dl>
+                </details>
+              )}
             </span>
           </div>
           <div>
