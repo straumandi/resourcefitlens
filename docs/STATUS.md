@@ -10,11 +10,20 @@ must be refreshed for each final release commit rather than copying old test cou
   plan validation and a local authenticated evidence inspector.
 - Generated browser types/validators from canonical Rust schemas; strict boundary
   validation, body/text limits, escaped exports and redacted runner diagnostics.
+- One engine verdict (`verdict.outcome`/`exitCode`/`summary`) drives CLI human
+  output, `--json`, exit codes and the UI; bundles record planned repetitions and
+  capture completion so partial or cancelled runs cannot pass. See
+  [outcome semantics](OUTCOMES.md) and [CI usage](CI.md).
 - Illustrative sample, per-budget/version/trial evidence, honest median-of-trial-p95,
   keyboard/tabs/search/export and both themes/mobile layouts.
 - Experimental trusted Docker/k6 built-in HTTP runner: local images, target IDs,
   readiness, separate warmup/measurement, inspected configured limits/final state,
   partial output and owned-resource ledger cleanup.
+- Measured-phase target and generator resource samples from the Docker Engine stats
+  stream (sampled peak working set, CPU utilization, throttling) and a
+  generator-saturation validity rule. See [resource evidence](RESOURCE_EVIDENCE.md).
+- Docker preflight and pinned endpoint/daemon identity checks; see
+  [preflight/identity evidence](DOCKER_PREFLIGHT.md).
 - Self-contained macOS arm64/Linux x64 archive tooling, inventories/checksums,
   extracted-install smoke, manual draft-release workflow and manual-only Pages.
 - [Compatibility/troubleshooting](COMPATIBILITY.md), contributor/support/conduct
@@ -23,13 +32,13 @@ must be refreshed for each final release commit rather than copying old test cou
 
 ## Evidence limits and pending work
 
-Main's successful Linux CI smoke is limited real-engine evidence. Protocol-double
-checks validate calls/ownership, not performance or enforcement; illustrative values
-are not measurements. Pending #7/PR #34 has a Desktop arm64/context/identity smoke,
-but that code is not installed by this main-based docs PR. Pending #16 owns outcome
-policy and CLI semantics; it is not silently incorporated here.
+Main's successful Linux CI smoke and the limited Docker Desktop arm64
+preflight/identity smoke are limited real-engine evidence. Protocol-double checks
+validate calls/ownership, not performance or enforcement; illustrative values are
+not measurements. Sampled peak working set and CPU/throttling are stats-stream
+samples, not exact application peaks or proof of enforcement.
 
-Peak memory, CPU/throttling, full host/generator utilization, user-supplied workloads,
+Full host/generator utilization, user-supplied workloads,
 reset/support services, browser scheduling, broad OOM-under-load/host-noise/daemon-loss/
 crash/cancellation recovery coverage and a complete launch-platform matrix remain
 release work. Rootless/Desktop variants and other versions require real evidence.

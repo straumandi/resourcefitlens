@@ -1,0 +1,39 @@
+{
+  "limits": "CPU quotas, not dedicated cores. Experimental built-in HTTP workload; no external services or scripts.",
+  "plan": {
+    "baseline": "resourcefitlens-issue7:baseline",
+    "budgets": [
+      {
+        "cpu": 1.0,
+        "id": "128-1",
+        "memoryMiB": 128
+      }
+    ],
+    "candidate": "resourcefitlens-issue7:candidate",
+    "durationSeconds": 2,
+    "healthPath": "/health",
+    "name": "Issue 7 Docker Desktop identity smoke",
+    "policy": {
+      "allowedFailures": 0,
+      "errorRateMax": 0.01,
+      "minValidTrials": 3,
+      "p95MaxMs": 1500.0
+    },
+    "port": 3000,
+    "repetitions": 3,
+    "requestPath": "/work",
+    "requestsPerSecond": 10,
+    "schemaVersion": 1,
+    "warmupSeconds": 1
+  },
+  "status": "validated (no Docker operations)",
+  "totalTrials": 6,
+  "work": {
+    "measuredSeconds": 12,
+    "note": "Sequential trials; readiness probes and Docker/setup/cleanup time are additional. CPU quotas are not dedicated cores.",
+    "readinessAttemptsMax": 30,
+    "scheduledRequests": 180,
+    "totalTrials": 6,
+    "warmupSeconds": 6
+  }
+}

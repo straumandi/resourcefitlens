@@ -73,6 +73,10 @@ labelled_enum!(
     }
 );
 labelled_enum!(
+    /// How the capture ended. Only a complete run can produce a passing verdict.
+    Completion { Complete => "complete", Cancelled => "cancelled", Failed => "failed" }
+);
+labelled_enum!(
     /// One version at one budget after applying the repetition policy.
     GroupOutcome { Pass => "pass", Fail => "fail", Inconclusive => "inconclusive" }
 );
@@ -85,6 +89,10 @@ labelled_enum!(
         BothFail => "both_fail",
         Inconclusive => "inconclusive",
     }
+);
+labelled_enum!(
+    /// The whole report, as the CLI exit code and CI see it.
+    VerdictOutcome { Pass => "pass", Regression => "regression", Inconclusive => "inconclusive" }
 );
 
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
@@ -134,6 +142,43 @@ pub struct Trial {
     pub error: Option<String>,
     #[schemars(length(max = EVIDENCE_MAX))]
     pub evidence: String,
+    /// Target container observations during the measured phase only.
+    #[serde(default)]
+    pub target_resources: Option<ResourceSamples>,
+    /// Load-generator container observations during the measured phase only.
+    #[serde(default)]
+    pub generator_resources: Option<ResourceSamples>,
+}
+/// Sampled container resources for one phase. The peak is the largest sampled working set
+/// (about one sample per second), not an exact application peak; short spikes can be missed.
+/// CPU values are deltas between the first and last sample.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ResourceSamples {
+    #[schemars(length(max = 64))]
+    pub source: String,
+    #[schemars(length(max = 32))]
+    pub phase: String,
+    #[schemars(range(max = 4000))]
+    pub samples: usize,
+    /// Docker's timestamps of the first and last sample (RFC 3339).
+    #[schemars(length(max = 64))]
+    pub first_read: Option<String>,
+    #[schemars(length(max = 64))]
+    pub last_read: Option<String>,
+    #[schemars(range(min = 0))]
+    pub peak_working_set_mi_b: Option<f64>,
+    #[schemars(range(min = 0))]
+    pub cpu_seconds: Option<f64>,
+    /// Share of the container's CPU quota, or of all host CPUs when it has none.
+    #[schemars(range(min = 0))]
+    pub cpu_utilization: Option<f64>,
+    #[schemars(range(max = 9_007_199_254_740_991_u64))]
+    pub periods: Option<u64>,
+    #[schemars(range(max = 9_007_199_254_740_991_u64))]
+    pub throttled_periods: Option<u64>,
+    #[schemars(range(min = 0))]
+    pub throttled_seconds: Option<f64>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -152,6 +197,10 @@ pub struct Experiment {
     #[schemars(length(max = TEXT_MAX))]
     pub candidate: String,
     pub policy: Policy,
+    /// Repetitions per variant and budget the capture set out to record.
+    #[schemars(range(min = 1, max = 30))]
+    pub planned_repetitions: usize,
+    pub completion: Completion,
     #[schemars(length(min = 1, max = 24))]
     pub budgets: Vec<Budget>,
     #[schemars(length(max = 1440))]
@@ -172,6 +221,10 @@ pub struct EvaluatedTrial {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Group {
     pub outcome: GroupOutcome,
+    /// Why the repetition policy produced this outcome.
+    pub reason: String,
+    pub planned_trials: usize,
+    pub recorded_trials: usize,
     pub valid_trials: usize,
     pub failed_trials: usize,
     pub median_trial_p95_ms: Option<f64>,
@@ -197,8 +250,25 @@ pub struct Report {
     pub experiment: Experiment,
     #[schemars(length(max = 24))]
     pub cells: Vec<Cell>,
+    pub verdict: Verdict,
     #[schemars(length(max = 16))]
     pub warnings: Vec<String>,
+}
+/// One decision for the whole report. The CLI exit code, `--json` and the UI summary all read
+/// it, so they cannot disagree.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Verdict {
+    pub outcome: VerdictOutcome,
+    /// 0 pass, 1 regression, 2 inconclusive. Inconclusive wins over regression.
+    #[schemars(range(max = 2))]
+    pub exit_code: u8,
+    pub summary: String,
+    pub regressions: usize,
+    pub improved: usize,
+    pub stable: usize,
+    pub both_fail: usize,
+    pub inconclusive: usize,
 }
 /// Contract bounds in UTF-16 code units, the unit the generated browser validators measure.
 /// The schema annotations above use the same constants; `analyze` enforces them in Rust.
@@ -335,7 +405,8 @@ fn evaluate(t: &Trial, p: &Policy) -> EvaluatedTrial {
         valid,
     }
 }
-fn group(trials: Vec<EvaluatedTrial>, p: &Policy) -> Group {
+fn group(trials: Vec<EvaluatedTrial>, p: &Policy, planned: usize) -> Group {
+    let recorded_trials = trials.len();
     let valid_trials = trials.iter().filter(|t| t.valid).count();
     let failed_trials = trials
         .iter()
@@ -350,21 +421,116 @@ fn group(trials: Vec<EvaluatedTrial>, p: &Policy) -> Group {
     let median_trial_p95_ms = if p95.is_empty() {
         None
     } else {
-        Some((p95[(p95.len() - 1) / 2] + p95[p95.len() / 2]) / 2.)
+        let lo = p95[(p95.len() - 1) / 2];
+        let hi = p95[p95.len() / 2];
+        Some(lo + (hi - lo) / 2.)
     };
-    let outcome = if valid_trials < p.min_valid_trials {
-        GroupOutcome::Inconclusive
+    // An incomplete group stays inconclusive even when its recorded trials already decide it:
+    // a partial run must neither pass silently nor attribute a regression.
+    let (outcome, reason) = if recorded_trials < planned {
+        (
+            GroupOutcome::Inconclusive,
+            format!(
+                "Only {recorded_trials} of {planned} planned repetitions were recorded. An incomplete run is not decided."
+            ),
+        )
+    } else if valid_trials < p.min_valid_trials {
+        (
+            GroupOutcome::Inconclusive,
+            format!(
+                "{valid_trials} of {recorded_trials} trials are valid; the policy needs {}. Invalid and inconclusive trials do not count.",
+                p.min_valid_trials
+            ),
+        )
     } else if failed_trials > p.allowed_failures {
-        GroupOutcome::Fail
+        (
+            GroupOutcome::Fail,
+            format!(
+                "{failed_trials} of {valid_trials} valid trials failed; the policy allows {}.",
+                p.allowed_failures
+            ),
+        )
     } else {
-        GroupOutcome::Pass
+        (
+            GroupOutcome::Pass,
+            format!(
+                "{valid_trials} valid trials with {failed_trials} failed; the policy allows {}.",
+                p.allowed_failures
+            ),
+        )
     };
     Group {
         outcome,
+        reason,
+        planned_trials: planned,
+        recorded_trials,
         valid_trials,
         failed_trials,
         median_trial_p95_ms,
         trials,
+    }
+}
+fn verdict(cells: &[Cell], completion: Completion) -> Verdict {
+    let count = |o: CellOutcome| cells.iter().filter(|c| c.outcome == o).count();
+    let (regressions, inconclusive) = (
+        count(CellOutcome::Regression),
+        count(CellOutcome::Inconclusive),
+    );
+    let total = cells.len();
+    let also = if regressions > 0 {
+        format!(" {regressions} budget(s) also regress.")
+    } else {
+        String::new()
+    };
+    let (outcome, summary) = match completion {
+        Completion::Cancelled => (
+            VerdictOutcome::Inconclusive,
+            format!("The run was cancelled before it finished, so it cannot pass.{also}"),
+        ),
+        Completion::Failed => (
+            VerdictOutcome::Inconclusive,
+            format!(
+                "The run stopped after a setup or collection failure, so it cannot pass.{also}"
+            ),
+        ),
+        Completion::Complete if inconclusive > 0 => (
+            VerdictOutcome::Inconclusive,
+            format!(
+                "{inconclusive} of {total} budgets lack the valid evidence the policy requires.{also}"
+            ),
+        ),
+        Completion::Complete if regressions > 0 => (
+            VerdictOutcome::Regression,
+            format!(
+                "{regressions} of {total} budgets regress: the baseline passed and the candidate failed."
+            ),
+        ),
+        Completion::Complete => {
+            let both = count(CellOutcome::BothFail);
+            let note = if both > 0 {
+                format!(" {both} budget(s) fail for both versions, which is not a new regression.")
+            } else {
+                String::new()
+            };
+            (
+                VerdictOutcome::Pass,
+                format!("No tested budget regressed under the configured policy.{note}"),
+            )
+        }
+    };
+    Verdict {
+        outcome,
+        exit_code: match outcome {
+            VerdictOutcome::Pass => 0,
+            VerdictOutcome::Regression => 1,
+            VerdictOutcome::Inconclusive => 2,
+        },
+        summary,
+        regressions,
+        improved: count(CellOutcome::Improved),
+        stable: count(CellOutcome::Stable),
+        both_fail: count(CellOutcome::BothFail),
+        inconclusive,
     }
 }
 pub fn analyze(value: Value) -> Result<Report> {
@@ -373,6 +539,16 @@ pub fn analyze(value: Value) -> Result<Report> {
     validate_policy(&e.policy)?;
     validate_budgets(&e.budgets)?;
     ensure!(e.trials.len() <= 1440, "Too many trials");
+    ensure!(
+        (1..=30).contains(&e.planned_repetitions),
+        "Planned repetitions must be 1–30"
+    );
+    ensure!(
+        e.policy.min_valid_trials <= e.planned_repetitions,
+        "The policy requires {} valid trials but only {} repetitions were planned",
+        e.policy.min_valid_trials,
+        e.planned_repetitions
+    );
     let mut identities = BTreeSet::new();
     for t in &e.trials {
         ensure!(
@@ -384,9 +560,43 @@ pub fn analyze(value: Value) -> Result<Report> {
             "Unknown budget or invalid repetition"
         );
         ensure!(
+            t.repetition <= e.planned_repetitions,
+            "Trial repetition {} exceeds the {} planned repetitions",
+            t.repetition,
+            e.planned_repetitions
+        );
+        ensure!(
             identities.insert((&t.variant, &t.budget_id, t.repetition)),
             "Duplicate variant/budget/repetition"
         );
+        for r in [&t.target_resources, &t.generator_resources]
+            .into_iter()
+            .flatten()
+        {
+            ensure!(
+                r.samples <= 4000
+                    && utf16_len(&r.source) <= 64
+                    && utf16_len(&r.phase) <= 32
+                    && [&r.first_read, &r.last_read]
+                        .into_iter()
+                        .flatten()
+                        .all(|s| utf16_len(s) <= 64)
+                    && [
+                        r.peak_working_set_mi_b,
+                        r.cpu_seconds,
+                        r.cpu_utilization,
+                        r.throttled_seconds
+                    ]
+                    .into_iter()
+                    .flatten()
+                    .all(|v| v.is_finite() && v >= 0.)
+                    && [r.periods, r.throttled_periods]
+                        .into_iter()
+                        .flatten()
+                        .all(|n| n <= 9_007_199_254_740_991),
+                "Resource samples must be bounded, finite and non-negative"
+            );
+        }
         ensure!(
             t.p95_ms.is_none_or(|v| v.is_finite() && v >= 0.)
                 && t.peak_memory_mi_b.is_none_or(|v| v.is_finite() && v >= 0.)
@@ -395,7 +605,7 @@ pub fn analyze(value: Value) -> Result<Report> {
             "Metrics must be finite and in range"
         );
     }
-    let cells=e.budgets.iter().map(|budget|{let for_variant=|v:Variant|group(e.trials.iter().filter(|t|t.budget_id==budget.id&&t.variant==v).map(|t|evaluate(t,&e.policy)).collect(),&e.policy);let baseline=for_variant(Variant::Baseline);let candidate=for_variant(Variant::Candidate);let(outcome,title,explanation)=match(baseline.outcome,candidate.outcome){
+    let cells: Vec<Cell>=e.budgets.iter().map(|budget|{let for_variant=|v:Variant|group(e.trials.iter().filter(|t|t.budget_id==budget.id&&t.variant==v).map(|t|evaluate(t,&e.policy)).collect(),&e.policy,e.planned_repetitions);let baseline=for_variant(Variant::Baseline);let candidate=for_variant(Variant::Candidate);let(outcome,title,explanation)=match(baseline.outcome,candidate.outcome){
  (GroupOutcome::Pass,GroupOutcome::Fail)=>(CellOutcome::Regression,"The candidate fails this tested budget.","The baseline passed the declared repetition policy; the candidate did not. Inspect individual trials and termination evidence before changing deployment limits."),
  (GroupOutcome::Fail,GroupOutcome::Pass)=>(CellOutcome::Improved,"The candidate passes where the baseline failed.","Only the candidate passed the declared policy at this tested budget and workload."),
  (GroupOutcome::Pass,GroupOutcome::Pass)=>(CellOutcome::Stable,"Both versions pass this tested budget.","Both met the configured policy. This does not prove statistical equivalence or production capacity."),
@@ -405,11 +615,13 @@ pub fn analyze(value: Value) -> Result<Report> {
     if e.source.contains("illustrative") {
         warnings.insert(0,"Illustrative sample, not benchmark measurements. No Docker experiment was run to create this sample.".into());
     }
+    let verdict = verdict(&cells, e.completion);
     Ok(Report {
         schema_version: ReportVersion,
         product: "ResourceFitLens".into(),
         experiment: e,
         cells,
+        verdict,
         warnings,
     })
 }
@@ -439,6 +651,8 @@ mod tests {
             generator_healthy: Some(true),
             error: None,
             evidence: "fixture".into(),
+            target_resources: None,
+            generator_resources: None,
         }
     }
     #[test]
@@ -478,14 +692,38 @@ mod tests {
                 evaluate(&t, &p)
             })
             .collect();
-        assert_eq!(group(ts, &p).median_trial_p95_ms, Some(20.));
+        assert_eq!(group(ts, &p, 3).median_trial_p95_ms, Some(20.));
+    }
+    #[test]
+    fn large_finite_latencies_keep_finite_even_and_odd_medians() {
+        let mut policy = p();
+        policy.p95_max_ms = 1.7e308;
+        for values in [
+            vec![1e308],
+            vec![1e308, 1.6e308],
+            vec![1e308, 1e308, 1.6e308],
+        ] {
+            let mut trial = t();
+            let trials = values
+                .iter()
+                .map(|value| {
+                    trial.p95_ms = Some(*value);
+                    evaluate(&trial, &policy)
+                })
+                .collect();
+            let median = group(trials, &policy, values.len())
+                .median_trial_p95_ms
+                .unwrap();
+            assert!(median.is_finite());
+            assert_eq!(median, if values.len() == 2 { 1.3e308 } else { 1e308 });
+        }
     }
     #[test]
     fn min_valid_trials_is_enforced() {
         let mut p = p();
         p.min_valid_trials = 3;
         assert_eq!(
-            group(vec![evaluate(&t(), &p)], &p).outcome,
+            group(vec![evaluate(&t(), &p)], &p, 1).outcome,
             GroupOutcome::Inconclusive
         );
     }
@@ -579,6 +817,277 @@ mod tests {
         let trial = &schema["$defs"]["Trial"]["properties"];
         assert_eq!(trial["evidence"]["maxLength"], EVIDENCE_MAX);
         assert_eq!(trial["error"]["maxLength"], ERROR_MAX);
+    }
+    /// One budget, `planned` repetitions; `trials` lists (variant, repetition, p95) and the
+    /// remaining fields are a healthy measured trial.
+    fn experiment(
+        planned: usize,
+        min: usize,
+        allowed: usize,
+        trials: &[(Variant, usize, f64)],
+    ) -> Value {
+        let mut e: Experiment = serde_json::from_value(fixture()).unwrap();
+        e.planned_repetitions = planned;
+        e.policy.min_valid_trials = min;
+        e.policy.allowed_failures = allowed;
+        e.budgets.truncate(1);
+        let budget = e.budgets[0].id.clone();
+        e.trials = trials
+            .iter()
+            .map(|&(variant, repetition, p95)| Trial {
+                variant,
+                budget_id: budget.clone(),
+                repetition,
+                p95_ms: Some(p95),
+                ..t()
+            })
+            .collect();
+        serde_json::to_value(e).unwrap()
+    }
+    fn both(reps: usize, baseline: f64, candidate: f64) -> Vec<(Variant, usize, f64)> {
+        (1..=reps)
+            .flat_map(|r| {
+                [
+                    (Variant::Baseline, r, baseline),
+                    (Variant::Candidate, r, candidate),
+                ]
+            })
+            .collect()
+    }
+    #[test]
+    fn a_partial_run_cannot_pass_or_regress() {
+        // Five planned, three recorded: enough for the policy, but the run is incomplete.
+        let r = analyze(experiment(5, 3, 0, &both(3, 50., 50.))).unwrap();
+        let cell = &r.cells[0];
+        assert_eq!(cell.baseline.outcome, GroupOutcome::Inconclusive);
+        assert!(
+            cell.baseline.reason.contains("3 of 5 planned"),
+            "{}",
+            cell.baseline.reason
+        );
+        assert_eq!(cell.outcome, CellOutcome::Inconclusive);
+        assert_eq!(
+            (r.verdict.outcome, r.verdict.exit_code),
+            (VerdictOutcome::Inconclusive, 2)
+        );
+        // Already-failing candidate trials still do not attribute a regression.
+        let failing = analyze(experiment(5, 3, 0, &both(3, 50., 900.))).unwrap();
+        assert_eq!(failing.cells[0].outcome, CellOutcome::Inconclusive);
+        assert_eq!(failing.verdict.regressions, 0);
+    }
+    #[test]
+    fn a_cancelled_or_failed_capture_is_never_a_pass() {
+        for completion in [Completion::Cancelled, Completion::Failed] {
+            let mut value = experiment(3, 3, 0, &both(3, 50., 50.));
+            value["completion"] = serde_json::to_value(completion).unwrap();
+            let r = analyze(value).unwrap();
+            assert_eq!(
+                r.cells[0].outcome,
+                CellOutcome::Stable,
+                "cells keep their evidence"
+            );
+            assert_eq!(r.verdict.outcome, VerdictOutcome::Inconclusive);
+            assert_eq!(r.verdict.exit_code, 2);
+        }
+        let mut unknown = experiment(3, 3, 0, &both(3, 50., 50.));
+        unknown["completion"] = "partial".into();
+        assert!(analyze(unknown).is_err());
+    }
+    #[test]
+    fn thresholds_are_inclusive_and_strictly_exceeded_to_fail() {
+        let p = p();
+        let mut at = t();
+        at.p95_ms = Some(p.p95_max_ms);
+        at.error_rate = Some(p.error_rate_max);
+        assert_eq!(evaluate(&at, &p).outcome, TrialOutcome::Pass);
+        let mut over = at.clone();
+        over.p95_ms = Some(p.p95_max_ms + 0.001);
+        assert_eq!(evaluate(&over, &p).outcome, TrialOutcome::ThresholdFailed);
+        let mut errors = at;
+        errors.error_rate = Some(p.error_rate_max + 0.0001);
+        assert_eq!(evaluate(&errors, &p).outcome, TrialOutcome::ThresholdFailed);
+    }
+    #[test]
+    fn allowed_failures_and_minimum_valid_trials_are_exact_boundaries() {
+        // 3 planned, 1 allowed failure: one failing repetition passes, two fail the group.
+        let one = [
+            (Variant::Candidate, 1, 900.),
+            (Variant::Candidate, 2, 50.),
+            (Variant::Candidate, 3, 50.),
+        ];
+        let mut trials: Vec<_> = (1..=3).map(|r| (Variant::Baseline, r, 50.)).collect();
+        trials.extend(one);
+        let pass = analyze(experiment(3, 3, 1, &trials)).unwrap();
+        assert_eq!(pass.cells[0].candidate.outcome, GroupOutcome::Pass);
+        assert_eq!(pass.cells[0].candidate.failed_trials, 1);
+        trials[4].2 = 900.;
+        let fail = analyze(experiment(3, 3, 1, &trials)).unwrap();
+        assert_eq!(fail.cells[0].candidate.outcome, GroupOutcome::Fail);
+        assert_eq!(fail.cells[0].outcome, CellOutcome::Regression);
+        assert_eq!(
+            (fail.verdict.outcome, fail.verdict.exit_code),
+            (VerdictOutcome::Regression, 1)
+        );
+        // Exactly the minimum of valid trials decides; one invalid trial below it does not.
+        let mut short = experiment(3, 3, 0, &both(3, 50., 50.));
+        short["trials"][1]["requests"] = 0.into();
+        let r = analyze(short).unwrap();
+        assert_eq!(r.cells[0].candidate.outcome, GroupOutcome::Inconclusive);
+        assert!(
+            r.cells[0]
+                .candidate
+                .reason
+                .contains("2 of 3 trials are valid")
+        );
+    }
+    #[test]
+    fn empty_zero_request_and_missing_metric_trials_never_count() {
+        let mut empty = experiment(1, 1, 0, &[(Variant::Baseline, 1, 50.)]);
+        assert_eq!(
+            analyze(empty.clone()).unwrap().cells[0]
+                .candidate
+                .recorded_trials,
+            0
+        );
+        assert_eq!(analyze(empty.clone()).unwrap().verdict.exit_code, 2);
+        empty["trials"] = serde_json::json!([]);
+        assert_eq!(analyze(empty).unwrap().verdict.inconclusive, 1);
+        let mut zero = experiment(1, 1, 0, &both(1, 50., 50.));
+        zero["trials"][1]["requests"] = 0.into();
+        zero["trials"][1]["p95Ms"] = Value::Null;
+        let r = analyze(zero).unwrap();
+        assert_eq!(
+            r.cells[0].candidate.trials[0].outcome,
+            TrialOutcome::Inconclusive
+        );
+        assert_eq!(r.cells[0].candidate.median_trial_p95_ms, None);
+    }
+    #[test]
+    fn duplicate_out_of_plan_and_unsatisfiable_inputs_are_rejected() {
+        let mut duplicate = experiment(3, 1, 0, &both(1, 50., 50.));
+        let copy = duplicate["trials"][0].clone();
+        duplicate["trials"].as_array_mut().unwrap().push(copy);
+        assert!(
+            analyze(duplicate)
+                .unwrap_err()
+                .to_string()
+                .contains("Duplicate")
+        );
+        let beyond = experiment(2, 1, 0, &[(Variant::Baseline, 3, 50.)]);
+        assert!(
+            analyze(beyond)
+                .unwrap_err()
+                .to_string()
+                .contains("exceeds the 2 planned")
+        );
+        let unsatisfiable = experiment(2, 3, 0, &[]);
+        assert!(
+            analyze(unsatisfiable)
+                .unwrap_err()
+                .to_string()
+                .contains("only 2 repetitions")
+        );
+        let mut missing = experiment(1, 1, 0, &[]);
+        missing
+            .as_object_mut()
+            .unwrap()
+            .remove("plannedRepetitions");
+        assert!(analyze(missing).is_err());
+        // JSON numbers beyond f64 cannot become infinite metrics.
+        let text = experiment(1, 1, 0, &both(1, 50., 50.))
+            .to_string()
+            .replacen("\"p95Ms\":50.0", "\"p95Ms\":1e999", 1);
+        assert!(serde_json::from_str::<Value>(&text).is_err());
+    }
+    #[test]
+    fn inconclusive_wins_over_regression_and_both_fail_is_not_new() {
+        let mut e: Experiment = serde_json::from_value(fixture()).unwrap();
+        e.budgets.truncate(2);
+        let (a, b) = (e.budgets[0].id.clone(), e.budgets[1].id.clone());
+        e.policy.min_valid_trials = 1;
+        e.planned_repetitions = 1;
+        let trial = |variant, budget: &str, p95| Trial {
+            variant,
+            budget_id: budget.into(),
+            p95_ms: Some(p95),
+            ..t()
+        };
+        e.trials = vec![
+            trial(Variant::Baseline, &a, 50.),
+            trial(Variant::Candidate, &a, 900.),
+            trial(Variant::Baseline, &b, 50.),
+        ];
+        let r = analyze(serde_json::to_value(&e).unwrap()).unwrap();
+        assert_eq!((r.verdict.regressions, r.verdict.inconclusive), (1, 1));
+        assert_eq!(
+            (r.verdict.outcome, r.verdict.exit_code),
+            (VerdictOutcome::Inconclusive, 2)
+        );
+        assert!(r.verdict.summary.contains("also regress"));
+        e.trials = vec![
+            trial(Variant::Baseline, &a, 900.),
+            trial(Variant::Candidate, &a, 900.),
+            trial(Variant::Baseline, &b, 50.),
+            trial(Variant::Candidate, &b, 50.),
+        ];
+        let r = analyze(serde_json::to_value(&e).unwrap()).unwrap();
+        assert_eq!(r.cells[0].outcome, CellOutcome::BothFail);
+        assert_eq!(
+            (r.verdict.outcome, r.verdict.exit_code),
+            (VerdictOutcome::Pass, 0)
+        );
+        assert!(r.verdict.summary.contains("not a new regression"));
+    }
+    proptest::proptest! {
+        // Whatever the trial outcomes, the verdict agrees with the cells and a regression
+        // needs two complete groups that each satisfy the minimum of valid trials.
+        #[test]
+        fn verdicts_follow_the_cells(
+            planned in 1usize..5,
+            min_offset in 0usize..4,
+            allowed in 0usize..3,
+            outcomes in proptest::collection::vec((0u8..4, proptest::bool::ANY), 0..10),
+        ) {
+            let min = planned.saturating_sub(min_offset).max(1);
+            let allowed = allowed.min(min - 1);
+            let (mut trials, mut kinds) = (Vec::new(), Vec::new());
+            for (i, &(kind, candidate)) in outcomes.iter().enumerate() {
+                let variant = if candidate { Variant::Candidate } else { Variant::Baseline };
+                let repetition = i / 2 + 1;
+                if repetition > planned
+                    || trials.iter().any(|&(v, r, _)| v == variant && r == repetition)
+                {
+                    continue;
+                }
+                trials.push((variant, repetition, [50., 900., 50., 50.][kind as usize]));
+                kinds.push(kind);
+            }
+            let mut value = experiment(planned, min, allowed, &trials);
+            for (i, kind) in kinds.into_iter().enumerate() {
+                // 0 pass, 1 threshold failure, 2 unverified limits, 3 OOM.
+                if kind == 2 {
+                    value["trials"][i]["limitsVerified"] = false.into();
+                }
+                if kind == 3 {
+                    value["trials"][i]["oomKilled"] = true.into();
+                }
+            }
+            let r = analyze(value).unwrap();
+            for c in &r.cells {
+                for g in [&c.baseline, &c.candidate] {
+                    if g.recorded_trials < planned || g.valid_trials < min {
+                        proptest::prop_assert_eq!(g.outcome, GroupOutcome::Inconclusive);
+                    }
+                }
+                if c.outcome == CellOutcome::Regression {
+                    proptest::prop_assert_eq!(c.baseline.outcome, GroupOutcome::Pass);
+                    proptest::prop_assert_eq!(c.candidate.outcome, GroupOutcome::Fail);
+                }
+            }
+            let expected = if r.cells.iter().any(|c| c.outcome == CellOutcome::Inconclusive) { 2 }
+                else if r.cells.iter().any(|c| c.outcome == CellOutcome::Regression) { 1 } else { 0 };
+            proptest::prop_assert_eq!(r.verdict.exit_code, expected);
+        }
     }
     fn leaf() -> impl proptest::strategy::Strategy<Value = Value> {
         use proptest::prelude::*;

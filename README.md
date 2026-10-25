@@ -4,7 +4,7 @@
 
 <p align="center"><a href="#get-started">Get started</a> · <a href="docs/STATUS.md">What works</a> · <a href="docs/RUNNER.md">Experimental runner</a> · <a href="docs/IMPLEMENTATION_PLAN.md">Full roadmap</a></p>
 
-> **Packaged preview; no published release yet.** Self-contained macOS arm64 and Linux x64 archives can be built from this checkout or obtained from a reviewed CI run by a collaborator. Analysis/exports/inspector work without Docker; the opt-in runner remains experimental. The sample is illustrative. [Current checks and release gates](docs/RELEASE_CHECK_RECORD.md) distinguish main, pending PRs and unverified capabilities. Publication and visibility remain owner decisions.
+> **Packaged preview; no published release yet.** Self-contained macOS arm64 and Linux x64 archives can be built from this checkout or obtained from a reviewed CI run by a collaborator. Analysis/exports/inspector work without Docker; the opt-in Docker/k6 runner remains experimental, and only a limited Docker Desktop arm64 preflight/identity smoke is recorded. The sample is illustrative. [Current checks and release gates](docs/RELEASE_CHECK_RECORD.md) distinguish main from unverified capabilities. Publication and visibility remain owner decisions.
 
 ## One release question
 
@@ -82,7 +82,9 @@ cargo run -- plan fixtures/resourcefitlens.plan.json
 
 Use [the illustrative bundle](https://github.com/straumandi/resourcefitlens/blob/main/fixtures/illustrative.json) as the input-format example, not as performance evidence. The authenticated local browser can import another experiment bundle for analysis. Imported evidence cannot start a workload or container. HTML export is a standalone readable JSON evidence document; existing files are not overwritten.
 
-CLI exit codes: **0** no newly observed regression under the policy, **1** at least one baseline-pass/candidate-fail cell, **2** invalid evidence, operational failure, or any inconclusive cell. Both versions failing stays visible even though it is not a newly introduced regression. `NO_COLOR` and piped output are supported.
+CLI exit codes: **0** no newly observed regression under the policy, **1** at least one baseline-pass/candidate-fail cell, **2** invalid evidence, operational failure, any inconclusive cell, or a cancelled/failed capture. Inconclusive wins over regression. Both versions failing stays visible even though it is not a newly introduced regression. The code is the report's `verdict.exitCode`, which the human output, `--json` and the UI all show. `NO_COLOR` and piped output are supported; with `--json --open` the session link goes to stderr.
+
+Evidence bundles record `plannedRepetitions` and `completion` (`complete`, `cancelled` or `failed`), so a partial run cannot pass. See [outcome semantics](docs/OUTCOMES.md) for the full decision tables and [CI usage](docs/CI.md) for a minimal workflow.
 
 ## Inspector
 
@@ -105,7 +107,7 @@ The opt-in runner accepts two **already local** images and a bounded built-in HT
 
 ```sh
 # Review the plan, source, Docker context, and local images first.
-# Requires a running compatible Docker engine and local grafana/k6:1.0.0 image.
+# Requires a compatible local engine and the digest-pinned k6 image (docs/DOCKER_PREFLIGHT.md).
 cargo run -- run fixtures/resourcefitlens.plan.json --output experiment.json --trust
 
 # Recover only the resources recorded by an interrupted run
@@ -114,7 +116,7 @@ cargo run -- cleanup --ledger experiment.owned.json
 
 See [RUNNER.md](docs/RUNNER.md) for the fixture build commands, exact limitations, cancellation, and evidence policy. No global prune, privileged mode, host mounts, production endpoint, or automatic image pull is used. Docker socket access remains powerful; target images execute code.
 
-The main preview has CI smoke evidence, but no complete controlled launch-platform validation matrix. Pending PR #34 records a limited Docker Desktop arm64 smoke; it is not part of this main-based docs branch. Protocol-double tests validate lifecycle calls, immutable IDs, partial failures, cleanup, and plan side-effect boundaries. They **do not prove enforcement, workload accuracy, OOM capture, or performance validity**. Real-engine M0 validation remains a release gate.
+A limited real Docker Desktop arm64 smoke and [preflight/identity evidence](docs/DOCKER_PREFLIGHT.md) are recorded, but there is no complete controlled launch-platform validation matrix. Protocol-double tests additionally validate unsupported capabilities, pinned endpoints/IDs, replacement-daemon refusal, partial failures, cleanup, and plan side-effect boundaries. They **do not prove enforcement, workload accuracy, OOM capture, or performance validity**. Real-engine M0 validation remains a release gate.
 
 ## Evidence boundaries
 

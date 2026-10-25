@@ -6,8 +6,10 @@ this is a check record, not approval to release, publish Pages or change visibil
 Observed remotely: repository private, MIT license reported, no GitHub releases
 listed. The main Engineering quality run 39959217985 succeeded on 23 October 2026;
 its Linux baseline/browser/security/engine/package jobs are evidence for that
-commit, not this unmerged docs branch. Pending PR #34 has additional Desktop
-identity evidence; do not attribute it to the installed main artifact.
+commit, not this docs branch. This branch was re-based on origin/main at 49695e6,
+which includes the Docker preflight/identity (#34), outcome semantics (#35) and
+resource evidence (#36) work; their CI results belong to those PRs and to this
+PR's own run, not to the 23 October run above.
 
 | Item                    | Local check / remaining gate                                                                                                                                                             |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

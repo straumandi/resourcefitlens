@@ -17,7 +17,13 @@ struct Session {
     host: String,
     report: Arc<Report>,
 }
-pub async fn serve(report: Report, port: u16, no_browser: bool) -> Result<()> {
+/// `banner_on_stderr` keeps stdout machine-readable when the report was printed as JSON.
+pub async fn serve(
+    report: Report,
+    port: u16,
+    no_browser: bool,
+    banner_on_stderr: bool,
+) -> Result<()> {
     let assets = crate::assets::Assets::locate()?;
     let dist = assets.web_ui()?.to_path_buf();
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).await?;
@@ -39,9 +45,14 @@ pub async fn serve(report: Report, port: u16, no_browser: bool) -> Result<()> {
         .layer(middleware::from_fn(headers))
         .with_state(state);
     let url = format!("http://{host}/#session={token}");
-    println!(
+    let banner = format!(
         "\n  ResourceFitLens · local evidence inspector\n\n  {url}\n\n  Read-only evidence. No commands run by the browser.\n  Ctrl+C closes the session.\n"
     );
+    if banner_on_stderr {
+        eprintln!("{banner}");
+    } else {
+        println!("{banner}");
+    }
     if !no_browser {
         open(&url);
     }

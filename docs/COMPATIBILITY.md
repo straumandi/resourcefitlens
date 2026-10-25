@@ -33,12 +33,12 @@ runner documentation; do not assume an open PR is already installed.
 | Readiness failed                       | Inspect target startup and the health path in an isolated fixture; no measured trial is established by a failed probe                                           |
 | Cleanup incomplete                     | Retain the private owned.json ledger and inspect names/labels/context before the documented cleanup command; never global-prune unrelated resources             |
 | Both variants fail                     | This is not a newly introduced regression; inspect the tested policy and per-trial evidence                                                                     |
-| Peak memory/CPU/host contention absent | They are unavailable in this runner; configured limits and sparse metrics are not exact application peaks                                                       |
+| Peak memory/CPU/host contention absent | Sampled peak working set and CPU/throttling come from the Docker stats stream; missing samples stay unavailable, and samples are not exact application peaks    |
 
 Exit codes for the checked-out CLI: 0 means no newly observed regression, 1 means
 at least one baseline-pass/candidate-fail cell, 2 means invalid input, operational
-failure or any inconclusive cell. Both-fail is visible at exit 0; 0 is not proof
-all cells pass. See the pending #16 policy work before relying on future semantics.
+failure, any inconclusive cell or a cancelled/failed capture. Both-fail is visible
+at exit 0; 0 is not proof all cells pass. See [outcome semantics](OUTCOMES.md).
 
 The built-in fixture example is safe only on a reviewed isolated development
 engine. Images execute code; consent and containers are not a security sandbox.

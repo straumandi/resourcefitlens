@@ -27,6 +27,7 @@ import {
   type GroupOutcome,
   type Report,
   type TrialOutcome,
+  type VerdictOutcome,
 } from '../contracts';
 import {
   AppHeader,
@@ -46,6 +47,12 @@ const sample = parseReport(recordedSample, 'The bundled example');
 const number = (v: number | null | undefined, unit: string) =>
   v == null ? 'Unavailable' : `${Number(v.toFixed(1))}${unit}`;
 type Outcome = TrialOutcome | GroupOutcome | CellOutcome;
+// The engine's report verdict; the CLI exit code is the same value.
+const verdictLabels: Record<VerdictOutcome, string> = {
+  pass: 'Pass',
+  regression: 'Regression',
+  inconclusive: 'Inconclusive',
+};
 const labels: Record<Outcome, string> = {
   pass: 'Pass',
   fail: 'Fail',
@@ -186,11 +193,24 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             </span>
           </div>
         </div>
+        <div
+          className={'verdict-line ' + tone(report.verdict.outcome)}
+          aria-label="Report verdict"
+          role="group"
+        >
+          <span className="verdict-label">
+            VERDICT · {verdictLabels[report.verdict.outcome].toUpperCase()} · CLI EXIT{' '}
+            {report.verdict.exitCode}
+          </span>
+          <p>
+            {report.verdict.summary}
+            {e.completion !== 'complete' &&
+              ` Capture ${e.completion}; ${plural(e.plannedRepetitions, 'repetition', 'repetitions')} were planned per version and budget.`}
+          </p>
+        </div>
         <div className="resourcefitlens-summary">
           <div>
-            <span className="summary-number">
-              {report.cells.filter((c) => c.outcome === 'regression').length}
-            </span>
+            <span className="summary-number">{report.verdict.regressions}</span>
             <div>
               <strong>changed to failure</strong>
               <small>baseline pass → candidate fail</small>
@@ -198,9 +218,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             <AlertTriangle size={19} />
           </div>
           <div>
-            <span className="summary-number">
-              {report.cells.filter((c) => c.outcome === 'stable').length}
-            </span>
+            <span className="summary-number">{report.verdict.stable}</span>
             <div>
               <strong>still passing</strong>
               <small>under this tested workload</small>
@@ -208,9 +226,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             <ShieldCheck size={20} />
           </div>
           <div>
-            <span className="summary-number">
-              {report.cells.filter((c) => c.outcome === 'inconclusive').length}
-            </span>
+            <span className="summary-number">{report.verdict.inconclusive}</span>
             <div>
               <strong>inconclusive</strong>
               <small>insufficient valid evidence</small>
@@ -433,6 +449,10 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                         </button>
                       ))}
                     </div>
+                    <p className="group-reason">
+                      {cell[variant].recordedTrials} of {cell[variant].plannedTrials} planned
+                      repetitions recorded. {cell[variant].reason}
+                    </p>
                     <div className="trial-buttons" role="group" aria-label="Repetitions">
                       {cell[variant].trials.map((t) => (
                         <button
@@ -465,6 +485,10 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                       <strong>{e.policy.minValidTrials}</strong>
                       <span>Allowed failed trials</span>
                       <strong>{e.policy.allowedFailures}</strong>
+                      <span>Planned repetitions</span>
+                      <strong>{e.plannedRepetitions}</strong>
+                      <span>Capture</span>
+                      <strong>{e.completion}</strong>
                       <span>p95 threshold</span>
                       <strong>≤ {e.policy.p95MaxMs} ms</strong>
                       <span>Error threshold</span>
@@ -498,6 +522,8 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     </div>
   );
 }
+const percent = (v: number | null | undefined) =>
+  v == null ? 'Unavailable' : `${Number((v * 100).toFixed(1))}%`;
 function TrialDetail({ trial: t, headingLevel }: { trial: EvaluatedTrial; headingLevel: number }) {
   return (
     <div className="trial-detail">
@@ -522,8 +548,14 @@ function TrialDetail({ trial: t, headingLevel }: { trial: EvaluatedTrial; headin
           <strong>{number(t.errorRate == null ? null : t.errorRate * 100, '%')}</strong>
         </div>
         <div>
-          <small>PEAK OBSERVED MEMORY</small>
+          <small>SAMPLED PEAK MEMORY</small>
           <strong>{number(t.peakMemoryMiB, ' MiB')}</strong>
+          {t.targetResources && t.targetResources.samples > 0 && (
+            <span className="metric-note">
+              Largest of {plural(t.targetResources.samples, 'sample', 'samples')}; short spikes can
+              be missed
+            </span>
+          )}
         </div>
       </div>
       <details className="state-evidence">
@@ -544,6 +576,30 @@ function TrialDetail({ trial: t, headingLevel }: { trial: EvaluatedTrial; headin
           <div>
             <dt>Target exit code</dt>
             <dd>{t.exitCode ?? 'Unknown'}</dd>
+          </div>
+          <div>
+            <dt>Target CPU (of quota)</dt>
+            <dd>{percent(t.targetResources?.cpuUtilization)}</dd>
+          </div>
+          <div>
+            <dt>CPU throttled periods</dt>
+            <dd>
+              {t.targetResources?.throttledPeriods == null || t.targetResources.periods == null
+                ? 'Unavailable'
+                : `${t.targetResources.throttledPeriods} of ${t.targetResources.periods}`}
+            </dd>
+          </div>
+          <div>
+            <dt>Generator CPU (of host)</dt>
+            <dd>{percent(t.generatorResources?.cpuUtilization)}</dd>
+          </div>
+          <div>
+            <dt>Resource samples (measured phase)</dt>
+            <dd>
+              {t.targetResources || t.generatorResources
+                ? `${t.targetResources?.samples ?? 0} target · ${t.generatorResources?.samples ?? 0} generator`
+                : 'Unavailable'}
+            </dd>
           </div>
         </dl>
         <p>{t.evidence}</p>

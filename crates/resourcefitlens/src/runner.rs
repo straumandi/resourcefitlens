@@ -1,8 +1,9 @@
 //! Experimental Docker CLI adapter. Requires explicit trust and locally available images.
 use crate::model::{
-    Budget, Experiment, ExperimentVersion, Policy, Trial, Variant, validate_budgets,
+    Budget, Completion, Experiment, ExperimentVersion, Policy, Trial, Variant, validate_budgets,
     validate_policy,
 };
+use crate::preflight;
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -35,6 +36,14 @@ pub struct Ledger {
     pub run_id: String,
     pub containers: Vec<String>,
     pub network: String,
+    #[serde(default)]
+    pub endpoint: Option<String>,
+    #[serde(default)]
+    pub daemon_id: Option<String>,
+    #[serde(default)]
+    pub generator_id: Option<String>,
+    #[serde(default)]
+    pub platform: Option<String>,
 }
 pub fn validate(p: &Plan) -> Result<()> {
     ensure!(p.schema_version == 1, "Unsupported plan schema");
@@ -80,10 +89,38 @@ pub fn validate(p: &Plan) -> Result<()> {
             "Expected a relative HTTP path"
         );
     }
+    ensure!(
+        p.budgets.len() * p.repetitions * 2 <= 120,
+        "Preview supports at most 120 total trials"
+    );
+    ensure!(
+        p.budgets.len() as u64 * p.repetitions as u64 * 2 * (p.duration_seconds + p.warmup_seconds)
+            <= 3600,
+        "Preview supports at most 3600 aggregate workload seconds"
+    );
     Ok(())
 }
+pub fn work_summary(p: &Plan) -> Value {
+    let trials = p.budgets.len() as u64 * p.repetitions as u64 * 2;
+    json!({"totalTrials": trials, "measuredSeconds": trials * p.duration_seconds, "warmupSeconds": trials * p.warmup_seconds, "scheduledRequests": trials * (p.duration_seconds + p.warmup_seconds) * u64::from(p.requests_per_second), "readinessAttemptsMax": trials * 5, "note":"Sequential trials; readiness probes and Docker/setup/cleanup time are additional. CPU quotas are not dedicated cores."})
+}
+tokio::task_local! { static ENDPOINT: String; }
 async fn command(args: &[String], stdin: Option<String>, seconds: u64) -> Result<(i32, String)> {
-    let mut child = Command::new("docker")
+    let mut builder = Command::new("docker");
+    if let Ok(endpoint) = ENDPOINT.try_with(Clone::clone) {
+        builder.args(["--host", &endpoint]);
+        for name in [
+            "DOCKER_HOST",
+            "DOCKER_CONTEXT",
+            "DOCKER_TLS_VERIFY",
+            "DOCKER_CERT_PATH",
+            "DOCKER_API_VERSION",
+            "DOCKER_DEFAULT_PLATFORM",
+        ] {
+            builder.env_remove(name);
+        }
+    }
+    let mut child = builder
         .args(args)
         .stdin(if stdin.is_some() {
             Stdio::piped()
@@ -139,7 +176,7 @@ async fn command(args: &[String], stdin: Option<String>, seconds: u64) -> Result
         .await
         .context("Docker operation timed out")?
 }
-async fn docker(args: &[&str]) -> Result<String> {
+pub(crate) async fn docker(args: &[&str]) -> Result<String> {
     command(
         &args.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
         None,
@@ -155,6 +192,26 @@ async fn inspect(name: &str) -> Result<Value> {
         .context("Missing container inspect result")
 }
 pub async fn cleanup(ledger: &Ledger) -> Result<()> {
+    let endpoint = ledger.endpoint.as_ref().context(
+        "Legacy ledger has no pinned Docker endpoint; inspect resources manually before recovery",
+    )?;
+    ensure!(
+        endpoint.starts_with("unix:///"),
+        "Remote ledger endpoints are unsupported"
+    );
+    ENDPOINT
+        .scope(endpoint.clone(), async {
+            let info: Value =
+                serde_json::from_str(&docker(&["info", "--format", "{{json .}}"]).await?)?;
+            ensure!(
+                info["ID"].as_str() == ledger.daemon_id.as_deref() && ledger.daemon_id.is_some(),
+                "Docker daemon changed; refusing cleanup on a different engine"
+            );
+            cleanup_owned(ledger).await
+        })
+        .await
+}
+async fn cleanup_owned(ledger: &Ledger) -> Result<()> {
     ensure!(
         uuid::Uuid::parse_str(&ledger.run_id).is_ok(),
         "Invalid run identity"
@@ -239,6 +296,11 @@ async fn load(
     let args = [
         "run",
         "--pull=never",
+        "--platform",
+        ledger
+            .platform
+            .as_deref()
+            .context("Missing native platform")?,
         "--name",
         name,
         "--label",
@@ -249,7 +311,10 @@ async fn load(
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges",
         "-i",
-        "grafana/k6:1.0.0",
+        ledger
+            .generator_id
+            .as_deref()
+            .context("Missing pinned generator image")?,
         "run",
         "--quiet",
         "--log-output=stderr",
@@ -259,6 +324,22 @@ async fn load(
     let (_, data) = command(&args, Some(script(p, path, seconds, ready)), seconds + 30).await?;
     let value: Value = serde_json::from_str(data.trim()).context("Invalid k6 custom summary")?;
     ensure!(value["metrics"].is_object(), "Missing k6 metrics");
+    for (metric, field) in [
+        ("http_reqs", "count"),
+        ("http_req_duration", "p(95)"),
+        ("http_req_failed", "rate"),
+        ("checks", "rate"),
+    ] {
+        let number = value["metrics"][metric]["values"][field]
+            .as_f64()
+            .with_context(|| {
+                format!("Missing required k6 metric {metric}.{field}; no valid measurement")
+            })?;
+        ensure!(
+            number.is_finite() && number >= 0. && (field != "rate" || number <= 1.),
+            "Invalid k6 metric {metric}.{field}"
+        );
+    }
     Ok(value)
 }
 /// Writes a new file and refuses to follow or replace anything already at `path`,
@@ -303,6 +384,11 @@ async fn one(
     docker(&[
         "create",
         "--pull=never",
+        "--platform",
+        ledger
+            .platform
+            .as_deref()
+            .context("Missing native platform")?,
         "--name",
         &name,
         "--label",
@@ -329,6 +415,9 @@ async fn one(
         && initial["HostConfig"]["NanoCpus"]
             .as_u64()
             .is_some_and(|n| n == (b.cpu * 1_000_000_000.).round() as u64);
+    let limits_verified = limits_verified
+        && initial["HostConfig"]["MemorySwap"].as_u64() == Some(b.memory_mi_b * 1024 * 1024)
+        && initial["Image"].as_str() == Some(image);
     ensure!(
         limits_verified,
         "Docker did not preserve the requested resource limits"
@@ -368,6 +457,10 @@ async fn one(
     let gen_name = format!("{name}-measured");
     ledger.containers.push(gen_name.clone());
     ledger_write(ledger_path, ledger)?;
+    // Sample only the measured phase: readiness and warmup traffic are already over.
+    let endpoint = ENDPOINT.try_with(Clone::clone).ok();
+    let target_sampler = crate::stats::Sampler::start(endpoint.clone(), name.clone(), false);
+    let generator_sampler = crate::stats::Sampler::start(endpoint, gen_name.clone(), true);
     let summary = load(
         p,
         ledger,
@@ -376,7 +469,61 @@ async fn one(
         &p.request_path,
         false,
     )
-    .await?;
+    .await;
+    let (target_samples, generator_samples) =
+        tokio::join!(target_sampler.finish(), generator_sampler.finish());
+    let mut sampling_errors = Vec::new();
+    let mut resources =
+        |result: anyhow::Result<crate::stats::Collection>, label: &str, quota| match result {
+            Ok(collection) => {
+                if let Some(error) = collection.error {
+                    sampling_errors.push(format!("{label} sampling: {error}"));
+                }
+                let resources = crate::stats::summarize(&collection.samples, quota);
+                if resources.samples == 0
+                    || (label == "Target" && resources.peak_working_set_mi_b.is_none())
+                {
+                    sampling_errors.push(format!(
+                        "{label} sampling: required measured resource observations are unavailable"
+                    ));
+                }
+                Some(resources)
+            }
+            Err(error) => {
+                sampling_errors.push(format!("{label} sampling: {error}"));
+                None
+            }
+        };
+    let target_resources = resources(target_samples, "Target", Some(b.cpu));
+    let generator_resources = resources(generator_samples, "Generator", None);
+    let sampling_error = (!sampling_errors.is_empty())
+        .then(|| diagnostic(&anyhow::anyhow!(sampling_errors.join("; "))));
+    let summary = match summary {
+        Ok(summary) => summary,
+        Err(e) => {
+            // Keep what the target and generator did before the failure; the trial stays
+            // invalid because measurement did not complete.
+            let state = inspect(&name).await.unwrap_or(Value::Null);
+            let _ = docker(&["rm", "-f", &gen_name, &name]).await;
+            return Ok(Trial {
+                variant,
+                budget_id: b.id.clone(),
+                repetition,
+                requests: None,
+                p95_ms: None,
+                error_rate: None,
+                peak_memory_mi_b: target_resources.as_ref().and_then(|r| r.peak_working_set_mi_b),
+                oom_killed: state["State"]["OOMKilled"].as_bool(),
+                exit_code: state["State"]["ExitCode"].as_i64().map(|x| x as i32),
+                limits_verified,
+                generator_healthy: None,
+                error: Some(diagnostic(&e)),
+                evidence: "Measured phase failed; target state and resource samples up to the failure are preserved.".into(),
+                target_resources,
+                generator_resources,
+            });
+        }
+    };
     let state = inspect(&name).await?;
     let metrics = &summary["metrics"];
     let requests = metrics["http_reqs"]["values"]["count"]
@@ -385,15 +532,38 @@ async fn one(
     let dropped = metrics["dropped_iterations"]["values"]["count"]
         .as_f64()
         .unwrap_or(0.);
-    let generator_healthy = Some(
-        dropped == 0.
-            && requests.is_some_and(|n| {
-                n as f64 >= p.requests_per_second as f64 * p.duration_seconds as f64 * 0.8
-            }),
-    );
-    let result=Trial{variant,budget_id:b.id.clone(),repetition,requests,p95_ms:metrics["http_req_duration"]["values"]["p(95)"].as_f64(),error_rate:metrics["http_req_failed"]["values"]["rate"].as_f64(),peak_memory_mi_b:None,oom_killed:state["State"]["OOMKilled"].as_bool(),exit_code:state["State"]["ExitCode"].as_i64().map(|x|x as i32),limits_verified,generator_healthy,error:None,evidence:"Experimental Docker CLI adapter; inspected HostConfig limits + State; k6 1.0.0 measured-only custom summary. Peak memory and host/generator utilization unavailable.".into()};
+    let generator_healthy = if sampling_error.is_some() {
+        None
+    } else {
+        generator_validity(
+            dropped,
+            requests,
+            p.requests_per_second as f64 * p.duration_seconds as f64,
+            generator_resources.as_ref(),
+        )
+    };
+    let peak_memory_mi_b = target_resources
+        .as_ref()
+        .and_then(|r| r.peak_working_set_mi_b);
+    let result=Trial{variant,budget_id:b.id.clone(),repetition,requests,p95_ms:metrics["http_req_duration"]["values"]["p(95)"].as_f64(),error_rate:metrics["http_req_failed"]["values"]["rate"].as_f64(),peak_memory_mi_b,oom_killed:state["State"]["OOMKilled"].as_bool(),exit_code:state["State"]["ExitCode"].as_i64().map(|x|x as i32),limits_verified,generator_healthy,error:sampling_error,evidence:"Experimental Docker CLI adapter; inspected HostConfig limits + State; k6 1.0.0 measured-only custom summary; Docker Engine stats stream for target and generator during the measured phase (about 1 sample/s; peak memory is the largest sampled working set). Host interference beyond these containers is unavailable.".into(),target_resources,generator_resources};
     docker(&["rm", "-f", &gen_name, &name]).await?;
     Ok(result)
+}
+/// Generator saturation share above which load generation itself may have limited the result.
+pub const GENERATOR_CPU_MAX: f64 = 0.8;
+/// Known-bad generator evidence is unhealthy; missing utilization evidence is unknown, never a
+/// healthy pass.
+pub fn generator_validity(
+    dropped: f64,
+    requests: Option<u64>,
+    scheduled: f64,
+    generator: Option<&crate::model::ResourceSamples>,
+) -> Option<bool> {
+    if dropped > 0. || requests.is_none_or(|n| (n as f64) < scheduled * 0.8) {
+        return Some(false);
+    }
+    let utilization = generator.filter(|g| g.samples >= 2)?.cpu_utilization?;
+    Some(utilization < GENERATOR_CPU_MAX)
 }
 /// Runner failure text kept in evidence: redacted, terminal-safe and within the contract bound.
 fn diagnostic(e: &anyhow::Error) -> String {
@@ -414,41 +584,98 @@ pub async fn run(p: Plan, output: &Path) -> Result<Experiment> {
         !ledger_path.exists(),
         "Ownership ledger already exists; inspect/clean it first"
     );
-    // Local image inspection is intentional: no silent registry pulls.
-    let baseline = docker(&["image", "inspect", &p.baseline, "--format", "{{.Id}}"])
-        .await?
-        .trim()
-        .to_owned();
-    let candidate = docker(&["image", "inspect", &p.candidate, "--format", "{{.Id}}"])
-        .await?
-        .trim()
-        .to_owned();
-    docker(&["image", "inspect", "grafana/k6:1.0.0"]).await?;
-    let host=docker(&["info","--format","{{.OSType}} / {{.Architecture}} / {{.OperatingSystem}} / {{.NCPU}} CPUs / {{.MemTotal}} bytes"]).await?;
+    let (context, endpoint) = preflight::selected().await?;
+    ENDPOINT.scope(endpoint.clone(), async move {
+        let checked = preflight::inspect(&p, context, endpoint).await?;
+        eprintln!("  Docker context: {} · {} · Engine {} / API {} · {} CPUs / {} bytes · {} · cgroup {}", crate::safe(&checked.context), crate::safe(&crate::privacy::Redactor::from_env().redact(&checked.endpoint)), checked.engine_version, checked.api_version, checked.cpus, checked.memory_bytes, checked.architecture, checked.cgroup_version);
+        run_checked(p, output, checked).await
+    }).await
+}
+async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> Result<Experiment> {
+    let ledger_path = output.with_extension("owned.json");
+    let metadata_path = output.with_extension("preflight.json");
+    ensure!(
+        !metadata_path.exists(),
+        "Preflight metadata output already exists"
+    );
+    let baseline = checked.baseline.id.clone();
+    let candidate = checked.candidate.id.clone();
+    let host = format!(
+        "{} / {} / Engine {} API {} / {} CPUs / {} bytes / cgroup {} {} / context {}",
+        checked.operating_system,
+        checked.architecture,
+        checked.engine_version,
+        checked.api_version,
+        checked.cpus,
+        checked.memory_bytes,
+        checked.cgroup_version,
+        checked.cgroup_driver,
+        checked.context
+    );
     let id = uuid::Uuid::new_v4().to_string();
     let mut ledger = Ledger {
         run_id: id.clone(),
         containers: vec![],
         network: format!("headroom-{id}-network"),
+        endpoint: Some(checked.endpoint.clone()),
+        daemon_id: Some(checked.daemon_id.clone()),
+        generator_id: Some(checked.generator.id.clone()),
+        platform: Some(format!("linux/{}", checked.architecture)),
     };
     ledger_write(&ledger_path, &ledger)?;
     let mut experiment = Experiment {
         schema_version: ExperimentVersion,
         name: p.name.clone(),
-        source: "experimental Docker/k6 capture (runner not validated in development environment)"
-            .into(),
+        source: "experimental Docker/k6 capture; target and generator sampled via Engine stats; other host load unavailable".into(),
         workload: format!(
             "GET {} · {} requests/s · {}s measured · {}s separate warmup",
             p.request_path, p.requests_per_second, p.duration_seconds, p.warmup_seconds
         ),
-        host: host.trim().into(),
+        host: crate::safe(&crate::privacy::Redactor::from_env().redact(host.trim()))
+            .chars()
+            .take(512)
+            .collect(),
         baseline,
         candidate,
         policy: p.policy.clone(),
+        planned_repetitions: p.repetitions,
+        // Rewritten from the run's actual ending before the evidence is saved.
+        completion: Completion::Failed,
         budgets: p.budgets.clone(),
         trials: vec![],
     };
     let work = async {
+        let probe = format!("headroom-{id}-version");
+        ledger.containers.push(probe.clone());
+        ledger_write(&ledger_path, &ledger)?;
+        let version = docker(&[
+            "run",
+            "--rm",
+            "--pull=never",
+            "--platform",
+            ledger.platform.as_deref().unwrap(),
+            "--name",
+            &probe,
+            "--label",
+            &format!("dev.headroom.run={id}"),
+            "--network=none",
+            "--read-only",
+            "--cap-drop=ALL",
+            "--security-opt=no-new-privileges",
+            &checked.generator.id,
+            "version",
+        ])
+        .await?;
+        ensure!(
+            version.split_whitespace().nth(1) == Some(&format!("v{}", preflight::K6_VERSION)),
+            "Unsupported actual k6 version; expected {}",
+            preflight::K6_VERSION
+        );
+        let mut metadata = serde_json::to_value(&checked)?;
+        metadata["runId"] = json!(id);
+        crate::privacy::Redactor::from_env().redact_value(&mut metadata);
+        write_new(&metadata_path, &serde_json::to_vec_pretty(&metadata)?)?;
+        preflight::verify_daemon(&checked).await?;
         docker(&[
             "network",
             "create",
@@ -465,6 +692,7 @@ pub async fn run(p: Plan, output: &Path) -> Result<Experiment> {
                     [Variant::Candidate, Variant::Baseline]
                 };
                 for variant in order {
+                    preflight::verify_daemon(&checked).await?;
                     eprintln!(
                         "  {} MiB / {} CPU · {variant} · repetition {repetition}",
                         b.memory_mi_b, b.cpu
@@ -485,6 +713,11 @@ pub async fn run(p: Plan, output: &Path) -> Result<Experiment> {
                     )
                     .await;
                     match trial {
+                        // A measured-phase failure keeps its termination state and samples.
+                        Ok(t) if t.error.is_some() => {
+                            experiment.trials.push(t);
+                            bail!("Trial failed; partial evidence preserved");
+                        }
                         Ok(t) => experiment.trials.push(t),
                         Err(e) => {
                             experiment.trials.push(Trial {
@@ -501,6 +734,8 @@ pub async fn run(p: Plan, output: &Path) -> Result<Experiment> {
                                 generator_healthy: None,
                                 error: Some(diagnostic(&e)),
                                 evidence: "Runner setup/collection failure".into(),
+                                target_resources: None,
+                                generator_resources: None,
                             });
                             bail!("Trial failed; partial evidence preserved");
                         }
@@ -510,7 +745,17 @@ pub async fn run(p: Plan, output: &Path) -> Result<Experiment> {
         }
         Ok::<_, anyhow::Error>(())
     };
-    let result = tokio::select! {r=work=>r,_=tokio::signal::ctrl_c()=>Err(anyhow::anyhow!("Cancelled; partial evidence preserved"))};
+    let (result, completion) = tokio::select! {
+        r = work => {
+            let completion = if r.is_ok() { Completion::Complete } else { Completion::Failed };
+            (r, completion)
+        }
+        _ = tokio::signal::ctrl_c() => (
+            Err(anyhow::anyhow!("Cancelled; partial evidence preserved")),
+            Completion::Cancelled,
+        ),
+    };
+    experiment.completion = completion;
     let cleaned = cleanup(&ledger).await;
     write_new(output, &serde_json::to_vec_pretty(&experiment)?)?;
     cleaned.context("Owned resources may remain; use resourcefitlens cleanup --ledger ...")?;
@@ -521,6 +766,52 @@ pub async fn run(p: Plan, output: &Path) -> Result<Experiment> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn generator_validity_needs_complete_work_and_unsaturated_cpu_evidence() {
+        let samples = |n, u| crate::model::ResourceSamples {
+            source: "s".into(),
+            phase: "measured".into(),
+            samples: n,
+            first_read: None,
+            last_read: None,
+            peak_working_set_mi_b: None,
+            cpu_seconds: None,
+            cpu_utilization: u,
+            periods: None,
+            throttled_periods: None,
+            throttled_seconds: None,
+        };
+        let healthy = samples(10, Some(0.2));
+        assert_eq!(
+            generator_validity(0., Some(100), 100., Some(&healthy)),
+            Some(true)
+        );
+        assert_eq!(
+            generator_validity(1., Some(100), 100., Some(&healthy)),
+            Some(false)
+        );
+        assert_eq!(
+            generator_validity(0., Some(79), 100., Some(&healthy)),
+            Some(false)
+        );
+        assert_eq!(
+            generator_validity(0., Some(100), 100., Some(&samples(10, Some(0.85)))),
+            Some(false)
+        );
+        assert_eq!(
+            generator_validity(0., Some(100), 100., None),
+            None,
+            "missing stats are unknown"
+        );
+        assert_eq!(
+            generator_validity(0., Some(100), 100., Some(&samples(1, Some(0.1)))),
+            None
+        );
+        assert_eq!(
+            generator_validity(0., Some(100), 100., Some(&samples(10, None))),
+            None
+        );
+    }
     #[test]
     fn plan_rejects_unbounded_runs() {
         let mut p: Plan =
