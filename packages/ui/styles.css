@@ -2397,3 +2397,43 @@ pre {
   font-size: var(--text-caption);
   line-height: 1.5;
 }
+/* The engine verdict that the CLI exit code and CI also read. */
+.verdict-line {
+  margin: 0 0 12px;
+  padding: 14px 19px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+}
+.verdict-line.bad {
+  border-color: color-mix(in srgb, var(--bad) 30%, var(--line));
+  background: var(--bad-bg);
+}
+.verdict-line.good {
+  border-color: color-mix(in srgb, var(--good) 30%, var(--line));
+  background: var(--good-bg);
+}
+.verdict-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  letter-spacing: 0.06em;
+}
+.verdict-line.bad .verdict-label {
+  color: var(--bad);
+}
+.verdict-line.good .verdict-label {
+  color: var(--good);
+}
+.verdict-line p {
+  margin: 0;
+  font-size: var(--text-meta);
+  line-height: 1.8;
+}
+.group-reason {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  line-height: 1.7;
+}

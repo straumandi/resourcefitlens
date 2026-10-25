@@ -81,6 +81,11 @@ test('live Rust session imports evidence and preserves inconclusive state', asyn
     await expect(page.getByText('Evidence imported', { exact: true })).toBeVisible();
     await expect(page.locator('.finding.neutral')).toBeVisible();
     await expect(page.locator('.finding.bad')).toHaveCount(0);
+    // The engine verdict and CLI exit code are shown as computed, never recomputed in the UI.
+    const verdict = page.getByRole('group', { name: 'Report verdict' });
+    await expect(verdict).toContainText('VERDICT · INCONCLUSIVE · CLI EXIT 2');
+    await expect(verdict).toContainText('6 of 6 budgets lack the valid evidence');
+    await expect(page.getByText(/0 of 3 planned repetitions recorded\. Only 0 of 3/)).toBeVisible();
   } finally {
     await s.close();
   }

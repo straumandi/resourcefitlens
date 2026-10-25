@@ -27,7 +27,7 @@ The plan is validated before Docker operations. The runner creates an ownership 
 
 Readiness uses bounded single-request probes. Optional warmup runs separately from measurement; target state survives, while generator connections/VUs are reset. Measured counters are therefore from the measured invocation only. Container CPU quotas are not dedicated cores. Memory/swap are set equal, which must be validated for the local engine/cgroup capabilities.
 
-Commands are invoked as argument arrays, not shell strings, with deadlines and bounded output. Ctrl+C stops the active future and performs owned cleanup. Errors preserve the collected partial experiment. A process crash can leave labeled resources and a ledger:
+Commands are invoked as argument arrays, not shell strings, with deadlines and bounded output. Ctrl+C stops the active future and performs owned cleanup. Errors preserve the collected partial experiment, recorded with `completion: failed` or `cancelled` and the planned repetition count, so its analysis is inconclusive rather than a pass. A process crash can leave labeled resources and a ledger:
 
 ```sh
 cargo run -- cleanup --ledger experiment.owned.json

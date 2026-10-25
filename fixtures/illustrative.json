@@ -12,6 +12,8 @@
     "p95MaxMs": 300,
     "errorRateMax": 0.01
   },
+  "plannedRepetitions": 3,
+  "completion": "complete",
   "budgets": [
     {
       "id": "128-0.5",

@@ -6,6 +6,7 @@ The first source preview delivers evidence analysis and inspection. The full exp
 
 - Rust versioned experiment contracts/JSON Schema, strict validation, explicit validity, repetition/threshold policy, paired outcomes, and a named median-of-trial-p95 statistic.
 - Measured-phase target and generator resource samples from the Docker Engine stats stream (sampled peak working set, CPU utilization, throttling) and a generator-saturation validity rule. See [resource evidence](RESOURCE_EVIDENCE.md).
+- One engine verdict (`verdict.outcome`/`exitCode`/`summary`) drives CLI human output, `--json`, exit codes and the UI; bundles record planned repetitions and capture completion so partial or cancelled runs cannot pass. See [outcome semantics](OUTCOMES.md) and [CI usage](CI.md).
 - CLI comparison, JSON/portable HTML export, side-effect-free plan validation, an opt-in experimental Docker/k6 runner, and owned-resource cleanup.
 - Experimental runner uses locally available images, immutable target IDs, bounded built-in HTTP traffic, alternating variant order, readiness, separate warmup/measurement, limit inspection, k6 summaries, final target state, partial results and an ownership ledger.
 - Authenticated Host/Origin-checked loopback API. Browser evidence imports cannot execute containers or workloads.
