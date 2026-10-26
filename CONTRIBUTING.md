@@ -27,3 +27,7 @@ The baseline builds Rust and the web UI before integration tests. Browser tests 
 Read AGENTS.md, docs/engineering/STANDARD.md and docs/engineering/PROJECT.md. Make a feature branch with one purpose, record substantial plans in docs/plans, preserve unrelated work, and file a draft PR with acceptance criteria and check results (passed/failed/blocked/not run). Andi merges. Never waive failures, enable auto-merge or publish as a side effect.
 
 Use synthetic fixtures and the issue forms. Review reports for image/host names, credentials, source and personal paths. Follow [conduct](CODE_OF_CONDUCT.md), [support](SUPPORT.md) and [security status](SECURITY.md); no response-time guarantee or unverified private address is implied.
+
+## Speed and resource use
+
+Slow or resource-hungry tests, tools, packages and CI jobs are defects. If you notice one, measure it and fix it in your change or a linked follow-up PR, and record before/after timings. Clean up every container, server and process you start, including on timeout and interrupt. Never trade correctness, coverage or required checks for speed. See [the engineering standard](docs/engineering/STANDARD.md#speed-and-resource-use).

@@ -1,6 +1,6 @@
 # Agent engineering contract
 
-Shared standard: 1.1.0. Tooling decisions: docs/engineering/TOOLING.md.
+Shared standard: 1.2.0. Tooling decisions: docs/engineering/TOOLING.md.
 
 ## Start here
 - Read this file, [engineering standard](docs/engineering/STANDARD.md), and [project invariants](docs/engineering/PROJECT.md).
@@ -39,6 +39,12 @@ Shared standard: 1.1.0. Tooling decisions: docs/engineering/TOOLING.md.
 - Coverage is diagnostic; do not add assertion-free tests to reach a percentage.
 - Do not silently skip, quarantine, retry-until-green, or relabel a required failure as success.
 - When blocked, preserve evidence, identify the blocked requirement, and leave the PR draft.
+
+## Speed and resource use
+- Treat slow or resource-hungry tooling, tests, packages, builds and CI as defects. When you notice one, measure it and fix it yourself in the same or a linked PR; do not wait to be asked.
+- Stop what you start: containers, servers and child processes are cleaned up on success, failure, timeout and interrupt. Report orphans you find; remove them when you are allowed to.
+- Keep runs bounded and lean: explicit timeouts, no redundant installs or builds, safe caching, independent work in parallel.
+- Record before/after timings or resource use in the PR. Never buy speed with weaker checks, lost coverage or skipped required gates.
 
 ## PR and handoff
 - Self-review the final diff for correctness, unnecessary complexity, input validation, privacy, accessibility, and stale docs.
