@@ -39,6 +39,10 @@ must be refreshed for each final release commit rather than copying old test cou
   ETA, cancels, survives a reload or lost connection, and opens partial or final
   evidence as a measured run. Plans are authored as files; choosing images, budgets
   and policy in the browser is not implemented.
+- Controlled real-engine validation (#11, `pnpm test:validation`): CPU-quota and
+  memory-limit regressions, OOMKilled versus exit 137 and crashes, readiness failure,
+  generator saturation, zero traffic, collection failure and a stable pair, observed on
+  Docker Desktop arm64. See [runner](RUNNER.md#controlled-real-engine-validation-11).
 - Docker preflight and pinned endpoint/daemon identity checks; see
   [preflight/identity evidence](DOCKER_PREFLIGHT.md).
 - Self-contained macOS arm64/Linux x64 archive tooling, inventories/checksums,
@@ -56,7 +60,8 @@ not measurements. Sampled peak working set and CPU/throttling are stats-stream
 samples, not exact application peaks or proof of enforcement.
 
 Full host/generator utilization, stateful-target
-reset/support services, in-browser plan authoring, broad OOM-under-load/host-noise coverage,
+reset/support services, in-browser plan authoring, controlled-host noise and Linux runs of the
+[controlled validation](RUNNER.md#controlled-real-engine-validation-11),
 an automated daemon-restart drill, Linux real-engine recovery runs and a complete
 launch-platform matrix remain
 release work. Rootless/Desktop variants and other versions require real evidence.

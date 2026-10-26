@@ -417,12 +417,9 @@ fn evaluate(t: &Trial, p: &Policy) -> EvaluatedTrial {
             "Container CPU/memory enforcement was not verified.",
             false,
         )
-    } else if t.generator_healthy != Some(true) {
-        (
-            TrialOutcome::Inconclusive,
-            "Load-generator health is unavailable or unhealthy.",
-            false,
-        )
+    // The target's own terminal state is observed by the engine, independent of the load
+    // generator: a target that was OOM-killed or exited unsuccessfully failed, even when its
+    // death left the generator with dropped or failed work (real-engine validation, #11).
     } else if t.oom_killed == Some(true) {
         (
             TrialOutcome::Oom,
@@ -434,6 +431,12 @@ fn evaluate(t: &Trial, p: &Policy) -> EvaluatedTrial {
             TrialOutcome::TargetFailed,
             "The target exited unsuccessfully. Exit code alone does not establish OOM.",
             true,
+        )
+    } else if t.generator_healthy != Some(true) {
+        (
+            TrialOutcome::Inconclusive,
+            "Load-generator health is unavailable or unhealthy.",
+            false,
         )
     } else if t.oom_killed.is_none() || t.exit_code.is_none() {
         (
@@ -744,6 +747,21 @@ mod tests {
         t.limits_verified = true;
         t.generator_healthy = None;
         assert!(!evaluate(&t, &p()).valid);
+    }
+    #[test]
+    fn terminal_target_failure_outranks_generator_health() {
+        let mut t = t();
+        t.generator_healthy = Some(false);
+        t.exit_code = Some(1);
+        assert_eq!(evaluate(&t, &p()).outcome, TrialOutcome::TargetFailed);
+        t.generator_healthy = None;
+        t.oom_killed = Some(true);
+        assert_eq!(evaluate(&t, &p()).outcome, TrialOutcome::Oom);
+        // A healthy-looking exit with an unhealthy generator still proves nothing.
+        t.oom_killed = Some(false);
+        t.exit_code = Some(0);
+        t.generator_healthy = Some(false);
+        assert_eq!(evaluate(&t, &p()).outcome, TrialOutcome::Inconclusive);
     }
     #[test]
     fn median_is_not_mean() {
