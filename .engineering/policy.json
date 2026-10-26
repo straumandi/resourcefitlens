@@ -15,13 +15,14 @@
     ".oxfmtrc.json": "9009a6abdd3427cbb123de9bbc6df81c74ad084e78dddfd32522e26d5301bd68",
     "rust-toolchain.toml": "d13306be0ecda81ce779baa290ffb417380d525928477f16200884b5169cca33",
     "tools/security-tools.json": "9e1299baf111b1f35427ad399ea90e8eae08c5c5bdb73ab1583bfc8ad9df637f",
-    "tools/check-policy.mjs": "26512f6496491d67220a6155a9d1eb528b5bbdeec3040309e12d752e3b4b9379",
+    "tools/check-policy.mjs": "988428ddfa9a8028c30df31414ca213517a592342c745be97dc9bd2ed23baf55",
+    "tools/check-policy.test.mjs": "32cf03c68ed3723878ad12a94ea2c6e296198f554c58ea1369c3d886fba1e5de",
     "tools/check-contracts.mjs": "ced34bf849c6a932a468c76ec684fd9b19d052c61618dd0683ad71c2bb7cf8ed",
     "tools/check-security.mjs": "776e64c675445c9269e7a54343cc400020561cb9edcf6963b5531672dc069e01",
     "tools/install-security.mjs": "1c509611d86af61715b01ef61d9e9973ee1db4086c8246789e37e1e5caff6f64",
     "tools/quality-gate.mjs": "3d4e0a8d5dee99fe08cfdc4ec708e89c3e118fd7e8e3442b23e6e9023572d264",
     "tools/quality-gate.test.mjs": "2f3a55622e63415a1de6841e17f575bd892f0410d498e836599269f4992cdf68",
-    "docs/engineering/STANDARD.md": "1a12e5db79975402df6aef05f2fbfe544954fa70f84d37f56b7f4fd428160324",
+    "docs/engineering/STANDARD.md": "b538b57c38921da5ce66fbda7eb5ee1eec9c3fd4d289af3446f770da58436999",
     "docs/engineering/TOOLING.md": "9970e0b509cc8fd4cbcd13f56766d75009cb3154c226e51f1ad7be23fb7f2740"
   }
 }
