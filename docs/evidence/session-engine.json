@@ -1,0 +1,21 @@
+{
+  "recordedAt": "2026-10-26T01:19:52.902Z",
+  "engine": {
+    "version": "29.8.2",
+    "os": "Docker Desktop",
+    "arch": "aarch64",
+    "cgroup": "2"
+  },
+  "scenarios": [
+    {
+      "scenario": "session-cancel-measured",
+      "phases": ["preparing", "readiness", "measuring", "cleanup", "cancelled"],
+      "ownedDuringRun": 2,
+      "lastTrial": {
+        "oomKilled": false,
+        "exitCode": 0,
+        "evidence": "Cancelled; the target's final state was inspected before cleanup."
+      }
+    }
+  ]
+}

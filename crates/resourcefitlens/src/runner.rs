@@ -188,6 +188,39 @@ pub fn work_summary(p: &Plan) -> Value {
     }
     summary
 }
+/// What a trial is doing. Reported as it happens; no progress fraction or ETA is invented.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Stage {
+    /// Preflight, generator version probe, network or target container creation.
+    Preparing,
+    Readiness,
+    Warmup,
+    Measuring,
+    /// Reading the target's final state and the resource samples.
+    Collecting,
+    /// Removing owned resources after the run ended, failed or was cancelled.
+    Cleanup,
+}
+/// Progress a run reports to the terminal or the local API.
+pub enum Event {
+    /// Preflight passed; every later call uses this engine and these image identities.
+    Pinned(Box<preflight::Preflight>),
+    Trial {
+        budget: Budget,
+        variant: Variant,
+        repetition: usize,
+    },
+    Stage(Stage),
+    /// The evidence so far, after each trial and once more before it is saved.
+    Evidence(Box<Experiment>),
+    /// Owned-resource cleanup ended; `residual` names what remains, `error` why it could not run.
+    Cleaned {
+        residual: Vec<String>,
+        error: Option<String>,
+    },
+}
+pub type Progress<'a> = &'a (dyn Fn(Event) + Send + Sync);
 tokio::task_local! { static ENDPOINT: String; }
 async fn command(args: &[String], stdin: Option<String>, seconds: u64) -> Result<(i32, String)> {
     let mut builder = Command::new("docker");
@@ -620,8 +653,9 @@ async fn one(
     variant: Variant,
     image: &str,
     repetition: usize,
-    ledger: &mut Ledger,
-    ledger_path: &Path,
+    // The ledger and where it is saved; every owned name is recorded before it is created.
+    (ledger, ledger_path): (&mut Ledger, &Path),
+    progress: Progress<'_>,
 ) -> Result<Trial> {
     let suffix = format!("{}-{repetition}-{}", b.id, variant);
     ensure!(
@@ -676,6 +710,7 @@ async fn one(
         limits_verified,
         "Docker did not preserve the requested resource limits"
     );
+    progress(Event::Stage(Stage::Readiness));
     let mut ready = false;
     for n in 0..5 {
         let gen_name = format!("{name}-ready-{n}");
@@ -694,6 +729,7 @@ async fn one(
         "Target readiness failed; no measured trial was performed"
     );
     if p.warmup_seconds > 0 {
+        progress(Event::Stage(Stage::Warmup));
         let gen_name = format!("{name}-warmup");
         ledger.containers.push(gen_name.clone());
         ledger_write(ledger_path, ledger)?;
@@ -711,6 +747,7 @@ async fn one(
     let gen_name = format!("{name}-measured");
     ledger.containers.push(gen_name.clone());
     ledger_write(ledger_path, ledger)?;
+    progress(Event::Stage(Stage::Measuring));
     // Sample only the measured phase: readiness and warmup traffic are already over.
     let endpoint = ENDPOINT.try_with(Clone::clone).ok();
     let target_sampler = crate::stats::Sampler::start(endpoint.clone(), name.clone(), false);
@@ -724,6 +761,7 @@ async fn one(
         false,
     )
     .await;
+    progress(Event::Stage(Stage::Collecting));
     let (target_samples, generator_samples) =
         tokio::join!(target_sampler.finish(), generator_sampler.finish());
     let mut sampling_errors = Vec::new();
@@ -823,7 +861,7 @@ pub fn generator_validity(
     Some(utilization < GENERATOR_CPU_MAX)
 }
 /// Runner failure text kept in evidence: redacted, terminal-safe and within the contract bound.
-fn diagnostic(e: &anyhow::Error) -> String {
+pub(crate) fn diagnostic(e: &anyhow::Error) -> String {
     let text = crate::safe(&crate::privacy::Redactor::from_env().redact(&format!("{e:#}")));
     let mut used = 0;
     text.chars()
@@ -833,7 +871,27 @@ fn diagnostic(e: &anyhow::Error) -> String {
         })
         .collect()
 }
-pub async fn run(p: Plan, output: &Path) -> Result<Experiment> {
+/// Runs a validated plan on the currently selected Docker context. `cancelled` resolves with a
+/// short reason (a signal name or an API request) to stop scheduling; the in-flight trial is
+/// recorded and owned resources removed.
+pub async fn run(
+    p: Plan,
+    output: &Path,
+    cancelled: impl Future<Output = &'static str>,
+    progress: Progress<'_>,
+) -> Result<Experiment> {
+    progress(Event::Stage(Stage::Preparing));
+    let selected = preflight::selected().await?;
+    run_on(p, output, selected, cancelled, progress).await
+}
+/// Like `run`, on a Docker context and endpoint chosen earlier by `preflight::selected`.
+pub async fn run_on(
+    p: Plan,
+    output: &Path,
+    (context, endpoint): (String, String),
+    cancelled: impl Future<Output = &'static str>,
+    progress: Progress<'_>,
+) -> Result<Experiment> {
     validate(&p)?;
     ensure!(!output.exists(), "Output already exists; choose a new path");
     let ledger_path = output.with_extension("owned.json");
@@ -841,14 +899,22 @@ pub async fn run(p: Plan, output: &Path) -> Result<Experiment> {
         !ledger_path.exists(),
         "Ownership ledger already exists; inspect/clean it first"
     );
-    let (context, endpoint) = preflight::selected().await?;
-    ENDPOINT.scope(endpoint.clone(), async move {
-        let checked = preflight::inspect(&p, context, endpoint).await?;
-        eprintln!("  Docker context: {} · {} · Engine {} / API {} · {} CPUs / {} bytes · {} · cgroup {}", crate::safe(&checked.context), crate::safe(&crate::privacy::Redactor::from_env().redact(&checked.endpoint)), checked.engine_version, checked.api_version, checked.cpus, checked.memory_bytes, checked.architecture, checked.cgroup_version);
-        run_checked(p, output, checked).await
-    }).await
+    progress(Event::Stage(Stage::Preparing));
+    ENDPOINT
+        .scope(endpoint.clone(), async move {
+            let checked = preflight::inspect(&p, context, endpoint).await?;
+            progress(Event::Pinned(Box::new(checked.clone())));
+            run_checked(p, output, checked, cancelled, progress).await
+        })
+        .await
 }
-async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> Result<Experiment> {
+async fn run_checked(
+    p: Plan,
+    output: &Path,
+    checked: preflight::Preflight,
+    cancelled: impl Future<Output = &'static str>,
+    progress: Progress<'_>,
+) -> Result<Experiment> {
     let ledger_path = output.with_extension("owned.json");
     let metadata_path = output.with_extension("preflight.json");
     ensure!(
@@ -963,10 +1029,12 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
                 };
                 for variant in order {
                     preflight::verify_daemon(&checked).await?;
-                    eprintln!(
-                        "  {} MiB / {} CPU · {variant} · repetition {repetition}",
-                        b.memory_mi_b, b.cpu
-                    );
+                    progress(Event::Trial {
+                        budget: b.clone(),
+                        variant,
+                        repetition,
+                    });
+                    progress(Event::Stage(Stage::Preparing));
                     let image = if variant == Variant::Baseline {
                         experiment.baseline.clone()
                     } else {
@@ -985,8 +1053,8 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
                         variant,
                         &image,
                         repetition,
-                        &mut ledger,
-                        &ledger_path,
+                        (&mut ledger, &ledger_path),
+                        progress,
                     )
                     .await;
                     *in_flight.lock().unwrap_or_else(|e| e.into_inner()) = None;
@@ -995,11 +1063,13 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
                         Ok(t) if t.error.is_some() => {
                             experiment.trials.push(t);
                             checkpoint(&checkpoint_path, &experiment)?;
+                            progress(Event::Evidence(Box::new(experiment.clone())));
                             bail!("Trial failed; partial evidence preserved");
                         }
                         Ok(t) => {
                             experiment.trials.push(t);
                             checkpoint(&checkpoint_path, &experiment)?;
+                            progress(Event::Evidence(Box::new(experiment.clone())));
                         }
                         Err(e) => {
                             experiment.trials.push(Trial {
@@ -1020,6 +1090,7 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
                                 generator_resources: None,
                             });
                             checkpoint(&checkpoint_path, &experiment)?;
+                            progress(Event::Evidence(Box::new(experiment.clone())));
                             bail!("Trial failed; partial evidence preserved");
                         }
                     }
@@ -1035,7 +1106,7 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
             let completion = if r.is_ok() { Completion::Complete } else { Completion::Failed };
             (r, completion)
         }
-        signal = interrupted() => (
+        signal = cancelled => (
             Err(anyhow::anyhow!("Cancelled by {signal}; partial evidence preserved")),
             Completion::Cancelled,
         ),
@@ -1075,7 +1146,19 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
         // A failed evidence write must never bypass owned-resource cleanup or the final save.
         checkpoint_error = checkpoint(&checkpoint_path, &experiment).err();
     }
+    progress(Event::Stage(Stage::Cleanup));
     let cleaned = cleanup(&ledger).await;
+    progress(match &cleaned {
+        Ok(report) => Event::Cleaned {
+            residual: report.residual.clone(),
+            error: None,
+        },
+        Err(e) => Event::Cleaned {
+            residual: vec![],
+            error: Some(diagnostic(e)),
+        },
+    });
+    progress(Event::Evidence(Box::new(experiment.clone())));
     let recover = format!(
         "resourcefitlens cleanup --ledger {}",
         crate::safe(&ledger_path.display().to_string())
@@ -1116,7 +1199,7 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
     Ok(experiment)
 }
 /// Resolves on Ctrl+C, or SIGTERM on Unix, and names the signal.
-async fn interrupted() -> &'static str {
+pub async fn interrupted() -> &'static str {
     #[cfg(unix)]
     if let Ok(mut term) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
     {

@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-10-25T23:45:50.010Z",
+  "recordedAt": "2026-10-26T01:19:06.792Z",
   "engine": {
     "version": "29.8.2",
     "os": "Docker Desktop",
@@ -14,10 +14,10 @@
       "phase": "measured",
       "ownedDuringRun": {
         "containers": [
-          "resourcefitlens-7f4d1bb5-2fbb-4e32-90f9-780ab9f3d650-128-1-1-baseline",
-          "resourcefitlens-7f4d1bb5-2fbb-4e32-90f9-780ab9f3d650-128-1-1-baseline-measured"
+          "resourcefitlens-21d1b92d-79f5-4edb-b846-d5da5f5c8c46-128-1-1-baseline",
+          "resourcefitlens-21d1b92d-79f5-4edb-b846-d5da5f5c8c46-128-1-1-baseline-measured"
         ],
-        "networks": ["resourcefitlens-7f4d1bb5-2fbb-4e32-90f9-780ab9f3d650-network"]
+        "networks": ["resourcefitlens-21d1b92d-79f5-4edb-b846-d5da5f5c8c46-network"]
       },
       "exitCode": 2,
       "lastTrial": {
@@ -39,7 +39,43 @@
       },
       "unrelatedUnchanged": true,
       "unrelatedCount": {
-        "containers": 26,
+        "containers": 27,
+        "networks": 8
+      }
+    },
+    {
+      "scenario": "sigterm-checkpoint-failure",
+      "signal": "SIGTERM",
+      "phase": "measured",
+      "ownedDuringRun": {
+        "containers": [
+          "resourcefitlens-2eeda689-7dbe-4f0e-a784-afd9dd3f6368-128-1-1-baseline",
+          "resourcefitlens-2eeda689-7dbe-4f0e-a784-afd9dd3f6368-128-1-1-baseline-measured"
+        ],
+        "networks": ["resourcefitlens-2eeda689-7dbe-4f0e-a784-afd9dd3f6368-network"]
+      },
+      "exitCode": 2,
+      "checkpointFailure": true,
+      "lastTrial": {
+        "variant": "baseline",
+        "budgetId": "128-1",
+        "repetition": 1,
+        "requests": null,
+        "p95Ms": null,
+        "errorRate": null,
+        "peakMemoryMiB": null,
+        "oomKilled": false,
+        "exitCode": 0,
+        "limitsVerified": false,
+        "generatorHealthy": null,
+        "error": "Cancelled during this trial; no measurement completed.",
+        "evidence": "Cancelled; the target's final state was inspected before cleanup.",
+        "targetResources": null,
+        "generatorResources": null
+      },
+      "unrelatedUnchanged": true,
+      "unrelatedCount": {
+        "containers": 27,
         "networks": 8
       }
     },
@@ -49,10 +85,10 @@
       "phase": "target",
       "ownedDuringRun": {
         "containers": [
-          "resourcefitlens-fe512096-3766-4a0d-86b3-dd8e7003cea7-128-1-1-baseline",
-          "resourcefitlens-fe512096-3766-4a0d-86b3-dd8e7003cea7-128-1-1-baseline-ready-0"
+          "resourcefitlens-8a13328d-a48c-4834-890a-5a3791338070-128-1-1-baseline",
+          "resourcefitlens-8a13328d-a48c-4834-890a-5a3791338070-128-1-1-baseline-ready-0"
         ],
-        "networks": ["resourcefitlens-fe512096-3766-4a0d-86b3-dd8e7003cea7-network"]
+        "networks": ["resourcefitlens-8a13328d-a48c-4834-890a-5a3791338070-network"]
       },
       "exitCode": 2,
       "lastTrial": {
@@ -74,7 +110,7 @@
       },
       "unrelatedUnchanged": true,
       "unrelatedCount": {
-        "containers": 26,
+        "containers": 27,
         "networks": 8
       }
     },
@@ -84,27 +120,27 @@
       "phase": "measured",
       "ownedDuringRun": {
         "containers": [
-          "resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-128-1-1-baseline",
-          "resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-128-1-1-baseline-measured"
+          "resourcefitlens-40a51fec-e08f-4dda-87db-49993b16a2b9-128-1-1-baseline",
+          "resourcefitlens-40a51fec-e08f-4dda-87db-49993b16a2b9-128-1-1-baseline-measured"
         ],
-        "networks": ["resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-network"]
+        "networks": ["resourcefitlens-40a51fec-e08f-4dda-87db-49993b16a2b9-network"]
       },
       "exitCode": null,
       "ownedAfterCrash": {
         "containers": [
-          "resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-128-1-1-baseline",
-          "resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-128-1-1-baseline-measured"
+          "resourcefitlens-40a51fec-e08f-4dda-87db-49993b16a2b9-128-1-1-baseline",
+          "resourcefitlens-40a51fec-e08f-4dda-87db-49993b16a2b9-128-1-1-baseline-measured"
         ],
-        "networks": ["resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-network"]
+        "networks": ["resourcefitlens-40a51fec-e08f-4dda-87db-49993b16a2b9-network"]
       },
       "cleanup": [
-        "ResourceFitLens · cleanup for run 4876dec4-a07e-42d7-88f6-ff2a1eb16055",
+        "ResourceFitLens · cleanup for run 40a51fec-e08f-4dda-87db-49993b16a2b9",
         "",
-        "  removed   container resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-128-1-1-baseline",
-        "  removed   container resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-128-1-1-baseline-measured",
-        "  removed   network resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-network",
-        "  absent    container resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-version",
-        "  absent    container resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-128-1-1-baseline-ready-0",
+        "  removed   container resourcefitlens-40a51fec-e08f-4dda-87db-49993b16a2b9-128-1-1-baseline",
+        "  removed   container resourcefitlens-40a51fec-e08f-4dda-87db-49993b16a2b9-128-1-1-baseline-measured",
+        "  removed   network resourcefitlens-40a51fec-e08f-4dda-87db-49993b16a2b9-network",
+        "  absent    container resourcefitlens-40a51fec-e08f-4dda-87db-49993b16a2b9-version",
+        "  absent    container resourcefitlens-40a51fec-e08f-4dda-87db-49993b16a2b9-128-1-1-baseline-ready-0",
         "",
         "  Partial evidence from the interrupted run: <tmp>/experiment.partial.json",
         "  It is inconclusive by design. Inspect it with: resourcefitlens compare <tmp>/experiment.partial.json",
@@ -113,7 +149,7 @@
       ],
       "unrelatedUnchanged": true,
       "unrelatedCount": {
-        "containers": 26,
+        "containers": 27,
         "networks": 8
       }
     },
@@ -122,20 +158,20 @@
       "signal": "SIGKILL",
       "phase": "network",
       "ownedDuringRun": {
-        "containers": ["resourcefitlens-2ec50fc8-6b8e-4a91-8f94-1c2c41c9791e-128-1-1-baseline"],
-        "networks": ["resourcefitlens-2ec50fc8-6b8e-4a91-8f94-1c2c41c9791e-network"]
+        "containers": [],
+        "networks": ["resourcefitlens-081e7992-0c14-48d5-b29d-e0fee6ac5cd7-network"]
       },
       "exitCode": null,
       "ownedAfterCrash": {
-        "containers": ["resourcefitlens-2ec50fc8-6b8e-4a91-8f94-1c2c41c9791e-128-1-1-baseline"],
-        "networks": ["resourcefitlens-2ec50fc8-6b8e-4a91-8f94-1c2c41c9791e-network"]
+        "containers": ["resourcefitlens-081e7992-0c14-48d5-b29d-e0fee6ac5cd7-128-1-1-baseline"],
+        "networks": ["resourcefitlens-081e7992-0c14-48d5-b29d-e0fee6ac5cd7-network"]
       },
       "cleanup": [
-        "ResourceFitLens · cleanup for run 2ec50fc8-6b8e-4a91-8f94-1c2c41c9791e",
+        "ResourceFitLens · cleanup for run 081e7992-0c14-48d5-b29d-e0fee6ac5cd7",
         "",
-        "  removed   container resourcefitlens-2ec50fc8-6b8e-4a91-8f94-1c2c41c9791e-128-1-1-baseline",
-        "  removed   network resourcefitlens-2ec50fc8-6b8e-4a91-8f94-1c2c41c9791e-network",
-        "  absent    container resourcefitlens-2ec50fc8-6b8e-4a91-8f94-1c2c41c9791e-version",
+        "  removed   container resourcefitlens-081e7992-0c14-48d5-b29d-e0fee6ac5cd7-128-1-1-baseline",
+        "  removed   network resourcefitlens-081e7992-0c14-48d5-b29d-e0fee6ac5cd7-network",
+        "  absent    container resourcefitlens-081e7992-0c14-48d5-b29d-e0fee6ac5cd7-version",
         "",
         "  Partial evidence from the interrupted run: <tmp>/experiment.partial.json",
         "  It is inconclusive by design. Inspect it with: resourcefitlens compare <tmp>/experiment.partial.json",
@@ -144,7 +180,7 @@
       ],
       "unrelatedUnchanged": true,
       "unrelatedCount": {
-        "containers": 26,
+        "containers": 27,
         "networks": 8
       }
     }
