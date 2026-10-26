@@ -32,7 +32,9 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: node tools/engine-risk.mjs
       - run: pnpm check
-      - run: pnpm exec playwright install --with-deps chromium
+      # The ubuntu-24.04 image already carries Chrome's system libraries. `--with-deps` apt-installed
+      # about 36 packages each run and took 700-800 s on slow mirror days (24-28 s otherwise).
+      - run: pnpm exec playwright install chromium
       - run: pnpm check:ui
       # Linux x64 release archive: built, then smoke-tested outside the checkout (docs/RELEASING.md).
       - run: pnpm package
