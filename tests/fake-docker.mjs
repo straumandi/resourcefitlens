@@ -233,12 +233,19 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
       );
       process.exit(1);
     }
+    // Keep the script the runner sent so tests can check what the generator would run.
+    if (flag('--name').endsWith('-measured')) writeFileSync(filename + '.script', input);
+    // Like k6 with the runner's thresholds: totals include setup traffic, the measured
+    // submetrics do not.
     output({
       metrics: {
         checks: { values: { rate: 1 } },
-        http_reqs: { values: { count: 100 } },
-        http_req_duration: { values: { 'p(95)': 42 } },
-        http_req_failed: { values: { rate: 0 } },
+        http_reqs: { values: { count: 107 } },
+        'http_reqs{scenario:measured}': { values: { count: 100 } },
+        'iterations{scenario:measured}': { values: { count: 100 } },
+        http_req_duration: { values: { 'p(95)': 900 } },
+        'http_req_duration{scenario:measured}': { values: { 'p(95)': 42 } },
+        'http_req_failed{scenario:measured}': { values: { rate: 0 } },
         dropped_iterations: { values: { count: 0 } },
       },
     });

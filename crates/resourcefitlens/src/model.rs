@@ -205,6 +205,40 @@ pub struct Experiment {
     pub budgets: Vec<Budget>,
     #[schemars(length(max = 1440))]
     pub trials: Vec<Trial>,
+    /// What the load generator ran. Absent in bundles written before workload identities.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workload_identity: Option<WorkloadIdentity>,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum WorkloadKind {
+    Builtin,
+    Script,
+}
+/// Identity and configuration of the k6 workload, recorded in every run.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WorkloadIdentity {
+    pub kind: WorkloadKind,
+    #[schemars(length(max = 1024))]
+    pub name: String,
+    #[schemars(length(min = 64, max = 64))]
+    pub sha256: Option<String>,
+    #[schemars(range(max = 65536))]
+    pub bytes: Option<u64>,
+    /// Immutable generator image ID.
+    #[schemars(length(max = 256))]
+    pub generator: String,
+    #[schemars(length(max = 32))]
+    pub k6_version: String,
+    #[schemars(range(min = 1, max = 200))]
+    pub iterations_per_second: u32,
+    #[schemars(range(min = 1, max = 120))]
+    pub measured_seconds: u64,
+    #[schemars(range(max = 30))]
+    pub warmup_seconds: u64,
+    #[schemars(length(max = 1024))]
+    pub phases: String,
 }
 // Serde cannot deny unknown fields through `flatten`; the schema still closes the object.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
@@ -296,6 +330,36 @@ pub fn validate_text(e: &Experiment) -> Result<()> {
         ("candidate", &e.candidate),
     ] {
         within(field, value, TEXT_MAX)?;
+    }
+    if let Some(identity) = &e.workload_identity {
+        for (field, value, max) in [
+            ("workloadIdentity.name", &identity.name, 1024),
+            ("workloadIdentity.generator", &identity.generator, 256),
+            ("workloadIdentity.k6Version", &identity.k6_version, 32),
+            ("workloadIdentity.phases", &identity.phases, 1024),
+        ] {
+            within(field, value, max)?;
+        }
+        ensure!(
+            identity.sha256.as_ref().is_none_or(|s| utf16_len(s) == 64),
+            "Evidence field `workloadIdentity.sha256` must have exactly 64 characters"
+        );
+        ensure!(
+            identity.bytes.is_none_or(|n| n <= 65536),
+            "Evidence field `workloadIdentity.bytes` exceeds 65536"
+        );
+        ensure!(
+            (1..=200).contains(&identity.iterations_per_second),
+            "Evidence field `workloadIdentity.iterationsPerSecond` must be 1–200"
+        );
+        ensure!(
+            (1..=120).contains(&identity.measured_seconds),
+            "Evidence field `workloadIdentity.measuredSeconds` must be 1–120"
+        );
+        ensure!(
+            identity.warmup_seconds <= 30,
+            "Evidence field `workloadIdentity.warmupSeconds` exceeds 30"
+        );
     }
     for t in &e.trials {
         within("trials[].evidence", &t.evidence, EVIDENCE_MAX)?;

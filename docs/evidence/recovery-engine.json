@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-10-25T18:46:29.101Z",
+  "recordedAt": "2026-10-25T23:45:50.010Z",
   "engine": {
     "version": "29.8.2",
     "os": "Docker Desktop",
@@ -14,10 +14,10 @@
       "phase": "measured",
       "ownedDuringRun": {
         "containers": [
-          "resourcefitlens-e990e277-6c67-4477-92db-81094a80728c-128-1-1-baseline",
-          "resourcefitlens-e990e277-6c67-4477-92db-81094a80728c-128-1-1-baseline-measured"
+          "resourcefitlens-7f4d1bb5-2fbb-4e32-90f9-780ab9f3d650-128-1-1-baseline",
+          "resourcefitlens-7f4d1bb5-2fbb-4e32-90f9-780ab9f3d650-128-1-1-baseline-measured"
         ],
-        "networks": ["resourcefitlens-e990e277-6c67-4477-92db-81094a80728c-network"]
+        "networks": ["resourcefitlens-7f4d1bb5-2fbb-4e32-90f9-780ab9f3d650-network"]
       },
       "exitCode": 2,
       "lastTrial": {
@@ -49,10 +49,10 @@
       "phase": "target",
       "ownedDuringRun": {
         "containers": [
-          "resourcefitlens-0967d0e9-c0b6-4d56-bf8a-0ceaae4b5ee2-128-1-1-baseline",
-          "resourcefitlens-0967d0e9-c0b6-4d56-bf8a-0ceaae4b5ee2-128-1-1-baseline-ready-0"
+          "resourcefitlens-fe512096-3766-4a0d-86b3-dd8e7003cea7-128-1-1-baseline",
+          "resourcefitlens-fe512096-3766-4a0d-86b3-dd8e7003cea7-128-1-1-baseline-ready-0"
         ],
-        "networks": ["resourcefitlens-0967d0e9-c0b6-4d56-bf8a-0ceaae4b5ee2-network"]
+        "networks": ["resourcefitlens-fe512096-3766-4a0d-86b3-dd8e7003cea7-network"]
       },
       "exitCode": 2,
       "lastTrial": {
@@ -84,27 +84,27 @@
       "phase": "measured",
       "ownedDuringRun": {
         "containers": [
-          "resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-128-1-1-baseline",
-          "resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-128-1-1-baseline-measured"
+          "resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-128-1-1-baseline",
+          "resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-128-1-1-baseline-measured"
         ],
-        "networks": ["resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-network"]
+        "networks": ["resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-network"]
       },
       "exitCode": null,
       "ownedAfterCrash": {
         "containers": [
-          "resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-128-1-1-baseline",
-          "resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-128-1-1-baseline-measured"
+          "resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-128-1-1-baseline",
+          "resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-128-1-1-baseline-measured"
         ],
-        "networks": ["resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-network"]
+        "networks": ["resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-network"]
       },
       "cleanup": [
-        "ResourceFitLens · cleanup for run 5c6e8012-4422-4850-a9e7-73a5dc47e093",
+        "ResourceFitLens · cleanup for run 4876dec4-a07e-42d7-88f6-ff2a1eb16055",
         "",
-        "  removed   container resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-128-1-1-baseline",
-        "  removed   container resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-128-1-1-baseline-measured",
-        "  removed   network resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-network",
-        "  absent    container resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-version",
-        "  absent    container resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-128-1-1-baseline-ready-0",
+        "  removed   container resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-128-1-1-baseline",
+        "  removed   container resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-128-1-1-baseline-measured",
+        "  removed   network resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-network",
+        "  absent    container resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-version",
+        "  absent    container resourcefitlens-4876dec4-a07e-42d7-88f6-ff2a1eb16055-128-1-1-baseline-ready-0",
         "",
         "  Partial evidence from the interrupted run: <tmp>/experiment.partial.json",
         "  It is inconclusive by design. Inspect it with: resourcefitlens compare <tmp>/experiment.partial.json",
@@ -122,20 +122,20 @@
       "signal": "SIGKILL",
       "phase": "network",
       "ownedDuringRun": {
-        "containers": ["resourcefitlens-d68dcd3c-9fd6-4d7b-96ca-94beed79197b-128-1-1-baseline"],
-        "networks": ["resourcefitlens-d68dcd3c-9fd6-4d7b-96ca-94beed79197b-network"]
+        "containers": ["resourcefitlens-2ec50fc8-6b8e-4a91-8f94-1c2c41c9791e-128-1-1-baseline"],
+        "networks": ["resourcefitlens-2ec50fc8-6b8e-4a91-8f94-1c2c41c9791e-network"]
       },
       "exitCode": null,
       "ownedAfterCrash": {
-        "containers": ["resourcefitlens-d68dcd3c-9fd6-4d7b-96ca-94beed79197b-128-1-1-baseline"],
-        "networks": ["resourcefitlens-d68dcd3c-9fd6-4d7b-96ca-94beed79197b-network"]
+        "containers": ["resourcefitlens-2ec50fc8-6b8e-4a91-8f94-1c2c41c9791e-128-1-1-baseline"],
+        "networks": ["resourcefitlens-2ec50fc8-6b8e-4a91-8f94-1c2c41c9791e-network"]
       },
       "cleanup": [
-        "ResourceFitLens · cleanup for run d68dcd3c-9fd6-4d7b-96ca-94beed79197b",
+        "ResourceFitLens · cleanup for run 2ec50fc8-6b8e-4a91-8f94-1c2c41c9791e",
         "",
-        "  removed   container resourcefitlens-d68dcd3c-9fd6-4d7b-96ca-94beed79197b-128-1-1-baseline",
-        "  removed   network resourcefitlens-d68dcd3c-9fd6-4d7b-96ca-94beed79197b-network",
-        "  absent    container resourcefitlens-d68dcd3c-9fd6-4d7b-96ca-94beed79197b-version",
+        "  removed   container resourcefitlens-2ec50fc8-6b8e-4a91-8f94-1c2c41c9791e-128-1-1-baseline",
+        "  removed   network resourcefitlens-2ec50fc8-6b8e-4a91-8f94-1c2c41c9791e-network",
+        "  absent    container resourcefitlens-2ec50fc8-6b8e-4a91-8f94-1c2c41c9791e-version",
         "",
         "  Partial evidence from the interrupted run: <tmp>/experiment.partial.json",
         "  It is inconclusive by design. Inspect it with: resourcefitlens compare <tmp>/experiment.partial.json",

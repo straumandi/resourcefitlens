@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
@@ -156,6 +156,99 @@ test('real engine: interrupted and crashed runs remove only their own resources'
       await writeFile(
         process.env.RESOURCEFITLENS_ENGINE_EVIDENCE,
         JSON.stringify(report, null, 2) + '\n',
+      );
+  }
+});
+
+test('real engine: a user k6 workload records measured-only counters; a broken script fails cleanly', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'resourcefitlens-engine-workload-'));
+  try {
+    await cp('fixtures/workloads', dir, { recursive: true });
+    const config = path.join(dir, 'checkout.plan.json');
+    const plan = JSON.parse(await readFile(config, 'utf8'));
+    Object.assign(plan, {
+      repetitions: 1,
+      warmupSeconds: 1,
+      durationSeconds: 4,
+      requestsPerSecond: 5,
+    });
+    plan.policy.minValidTrials = 1;
+    await writeFile(config, JSON.stringify(plan));
+    const before = inventory();
+    const out = path.join(dir, 'experiment.json');
+    const run = spawnSync(bin, ['run', config, '--output', out, '--trust'], {
+      encoding: 'utf8',
+      timeout: 300_000,
+    });
+    assert.ok([0, 1].includes(run.status), run.stderr);
+    const experiment = JSON.parse(await readFile(out, 'utf8'));
+    assert.ok(validateExperiment(experiment), JSON.stringify(validateExperiment.errors));
+    assert.equal(experiment.completion, 'complete');
+    assert.equal(experiment.workloadIdentity.kind, 'script');
+    assert.match(experiment.workloadIdentity.generator, /^sha256:[0-9a-f]{64}$/);
+    for (const trial of experiment.trials) {
+      // Two requests per iteration at 5 iterations/s for 4 s. setup() adds one request per
+      // k6 run; it must not appear in the measured count. The arrival-rate executor
+      // starts one iteration at t=0, so up to rate × duration + 1 iterations run.
+      assert.ok(
+        trial.requests >= 32 && trial.requests <= 42,
+        `measured requests ${trial.requests}`,
+      );
+      assert.equal(trial.requests % 2, 0, 'setup traffic excluded');
+      assert.equal(trial.errorRate, 0);
+      assert.ok(trial.p95Ms > 0);
+    }
+    evidence.push({
+      scenario: 'user-workload',
+      workload: experiment.workloadIdentity,
+      trials: experiment.trials.map((t) => ({
+        variant: t.variant,
+        requests: t.requests,
+        p95Ms: t.p95Ms,
+        errorRate: t.errorRate,
+      })),
+    });
+    // An exception at script load is a failed trial with the k6 diagnostic, never a pass.
+    await writeFile(
+      path.join(dir, 'checkout.js'),
+      (await readFile(path.join(dir, 'checkout.js'), 'utf8')) +
+        '\nthrow new Error("broken workload");\n',
+    );
+    const broken = path.join(dir, 'broken.json');
+    const failed = spawnSync(bin, ['run', config, '--output', broken, '--trust'], {
+      encoding: 'utf8',
+      timeout: 300_000,
+    });
+    assert.equal(failed.status, 2);
+    const partial = JSON.parse(await readFile(broken, 'utf8'));
+    assert.equal(partial.completion, 'failed');
+    assert.match(partial.trials.at(-1).error, /broken workload/);
+    assert.deepEqual(owned(), { containers: [], networks: [] });
+    assert.deepEqual(inventory(), before);
+    evidence.push({
+      scenario: 'broken-workload',
+      exitCode: failed.status,
+      error: partial.trials.at(-1).error.slice(0, 300),
+    });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+    const info = JSON.parse(docker('info', '--format', '{{json .}}'));
+    if (process.env.RESOURCEFITLENS_ENGINE_EVIDENCE)
+      await writeFile(
+        process.env.RESOURCEFITLENS_ENGINE_EVIDENCE.replace('recovery-engine', 'workload-engine'),
+        JSON.stringify(
+          {
+            recordedAt: new Date().toISOString(),
+            engine: {
+              version: info.ServerVersion,
+              os: info.OperatingSystem,
+              arch: info.Architecture,
+            },
+            scenarios: evidence.filter((e) => /workload/.test(e.scenario)),
+          },
+          null,
+          2,
+        ) + '\n',
       );
   }
 });

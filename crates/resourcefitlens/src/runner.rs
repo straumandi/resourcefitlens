@@ -21,13 +21,59 @@ pub struct Plan {
     pub candidate: String,
     pub port: u16,
     pub health_path: String,
-    pub request_path: String,
+    /// Path the built-in GET workload requests. Exactly one of this or `workload` is set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_path: Option<String>,
+    /// A user-supplied k6 script; see docs/WORKLOADS.md.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workload: Option<crate::workload::WorkloadSpec>,
     pub budgets: Vec<Budget>,
     pub policy: Policy,
     pub repetitions: usize,
     pub warmup_seconds: u64,
     pub duration_seconds: u64,
     pub requests_per_second: u32,
+    /// The validated script, read by `load_workload` before any Docker operation.
+    #[serde(skip)]
+    pub script: Option<crate::workload::Script>,
+}
+/// Reads and validates the plan's workload script, if it names one, relative to the plan file.
+pub fn load_workload(p: &mut Plan, plan_path: &Path) -> Result<()> {
+    if let Some(spec) = &p.workload {
+        let path = crate::workload::locate(plan_path, spec)?;
+        p.script = Some(crate::workload::read(&path)?);
+    }
+    Ok(())
+}
+/// What the generator runs, for previews and evidence.
+pub fn workload_identity(p: &Plan, generator: &str) -> crate::model::WorkloadIdentity {
+    use crate::model::{WorkloadIdentity, WorkloadKind};
+    let (kind, name, sha256, bytes) = match &p.script {
+        Some(s) => (
+            WorkloadKind::Script,
+            s.name.clone(),
+            Some(s.sha256.clone()),
+            Some(s.bytes as u64),
+        ),
+        None => (
+            WorkloadKind::Builtin,
+            format!("GET {}", p.request_path.as_deref().unwrap_or("")),
+            None,
+            None,
+        ),
+    };
+    WorkloadIdentity {
+        kind,
+        name,
+        sha256,
+        bytes,
+        generator: generator.to_owned(),
+        k6_version: preflight::K6_VERSION.to_owned(),
+        iterations_per_second: p.requests_per_second,
+        measured_seconds: p.duration_seconds,
+        warmup_seconds: p.warmup_seconds,
+        phases: "Readiness uses a built-in single-request probe. Warmup and measurement are separate k6 runs against the same target; only the measured run's scenario-tagged counters are recorded, so setup()/teardown() traffic and warmup are excluded.".into(),
+    }
 }
 /// Label on every container and network a run creates; its value is the run ID.
 pub const OWNER_LABEL: &str = "dev.resourcefitlens.run";
@@ -94,7 +140,15 @@ pub fn validate(p: &Plan) -> Result<()> {
             "Invalid image reference"
         );
     }
-    for path in [&p.health_path, &p.request_path] {
+    ensure!(
+        p.request_path.is_some() != p.workload.is_some(),
+        "Set exactly one of requestPath (built-in GET workload) or workload.script"
+    );
+    ensure!(
+        p.workload.is_none() || p.script.is_some(),
+        "The workload script was not loaded"
+    );
+    for path in std::iter::once(&p.health_path).chain(p.request_path.as_ref()) {
         ensure!(
             path.starts_with('/')
                 && !path.starts_with("//")
@@ -116,7 +170,23 @@ pub fn validate(p: &Plan) -> Result<()> {
 }
 pub fn work_summary(p: &Plan) -> Value {
     let trials = p.budgets.len() as u64 * p.repetitions as u64 * 2;
-    json!({"totalTrials": trials, "measuredSeconds": trials * p.duration_seconds, "warmupSeconds": trials * p.warmup_seconds, "scheduledRequests": trials * (p.duration_seconds + p.warmup_seconds) * u64::from(p.requests_per_second), "readinessAttemptsMax": trials * 5, "note":"Sequential trials; readiness probes and Docker/setup/cleanup time are additional. CPU quotas are not dedicated cores."})
+    let iterations =
+        trials * (p.duration_seconds + p.warmup_seconds) * u64::from(p.requests_per_second);
+    let mut summary = json!({"totalTrials": trials, "measuredSeconds": trials * p.duration_seconds, "warmupSeconds": trials * p.warmup_seconds, "scheduledIterations": iterations, "readinessAttemptsMax": trials * 5, "note":"Sequential trials; readiness probes and Docker/setup/cleanup time are additional. CPU quotas are not dedicated cores."});
+    if let Some(s) = &p.script {
+        summary["workload"] = json!({
+            "script": s.name, "sha256": s.sha256, "bytes": s.bytes, "imports": s.imports,
+            "setup": s.has_setup, "teardown": s.has_teardown,
+            "k6Runs": trials * if p.warmup_seconds > 0 { 2 } else { 1 },
+        });
+        summary["risks"] = json!([
+            "The script is code: it runs in the k6 generator container with access to the target network. Outbound network access is not restricted. Containers and consent are not a security sandbox.",
+            "setup() and teardown() run once per warmup and once per measured k6 run; they are excluded from measured counters but still reach the target.",
+            "Each iteration may send several requests; the rate is iterations per second.",
+            "The target container is recreated for every trial, so no state persists between trials.",
+        ]);
+    }
+    summary
 }
 tokio::task_local! { static ENDPOINT: String; }
 async fn command(args: &[String], stdin: Option<String>, seconds: u64) -> Result<(i32, String)> {
@@ -434,11 +504,14 @@ fn sync_parent(path: &Path) -> Result<()> {
     Ok(())
 }
 fn script(p: &Plan, path: &str, seconds: u64, ready: bool) -> String {
+    if !ready && let Some(user) = &p.script {
+        return crate::workload::compose(user, p.requests_per_second, seconds);
+    }
     let url = serde_json::to_string(&format!("http://target:{}{}", p.port, path)).unwrap();
     let options = if ready {
         json!({"vus":1,"iterations":1})
     } else {
-        json!({"scenarios":{"measured":{"executor":"constant-arrival-rate","rate":p.requests_per_second,"timeUnit":"1s","duration":format!("{seconds}s"),"preAllocatedVUs":20,"maxVUs":50}},"summaryTrendStats":["p(95)","avg","min","max"]})
+        json!({"scenarios":{"measured":{"executor":"constant-arrival-rate","rate":p.requests_per_second,"timeUnit":"1s","duration":format!("{seconds}s"),"preAllocatedVUs":20,"maxVUs":50}},"thresholds":crate::workload::measured_thresholds(),"summaryTrendStats":["p(95)","avg","min","max"]})
     };
     format!(
         "import http from 'k6/http'; import {{check}} from 'k6'; export const options={options}; export default function(){{const r=http.get({url},{{timeout:'3s'}});check(r,{{'successful':r=>r.status>=200&&r.status<400}});}} export function handleSummary(data){{return {{stdout:JSON.stringify(data)}};}}"
@@ -469,6 +542,8 @@ async fn load(
         "--read-only",
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges",
+        "-e",
+        &format!("TARGET=http://target:{}", p.port),
         "-i",
         ledger
             .generator_id
@@ -483,12 +558,18 @@ async fn load(
     let (_, data) = command(&args, Some(script(p, path, seconds, ready)), seconds + 30).await?;
     let value: Value = serde_json::from_str(data.trim()).context("Invalid k6 custom summary")?;
     ensure!(value["metrics"].is_object(), "Missing k6 metrics");
-    for (metric, field) in [
-        ("http_reqs", "count"),
-        ("http_req_duration", "p(95)"),
-        ("http_req_failed", "rate"),
-        ("checks", "rate"),
-    ] {
+    // Measured runs are read from scenario-tagged submetrics only; readiness from its check.
+    let required: &[(&str, &str)] = if ready {
+        &[("checks", "rate")]
+    } else {
+        &[
+            ("http_reqs{scenario:measured}", "count"),
+            ("iterations{scenario:measured}", "count"),
+            ("http_req_duration{scenario:measured}", "p(95)"),
+            ("http_req_failed{scenario:measured}", "rate"),
+        ]
+    };
+    for &(metric, field) in required {
         let number = value["metrics"][metric]["values"][field]
             .as_f64()
             .with_context(|| {
@@ -621,7 +702,7 @@ async fn one(
             ledger,
             &gen_name,
             p.warmup_seconds,
-            &p.request_path,
+            p.request_path.as_deref().unwrap_or("/"),
             false,
         )
         .await?;
@@ -639,7 +720,7 @@ async fn one(
         ledger,
         &gen_name,
         p.duration_seconds,
-        &p.request_path,
+        p.request_path.as_deref().unwrap_or("/"),
         false,
     )
     .await;
@@ -699,7 +780,10 @@ async fn one(
     };
     let state = inspect(&name).await?;
     let metrics = &summary["metrics"];
-    let requests = metrics["http_reqs"]["values"]["count"]
+    let requests = metrics["http_reqs{scenario:measured}"]["values"]["count"]
+        .as_f64()
+        .map(|n| n as u64);
+    let iterations = metrics["iterations{scenario:measured}"]["values"]["count"]
         .as_f64()
         .map(|n| n as u64);
     let dropped = metrics["dropped_iterations"]["values"]["count"]
@@ -710,7 +794,7 @@ async fn one(
     } else {
         generator_validity(
             dropped,
-            requests,
+            iterations,
             p.requests_per_second as f64 * p.duration_seconds as f64,
             generator_resources.as_ref(),
         )
@@ -718,7 +802,7 @@ async fn one(
     let peak_memory_mi_b = target_resources
         .as_ref()
         .and_then(|r| r.peak_working_set_mi_b);
-    let result=Trial{variant,budget_id:b.id.clone(),repetition,requests,p95_ms:metrics["http_req_duration"]["values"]["p(95)"].as_f64(),error_rate:metrics["http_req_failed"]["values"]["rate"].as_f64(),peak_memory_mi_b,oom_killed:state["State"]["OOMKilled"].as_bool(),exit_code:state["State"]["ExitCode"].as_i64().map(|x|x as i32),limits_verified,generator_healthy,error:sampling_error,evidence:"Experimental Docker CLI adapter; inspected HostConfig limits + State; k6 1.0.0 measured-only custom summary; Docker Engine stats stream for target and generator during the measured phase (about 1 sample/s; peak memory is the largest sampled working set). Host interference beyond these containers is unavailable.".into(),target_resources,generator_resources};
+    let result=Trial{variant,budget_id:b.id.clone(),repetition,requests,p95_ms:metrics["http_req_duration{scenario:measured}"]["values"]["p(95)"].as_f64(),error_rate:metrics["http_req_failed{scenario:measured}"]["values"]["rate"].as_f64(),peak_memory_mi_b,oom_killed:state["State"]["OOMKilled"].as_bool(),exit_code:state["State"]["ExitCode"].as_i64().map(|x|x as i32),limits_verified,generator_healthy,error:sampling_error,evidence:"Experimental Docker CLI adapter; inspected HostConfig limits + State; k6 1.0.0 summary of scenario=measured submetrics only (setup/teardown and warmup excluded); Docker Engine stats stream for target and generator during the measured phase (about 1 sample/s; peak memory is the largest sampled working set). Host interference beyond these containers is unavailable.".into(),target_resources,generator_resources};
     docker(&["rm", "-f", &gen_name, &name]).await?;
     Ok(result)
 }
@@ -809,10 +893,17 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
         schema_version: ExperimentVersion,
         name: p.name.clone(),
         source: "experimental Docker/k6 capture; target and generator sampled via Engine stats; other host load unavailable".into(),
-        workload: format!(
-            "GET {} · {} requests/s · {}s measured · {}s separate warmup",
-            p.request_path, p.requests_per_second, p.duration_seconds, p.warmup_seconds
-        ),
+        workload: match &p.script {
+            Some(s) => format!(
+                "k6 script {} (sha256 {}…, {} bytes) · {} iterations/s · {}s measured · {}s separate warmup",
+                s.name, &s.sha256[..12], s.bytes, p.requests_per_second, p.duration_seconds, p.warmup_seconds
+            ),
+            None => format!(
+                "GET {} · {} requests/s · {}s measured · {}s separate warmup",
+                p.request_path.as_deref().unwrap_or(""), p.requests_per_second, p.duration_seconds, p.warmup_seconds
+            ),
+        },
+        workload_identity: Some(workload_identity(&p, &checked.generator.id)),
         host: crate::safe(&crate::privacy::Redactor::from_env().redact(host.trim()))
             .chars()
             .take(512)
@@ -1099,7 +1190,7 @@ mod tests {
         let mut p: Plan =
             serde_json::from_str(include_str!("../../../fixtures/resourcefitlens.plan.json"))
                 .unwrap();
-        p.request_path = "/quote\"path".into();
-        assert!(script(&p, &p.request_path, 3, false).contains("quote\\\"path"));
+        p.request_path = Some("/quote\"path".into());
+        assert!(script(&p, p.request_path.as_deref().unwrap(), 3, false).contains("quote\\\"path"));
     }
 }

@@ -6,6 +6,7 @@ mod privacy;
 mod runner;
 mod server;
 mod stats;
+mod workload;
 include!("common.rs");
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
@@ -122,12 +123,13 @@ async fn run(cli: Cli) -> Result<u8> {
             Ok(code)
         }
         Commands::Plan { config } => {
-            let p: runner::Plan = serde_json::from_value(read(&config)?)?;
+            let mut p: runner::Plan = serde_json::from_value(read(&config)?)?;
+            runner::load_workload(&mut p, &config)?;
             runner::validate(&p)?;
             println!(
                 "{}",
                 serde_json::to_string_pretty(
-                    &serde_json::json!({"status":"validated (no Docker operations)","totalTrials":p.budgets.len()*p.repetitions*2,"work":runner::work_summary(&p),"plan":p,"limits":"CPU quotas, not dedicated cores. Experimental built-in HTTP workload; no external services or scripts."})
+                    &serde_json::json!({"status":"validated (no Docker operations)","totalTrials":p.budgets.len()*p.repetitions*2,"work":runner::work_summary(&p),"plan":p,"limits":"CPU quotas, not dedicated cores. One HTTP target per trial; no supporting services. A workload script runs only after run --trust."})
                 )?
             );
             Ok(0)
@@ -141,7 +143,8 @@ async fn run(cli: Cli) -> Result<u8> {
                 trust,
                 "Review the plan and local images, then use --trust to allow Docker execution"
             );
-            let p = serde_json::from_value(read(&config)?)?;
+            let mut p: runner::Plan = serde_json::from_value(read(&config)?)?;
+            runner::load_workload(&mut p, &config)?;
             let e = runner::run(p, &output).await?;
             let report = model::analyze(serde_json::to_value(e)?)?;
             render(&report);

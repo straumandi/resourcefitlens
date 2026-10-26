@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { validateExperiment, validateReport } from '../packages/contracts/generated/validators.js';
 
@@ -26,6 +27,60 @@ test('real CLI report crosses the Rust/JavaScript boundary', () => {
   const report = JSON.parse(result.stdout);
   assert.ok(validateReport(report), JSON.stringify(validateReport.errors));
   assert.ok(report.cells.some((c) => c.outcome === 'regression'));
+});
+
+test('workload identity bounds agree across imported CLI evidence and the browser contract', () => {
+  const dir = fs.mkdtempSync(path.join(tmpdir(), 'resourcefitlens-identity-'));
+  const file = path.join(dir, 'experiment.json');
+  const bundle = {
+    ...structuredClone(experiment),
+    workloadIdentity: {
+      kind: 'script',
+      name: '😀'.repeat(512),
+      sha256: 'a'.repeat(64),
+      bytes: 65536,
+      generator: 'g'.repeat(256),
+      k6Version: 'v'.repeat(32),
+      iterationsPerSecond: 200,
+      measuredSeconds: 120,
+      warmupSeconds: 30,
+      phases: '😀'.repeat(512),
+    },
+  };
+  const compare = (value) => {
+    fs.writeFileSync(file, JSON.stringify(value));
+    return spawnSync(bin, ['compare', file, '--json'], { encoding: 'utf8', timeout: 30_000 });
+  };
+  try {
+    assert.ok(validateExperiment(bundle), JSON.stringify(validateExperiment.errors));
+    const good = compare(bundle);
+    assert.equal(good.status, 1, good.stderr);
+    assert.ok(validateReport(JSON.parse(good.stdout)), JSON.stringify(validateReport.errors));
+    for (const [field, value] of [
+      ['name', '😀'.repeat(513)],
+      ['generator', 'g'.repeat(257)],
+      ['k6Version', 'v'.repeat(33)],
+      ['phases', '😀'.repeat(513)],
+      ['sha256', 'a'.repeat(63)],
+      ['sha256', 'a'.repeat(65)],
+      ['bytes', 65537],
+      ['iterationsPerSecond', 0],
+      ['iterationsPerSecond', 201],
+      ['measuredSeconds', 0],
+      ['measuredSeconds', 121],
+      ['warmupSeconds', 31],
+    ]) {
+      const bad = structuredClone(bundle);
+      bad.workloadIdentity[field] = value;
+      assert.equal(validateExperiment(bad), false, field);
+      const refused = compare(bad);
+      assert.equal(refused.status, 2, `${field}: ${refused.stderr}`);
+      assert.equal(refused.stdout, '', field);
+      assert.match(refused.stderr, new RegExp(`workloadIdentity\\.${field}`));
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('report schema and API schema describe the same report', () => {
