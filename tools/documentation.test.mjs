@@ -14,6 +14,7 @@ const docs = [
   'docs/COMPATIBILITY.md',
   'docs/RELEASE_CHECK_RECORD.md',
   'docs/LICENSE_REVIEW.md',
+  'docs/RELEASE_READINESS.md',
 ];
 test('documentation links resolve locally and images retain meaningful alt text', () => {
   let links = 0;
