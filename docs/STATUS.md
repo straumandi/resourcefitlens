@@ -29,6 +29,10 @@ must be refreshed for each final release commit rather than copying old test cou
 - Measured-phase target and generator resource samples from the Docker Engine stats
   stream (sampled peak working set, CPU utilization, throttling) and a
   generator-saturation validity rule. See [resource evidence](RESOURCE_EVIDENCE.md).
+- Controlled real-engine validation (#11, `pnpm test:validation`): CPU-quota and
+  memory-limit regressions, OOMKilled versus exit 137 and crashes, readiness failure,
+  generator saturation, zero traffic, collection failure and a stable pair, observed on
+  Docker Desktop arm64. See [runner](RUNNER.md#controlled-real-engine-validation-11).
 - Docker preflight and pinned endpoint/daemon identity checks; see
   [preflight/identity evidence](DOCKER_PREFLIGHT.md).
 - Self-contained macOS arm64/Linux x64 archive tooling, inventories/checksums,
@@ -46,7 +50,8 @@ not measurements. Sampled peak working set and CPU/throttling are stats-stream
 samples, not exact application peaks or proof of enforcement.
 
 Full host/generator utilization, stateful-target
-reset/support services, browser scheduling, broad OOM-under-load/host-noise coverage,
+reset/support services, browser scheduling, controlled-host noise and Linux runs of the
+[controlled validation](RUNNER.md#controlled-real-engine-validation-11),
 an automated daemon-restart drill, Linux real-engine recovery runs and a complete
 launch-platform matrix remain
 release work. Rootless/Desktop variants and other versions require real evidence.

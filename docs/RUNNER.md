@@ -65,9 +65,29 @@ Real-engine evidence: `pnpm test:engine` interrupts real runs with SIGTERM durin
 - Target inspection: configured memory/NanoCPU limits and final `State.OOMKilled`/exit status.
 - Generator health screen: no reported dropped iterations and at least 80% of the configured request count completed. This is a limited screen, not proof of spare host/generator capacity.
 - Host description: Docker OS/architecture/operating-system/CPU/memory metadata, including VM descriptions when the engine exposes them.
-- **Unavailable:** peak container memory, CPU utilization/throttling, full generator utilization, host contention, full image-signature verification, and raw distribution pooling. These are not fabricated.
+- Sampled target and generator resources during the measured phase ([resource evidence](RESOURCE_EVIDENCE.md)).
+- **Unavailable:** full generator utilization beyond the sampled stream, host contention, full image-signature verification, and raw distribution pooling. These are not fabricated.
 
-A target OOM before readiness is a setup failure, not a completed measured trial. OOM during load may also make generator completion insufficient; the conservative policy can keep that trial inconclusive. A manual exit 137 without `OOMKilled=true` is a target failure. Future real-engine validation must preserve final evidence even when generator capture fails.
+A target OOM before readiness is a setup failure, not a completed measured trial. An OOM kill or unsuccessful exit during load is a target failure whatever the generator saw; a manual exit 137 without `OOMKilled=true` is `target_failed`, never `oom`. A failed workload collection keeps the target's final state. All three were observed on a real engine (above).
+
+## Controlled real-engine validation (#11)
+
+`pnpm test:validation` builds the controlled targets in `fixtures/validation` (one image per behavior, built from `VALIDATION_BASE`, default `node:24-alpine`), runs paired experiments through the real CLI and checks each verdict. The last recording ([evidence/validation-engine.json](evidence/validation-engine.json)) is Docker Desktop, Engine 29.8.2, arm64, cgroup 2, on a shared developer machine:
+
+| Scenario (baseline → candidate)                      | Observed on the real engine                                                                                      |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| CPU quota: light → about 15 ms CPU per request, 36/s | `regression` at 0.5 CPU (CFS throttling recorded, candidate p95 up to about 400 ms); `stable` at 2 CPUs          |
+| Memory limit: light → retains 4 MiB per request      | `regression` at 128 MiB: every candidate trial `oom` with `OOMKilled=true`, exit 137; `stable` at 512 MiB        |
+| Self-inflicted SIGKILL → exit 1 crash                | `both_fail`: exit 137 with `OOMKilled=false` and exit 1 are both `target_failed`, never `oom`                    |
+| Light → `/health` never ready                        | Setup failure: no measured trial, capture `failed`, exit 2                                                       |
+| Light → 1.5 s responses at 100/s                     | Generator saturated (dropped work): candidate trials `inconclusive`, exit 2                                      |
+| User script that sends no request                    | Zero measured requests: every trial `inconclusive`, exit 2                                                       |
+| User script that throws at load                      | Collection failure: trial error kept with the target's final state (`OOMKilled=false`, exit 0), capture `failed` |
+| Same image on both sides                             | `stable`; p95 across six trials 0.8–3.9 ms on this host, recorded as observed noise                              |
+
+Two findings changed the product. Node as a container's PID 1 ignores a self-sent SIGKILL (the kernel protects a namespace's init), so the fixture runs the server under a shell. And a crashing target left the generator with dropped work, which read as `inconclusive` because generator health was checked first; the target's terminal state now comes first ([outcome semantics](OUTCOMES.md)).
+
+Limits of this evidence: one shared macOS host, not a controlled measurement host, so latencies show that limits act, not benchmark quality or thresholds for other machines. Linux engines, rootless setups and daemon restarts are not covered. Malformed or missing k6 summaries are covered by the protocol double (`tests/integration.test.mjs`), not here. The suite is opt-in and not part of CI.
 
 ## Release gates
 

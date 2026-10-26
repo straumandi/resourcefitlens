@@ -12,13 +12,15 @@ Each trial is classified in this order. The first match wins.
 | --------------------------------------------------- | ------------------ | ------------------------ |
 | `error` present (setup or collection failed)        | `invalid`          | no                       |
 | Limits not verified                                 | `inconclusive`     | no                       |
-| Generator health unknown or unhealthy               | `inconclusive`     | no                       |
 | `oomKilled: true`                                   | `oom`              | yes, as a failure        |
 | Nonzero exit code (137 alone is not OOM)            | `target_failed`    | yes, as a failure        |
+| Generator health unknown or unhealthy               | `inconclusive`     | no                       |
 | Final target state missing                          | `inconclusive`     | no                       |
 | Zero or missing requests, missing p95 or error rate | `inconclusive`     | no                       |
 | p95 > `p95MaxMs` or error rate > `errorRateMax`     | `threshold_failed` | yes, as a failure        |
 | Otherwise                                           | `pass`             | yes                      |
+
+The target's terminal state comes before generator health: Docker observes an OOM kill or an unsuccessful exit directly, and a dying target routinely leaves the generator with dropped or failed requests. On a real engine an exit-1 crash otherwise read as `inconclusive` instead of `target_failed` ([validation evidence](evidence/validation-engine.json)). Generator health still gates every measurement-based outcome.
 
 Thresholds are inclusive. A p95 exactly at `p95MaxMs` passes, and an error rate exactly at `errorRateMax` passes.
 

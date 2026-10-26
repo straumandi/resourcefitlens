@@ -1,0 +1,967 @@
+{
+  "recordedAt": "2026-10-26T08:49:30.922Z",
+  "engine": {
+    "version": "29.8.2",
+    "os": "Docker Desktop",
+    "arch": "aarch64",
+    "cgroup": "2",
+    "cpus": 14,
+    "memoryBytes": 8318976000
+  },
+  "note": "Shared developer host, not a controlled benchmark host. Timings show that limits act; they are not universal thresholds.",
+  "scenarios": [
+    {
+      "scenario": "cpu-quota",
+      "note": "About 15 ms of CPU per candidate request at 36 requests/s needs just over 0.5 cores.",
+      "exitCode": 1,
+      "verdict": "regression",
+      "completion": "complete",
+      "cells": [
+        {
+          "budget": {
+            "id": "cpu-half",
+            "memoryMiB": 256,
+            "cpu": 0.5
+          },
+          "outcome": "regression",
+          "baseline": ["pass", "pass", "pass"],
+          "candidate": ["threshold_failed", "threshold_failed", "threshold_failed"]
+        },
+        {
+          "budget": {
+            "id": "cpu-two",
+            "memoryMiB": 256,
+            "cpu": 2
+          },
+          "outcome": "stable",
+          "baseline": ["pass", "pass", "pass"],
+          "candidate": ["pass", "pass", "pass"]
+        }
+      ],
+      "trials": [
+        {
+          "variant": "baseline",
+          "budgetId": "cpu-half",
+          "repetition": 1,
+          "requests": 145,
+          "p95Ms": 0.4,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 21.01171875,
+          "targetCpuUtilization": 0.01997490774907749,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "cpu-half",
+          "repetition": 1,
+          "requests": 145,
+          "p95Ms": 377.3,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 22.63671875,
+          "targetCpuUtilization": 0.9798018751105608,
+          "throttledPeriods": 38,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "cpu-half",
+          "repetition": 2,
+          "requests": 144,
+          "p95Ms": 399.5,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 22.30078125,
+          "targetCpuUtilization": 0.9795683168316831,
+          "throttledPeriods": 38,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "baseline",
+          "budgetId": "cpu-half",
+          "repetition": 2,
+          "requests": 145,
+          "p95Ms": 0.4,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 21.0390625,
+          "targetCpuUtilization": 0.025250450450450452,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "baseline",
+          "budgetId": "cpu-half",
+          "repetition": 3,
+          "requests": 145,
+          "p95Ms": 0.4,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 21.08984375,
+          "targetCpuUtilization": 0.02474873786407767,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "cpu-half",
+          "repetition": 3,
+          "requests": 144,
+          "p95Ms": 170.5,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 22.62890625,
+          "targetCpuUtilization": 0.9823015680684247,
+          "throttledPeriods": 38,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "baseline",
+          "budgetId": "cpu-two",
+          "repetition": 1,
+          "requests": 145,
+          "p95Ms": 0.5,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 21.34765625,
+          "targetCpuUtilization": 0.007614245014245014,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "cpu-two",
+          "repetition": 1,
+          "requests": 145,
+          "p95Ms": 15.7,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 20.67578125,
+          "targetCpuUtilization": 0.2527198380566802,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "cpu-two",
+          "repetition": 2,
+          "requests": 144,
+          "p95Ms": 15.5,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 20.83203125,
+          "targetCpuUtilization": 0.24397080419580422,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "baseline",
+          "budgetId": "cpu-two",
+          "repetition": 2,
+          "requests": 144,
+          "p95Ms": 0.4,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 29.25390625,
+          "targetCpuUtilization": 0.006077574692442882,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "baseline",
+          "budgetId": "cpu-two",
+          "repetition": 3,
+          "requests": 145,
+          "p95Ms": 0.4,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 20.953125,
+          "targetCpuUtilization": 0.005959749647390691,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "cpu-two",
+          "repetition": 3,
+          "requests": 144,
+          "p95Ms": 15.5,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 20.70703125,
+          "targetCpuUtilization": 0.24609755969101121,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "scenario": "memory-limit",
+      "note": "The candidate retains 4 MiB per request: about 120 MiB after 30 requests.",
+      "exitCode": 1,
+      "verdict": "regression",
+      "completion": "complete",
+      "cells": [
+        {
+          "budget": {
+            "id": "mem-128",
+            "memoryMiB": 128,
+            "cpu": 1
+          },
+          "outcome": "regression",
+          "baseline": ["pass", "pass", "pass"],
+          "candidate": ["oom", "oom", "oom"]
+        },
+        {
+          "budget": {
+            "id": "mem-512",
+            "memoryMiB": 512,
+            "cpu": 1
+          },
+          "outcome": "stable",
+          "baseline": ["pass", "pass", "pass"],
+          "candidate": ["pass", "pass", "pass"]
+        }
+      ],
+      "trials": [
+        {
+          "variant": "baseline",
+          "budgetId": "mem-128",
+          "repetition": 1,
+          "requests": 31,
+          "p95Ms": 0.6,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 22.28125,
+          "targetCpuUtilization": 0.007229239766081872,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "mem-128",
+          "repetition": 1,
+          "requests": 30,
+          "p95Ms": 1.9,
+          "errorRate": 0.1,
+          "oomKilled": true,
+          "exitCode": 137,
+          "peakMemoryMiB": 101.2265625,
+          "targetCpuUtilization": 0.021794873595505616,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "mem-128",
+          "repetition": 2,
+          "requests": 31,
+          "p95Ms": 1.6,
+          "errorRate": 0.12903225806451613,
+          "oomKilled": true,
+          "exitCode": 137,
+          "peakMemoryMiB": 101.3671875,
+          "targetCpuUtilization": 0.020740196078431375,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "baseline",
+          "budgetId": "mem-128",
+          "repetition": 2,
+          "requests": 31,
+          "p95Ms": 0.6,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 19.91015625,
+          "targetCpuUtilization": 0.006637570093457943,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "baseline",
+          "budgetId": "mem-128",
+          "repetition": 3,
+          "requests": 31,
+          "p95Ms": 0.7,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 21.75390625,
+          "targetCpuUtilization": 0.006693945818610129,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "mem-128",
+          "repetition": 3,
+          "requests": 30,
+          "p95Ms": 2,
+          "errorRate": 0.13333333333333333,
+          "oomKilled": true,
+          "exitCode": 137,
+          "peakMemoryMiB": 103.11328125,
+          "targetCpuUtilization": 0.01954330985915493,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "baseline",
+          "budgetId": "mem-512",
+          "repetition": 1,
+          "requests": 31,
+          "p95Ms": 0.8,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 23.65625,
+          "targetCpuUtilization": 0.006878146934955545,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "mem-512",
+          "repetition": 1,
+          "requests": 31,
+          "p95Ms": 1.4,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 143.04296875,
+          "targetCpuUtilization": 0.017578069353327085,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "mem-512",
+          "repetition": 2,
+          "requests": 31,
+          "p95Ms": 1.6,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 139.96484375,
+          "targetCpuUtilization": 0.025042508219821513,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "baseline",
+          "budgetId": "mem-512",
+          "repetition": 2,
+          "requests": 31,
+          "p95Ms": 0.6,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 20.59375,
+          "targetCpuUtilization": 0.007066666666666667,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "baseline",
+          "budgetId": "mem-512",
+          "repetition": 3,
+          "requests": 31,
+          "p95Ms": 0.7,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 26.62109375,
+          "targetCpuUtilization": 0.0077583742116327965,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "mem-512",
+          "repetition": 3,
+          "requests": 31,
+          "p95Ms": 2.8,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 137.55078125,
+          "targetCpuUtilization": 0.022085271317829457,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "scenario": "exit-codes",
+      "note": "Baseline SIGKILLs itself after 5 requests; candidate exits 1.",
+      "exitCode": 0,
+      "verdict": "pass",
+      "completion": "complete",
+      "cells": [
+        {
+          "budget": {
+            "id": "exit",
+            "memoryMiB": 256,
+            "cpu": 1
+          },
+          "outcome": "both_fail",
+          "baseline": ["target_failed", "target_failed", "target_failed"],
+          "candidate": ["target_failed", "target_failed", "target_failed"]
+        }
+      ],
+      "trials": [
+        {
+          "variant": "baseline",
+          "budgetId": "exit",
+          "repetition": 1,
+          "requests": 28,
+          "p95Ms": 1.4,
+          "errorRate": 0.8214285714285714,
+          "oomKilled": false,
+          "exitCode": 137,
+          "peakMemoryMiB": 17.8671875,
+          "targetCpuUtilization": null,
+          "throttledPeriods": null,
+          "generatorHealthy": false,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "exit",
+          "repetition": 1,
+          "requests": 28,
+          "p95Ms": 1.1,
+          "errorRate": 0.8214285714285714,
+          "oomKilled": false,
+          "exitCode": 1,
+          "peakMemoryMiB": 23.1171875,
+          "targetCpuUtilization": null,
+          "throttledPeriods": null,
+          "generatorHealthy": false,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "exit",
+          "repetition": 2,
+          "requests": 28,
+          "p95Ms": 1.4,
+          "errorRate": 0.8214285714285714,
+          "oomKilled": false,
+          "exitCode": 1,
+          "peakMemoryMiB": 18.02734375,
+          "targetCpuUtilization": null,
+          "throttledPeriods": null,
+          "generatorHealthy": false,
+          "error": null
+        },
+        {
+          "variant": "baseline",
+          "budgetId": "exit",
+          "repetition": 2,
+          "requests": 28,
+          "p95Ms": 1,
+          "errorRate": 0.8214285714285714,
+          "oomKilled": false,
+          "exitCode": 137,
+          "peakMemoryMiB": 16.9921875,
+          "targetCpuUtilization": null,
+          "throttledPeriods": null,
+          "generatorHealthy": false,
+          "error": null
+        },
+        {
+          "variant": "baseline",
+          "budgetId": "exit",
+          "repetition": 3,
+          "requests": 28,
+          "p95Ms": 1.3,
+          "errorRate": 0.8214285714285714,
+          "oomKilled": false,
+          "exitCode": 137,
+          "peakMemoryMiB": 23.79296875,
+          "targetCpuUtilization": null,
+          "throttledPeriods": null,
+          "generatorHealthy": false,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "exit",
+          "repetition": 3,
+          "requests": 28,
+          "p95Ms": 1.9,
+          "errorRate": 0.8214285714285714,
+          "oomKilled": false,
+          "exitCode": 1,
+          "peakMemoryMiB": 16.96875,
+          "targetCpuUtilization": null,
+          "throttledPeriods": null,
+          "generatorHealthy": false,
+          "error": null
+        }
+      ]
+    },
+    {
+      "scenario": "readiness",
+      "note": "/health returns 503 forever in the candidate.",
+      "exitCode": 2,
+      "verdict": "inconclusive",
+      "completion": "failed",
+      "cells": [
+        {
+          "budget": {
+            "id": "ready",
+            "memoryMiB": 256,
+            "cpu": 1
+          },
+          "outcome": "inconclusive",
+          "baseline": ["pass"],
+          "candidate": ["invalid"]
+        }
+      ],
+      "trials": [
+        {
+          "variant": "baseline",
+          "budgetId": "ready",
+          "repetition": 1,
+          "requests": 30,
+          "p95Ms": 0.5,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 23.68359375,
+          "targetCpuUtilization": 0.0064469622331691295,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "ready",
+          "repetition": 1,
+          "requests": null,
+          "p95Ms": null,
+          "errorRate": null,
+          "oomKilled": null,
+          "exitCode": null,
+          "peakMemoryMiB": null,
+          "targetCpuUtilization": null,
+          "throttledPeriods": null,
+          "generatorHealthy": null,
+          "error": "Target readiness failed; no measured trial was performed"
+        }
+      ]
+    },
+    {
+      "scenario": "saturation",
+      "note": "The candidate answers after 1.5 s; 100/s needs 150 VUs, the runner allows 50.",
+      "exitCode": 2,
+      "verdict": "inconclusive",
+      "completion": "complete",
+      "cells": [
+        {
+          "budget": {
+            "id": "sat",
+            "memoryMiB": 256,
+            "cpu": 1
+          },
+          "outcome": "inconclusive",
+          "baseline": ["pass", "pass", "pass"],
+          "candidate": ["inconclusive", "inconclusive", "inconclusive"]
+        }
+      ],
+      "trials": [
+        {
+          "variant": "baseline",
+          "budgetId": "sat",
+          "repetition": 1,
+          "requests": 301,
+          "p95Ms": 2.1,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 21.015625,
+          "targetCpuUtilization": 0.041806701520912544,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "sat",
+          "repetition": 1,
+          "requests": 100,
+          "p95Ms": 1503.1,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 24.71875,
+          "targetCpuUtilization": 0.01348421052631579,
+          "throttledPeriods": 0,
+          "generatorHealthy": false,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "sat",
+          "repetition": 2,
+          "requests": 100,
+          "p95Ms": 1503.9,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 22.59765625,
+          "targetCpuUtilization": 0.010708481262327416,
+          "throttledPeriods": 0,
+          "generatorHealthy": false,
+          "error": null
+        },
+        {
+          "variant": "baseline",
+          "budgetId": "sat",
+          "repetition": 2,
+          "requests": 300,
+          "p95Ms": 0.7,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 22.62109375,
+          "targetCpuUtilization": 0.03373139371187236,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "baseline",
+          "budgetId": "sat",
+          "repetition": 3,
+          "requests": 301,
+          "p95Ms": 1.5,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 20.5234375,
+          "targetCpuUtilization": 0.031378081546075895,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "sat",
+          "repetition": 3,
+          "requests": 100,
+          "p95Ms": 1502.6,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 20.4375,
+          "targetCpuUtilization": 0.009974253200568991,
+          "throttledPeriods": 0,
+          "generatorHealthy": false,
+          "error": null
+        }
+      ]
+    },
+    {
+      "scenario": "zero-traffic",
+      "note": "A user script whose iterations send no request.",
+      "exitCode": 2,
+      "verdict": "inconclusive",
+      "completion": "complete",
+      "cells": [
+        {
+          "budget": {
+            "id": "idle",
+            "memoryMiB": 256,
+            "cpu": 1
+          },
+          "outcome": "inconclusive",
+          "baseline": ["inconclusive", "inconclusive", "inconclusive"],
+          "candidate": ["inconclusive", "inconclusive", "inconclusive"]
+        }
+      ],
+      "trials": [
+        {
+          "variant": "baseline",
+          "budgetId": "idle",
+          "repetition": 1,
+          "requests": 0,
+          "p95Ms": 0,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 23.8984375,
+          "targetCpuUtilization": 0,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "idle",
+          "repetition": 1,
+          "requests": 0,
+          "p95Ms": 0,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 17.2265625,
+          "targetCpuUtilization": 0,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "idle",
+          "repetition": 2,
+          "requests": 0,
+          "p95Ms": 0,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 23.7578125,
+          "targetCpuUtilization": 0,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "baseline",
+          "budgetId": "idle",
+          "repetition": 2,
+          "requests": 0,
+          "p95Ms": 0,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 16.97265625,
+          "targetCpuUtilization": 0,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "baseline",
+          "budgetId": "idle",
+          "repetition": 3,
+          "requests": 0,
+          "p95Ms": 0,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 17.09765625,
+          "targetCpuUtilization": 0.0000413599062133646,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "idle",
+          "repetition": 3,
+          "requests": 0,
+          "p95Ms": 0,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 17.234375,
+          "targetCpuUtilization": 0.0000535052754982415,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "scenario": "collection-failure",
+      "note": "The k6 script throws at load, so the measured run produces no summary.",
+      "exitCode": 2,
+      "verdict": "inconclusive",
+      "completion": "failed",
+      "cells": [
+        {
+          "budget": {
+            "id": "broken",
+            "memoryMiB": 256,
+            "cpu": 1
+          },
+          "outcome": "inconclusive",
+          "baseline": ["invalid"],
+          "candidate": []
+        }
+      ],
+      "trials": [
+        {
+          "variant": "baseline",
+          "budgetId": "broken",
+          "repetition": 1,
+          "requests": null,
+          "p95Ms": null,
+          "errorRate": null,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 16.92578125,
+          "targetCpuUtilization": null,
+          "throttledPeriods": null,
+          "generatorHealthy": null,
+          "error": "Docker command failed (exit 107): time=\"2026-10-26T08:49:01Z\" level=error msg=\"Error: broken workload\\n\\tat file:///-:5:7(17)\\n\" hint=\"script exception\"\n"
+        }
+      ]
+    },
+    {
+      "scenario": "unchanged-pair",
+      "note": "Same image for both variants; p95 across six trials 0.8–3.9 ms.",
+      "exitCode": 0,
+      "verdict": "pass",
+      "completion": "complete",
+      "cells": [
+        {
+          "budget": {
+            "id": "same",
+            "memoryMiB": 256,
+            "cpu": 1
+          },
+          "outcome": "stable",
+          "baseline": ["pass", "pass", "pass"],
+          "candidate": ["pass", "pass", "pass"]
+        }
+      ],
+      "trials": [
+        {
+          "variant": "baseline",
+          "budgetId": "same",
+          "repetition": 1,
+          "requests": 31,
+          "p95Ms": 1.8,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 22.2578125,
+          "targetCpuUtilization": 0.007054240491377274,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "same",
+          "repetition": 1,
+          "requests": 31,
+          "p95Ms": 1.8,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 19.63671875,
+          "targetCpuUtilization": 0.008722470063395164,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "same",
+          "repetition": 2,
+          "requests": 31,
+          "p95Ms": 1,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 19.875,
+          "targetCpuUtilization": 0.007062632446432777,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "baseline",
+          "budgetId": "same",
+          "repetition": 2,
+          "requests": 31,
+          "p95Ms": 0.8,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 20.51171875,
+          "targetCpuUtilization": 0.006975334742776603,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "baseline",
+          "budgetId": "same",
+          "repetition": 3,
+          "requests": 31,
+          "p95Ms": 1.7,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 21.82421875,
+          "targetCpuUtilization": 0.007997562724014336,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        },
+        {
+          "variant": "candidate",
+          "budgetId": "same",
+          "repetition": 3,
+          "requests": 31,
+          "p95Ms": 3.9,
+          "errorRate": 0,
+          "oomKilled": false,
+          "exitCode": 0,
+          "peakMemoryMiB": 19.58203125,
+          "targetCpuUtilization": 0.007778104575163399,
+          "throttledPeriods": 0,
+          "generatorHealthy": true,
+          "error": null
+        }
+      ]
+    }
+  ]
+}
