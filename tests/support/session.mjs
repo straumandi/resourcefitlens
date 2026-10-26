@@ -5,7 +5,8 @@ import {
   validateApiError,
   validateRunStatus,
 } from '../../packages/contracts/generated/validators.js';
-const bin = path.resolve('target/debug/resourcefitlens');
+// Live journeys run against the packaged binary when tools/packaged-ui.mjs sets this.
+const bin = process.env.RESOURCEFITLENS_BINARY ?? path.resolve('target/debug/resourcefitlens');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function session() {
   const child = spawn(bin, ['demo', '--no-browser'], {

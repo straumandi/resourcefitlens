@@ -4,6 +4,7 @@ All notable changes to ResourceFitLens are recorded here. Versions follow [Seman
 
 ## Unreleased
 
+- Packaged release validation (`pnpm validate:release`) on real Node and Python services with recorded macOS evidence; terminal `compare` output now lists OOM-killed and failed-exit trials; export overwrite refusals name the file. See docs/RELEASE_VALIDATION.md.
 - Inspector **Run an experiment** panel for `session --allow-runs`: plan review with digest, explicit consent, live phases and trial counts, cancel, reload/connection-loss recovery, cleanup-failure details and one-click inspection of partial or final run evidence, labelled as a measured run.
 - Local run API: `resourcefitlens session --plan <file> --output-dir <dir> [--allow-runs]` serves the inspector with plans validated at start. The browser can preview a plan (`/api/plans/{id}`) and, in an `--allow-runs` session, start it with consent bound to the plan digest, follow phases (`preparing` … `cleanup`, then `complete`/`failed`/`cancelled`/`cleanupFailed`), read partial evidence and cancel. One active run per session; Ctrl+C cancels and finishes cleanup before exit. See docs/RUN_API.md.
 - **Outcome semantics:** a trial whose target was OOM-killed or exited unsuccessfully is now `oom` / `target_failed` even when the load generator was unhealthy. Real-engine validation showed a crashing target leaves the generator with dropped work, which previously hid the crash as `inconclusive`. Generator health still gates every measurement-based outcome.

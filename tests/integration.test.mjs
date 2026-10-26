@@ -143,6 +143,12 @@ test('portable export escapes imported markup and refuses accidental overwrite',
       encoding: 'utf8',
     });
     assert.equal(second.status, 2);
+    // First-use review: name the file and the fix instead of a raw OS error.
+    assert.match(
+      second.stderr,
+      /already exists\. Existing files are never replaced; choose a new --output path/,
+    );
+    assert.doesNotMatch(second.stderr, /os error/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

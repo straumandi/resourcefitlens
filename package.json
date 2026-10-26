@@ -26,7 +26,8 @@
     "check:ui": "pnpm test:e2e",
     "check:security": "node tools/check-security.mjs",
     "package": "node tools/package.mjs",
-    "smoke:package": "node tools/smoke-package.mjs"
+    "smoke:package": "node tools/smoke-package.mjs",
+    "validate:release": "node tools/release-validation.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "1.3.1",

@@ -15,7 +15,7 @@ Closing the browser does not stop a run; reopen the session link and list the ru
 
 ## Operations
 
-All routes require the session bearer credential and same-origin requests, like `/api/report` ([threat model](engineering/THREAT_MODEL.md)). Bodies and responses are typed by the generated contract (`pnpm contracts:generate`); errors are `{ "error": "…" }`.
+All routes require the session bearer credential (the `#session=…` fragment of the link the command prints; the inspector reads it for you) and same-origin requests, like `/api/report` ([threat model](engineering/THREAT_MODEL.md)). Bodies and responses are typed by the generated contract (`pnpm contracts:generate`); errors are `{ "error": "…" }`.
 
 | Route                         | Purpose                                                                                                                                                                |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -38,7 +38,7 @@ The digest is SHA-256 over the normalized plan and its workload script hash, so 
 - `context`: Docker context, Engine/API version, OS, architecture, cgroup version, capacity and immutable baseline/candidate/generator image IDs, after preflight.
 - `cancelRequested`, `error` (redacted, terminal-safe), `output` (evidence file name once saved).
 - `residual`: owned resources still present after cleanup. Any residual resource or cleanup error makes the run `cleanupFailed`, whatever the evidence says; `error` then includes the `resourcefitlens cleanup --ledger …` recovery command and the ledger is kept.
-- `revision` increases with every change; `events` keeps the 64 most recent progress events with increasing `sequence`, so a client that reconnects can tell what it missed.
+- `revision` increases with every change; `events` keeps the 64 most recent progress events. Each `sequence` is the `revision` at which the event happened, so it increases but can skip numbers that belong to non-event changes such as recorded evidence, so a client that reconnects can tell what it missed.
 
 While a run is active, its evidence report reads `completion: failed`, exactly as its checkpoint would after a crash; the run's `phase` says it is still going. A cancelled or failed run is inconclusive and can never pass.
 

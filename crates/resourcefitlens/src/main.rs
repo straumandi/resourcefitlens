@@ -138,7 +138,18 @@ async fn run(cli: Cli) -> Result<u8> {
         } => {
             let report = model::analyze(read(&input)?)?;
             if let Some(path) = output {
-                write_report(&report, &path, html)?;
+                let shown = safe(&path.display().to_string());
+                write_report(&report, &path, html).map_err(|e| {
+                    let exists = e.downcast_ref::<std::io::Error>().map(std::io::Error::kind)
+                        == Some(std::io::ErrorKind::AlreadyExists);
+                    if exists {
+                        anyhow::anyhow!(
+                            "{shown} already exists. Existing files are never replaced; choose a new --output path."
+                        )
+                    } else {
+                        e.context(format!("The report could not be saved to {shown}"))
+                    }
+                })?;
             }
             if json {
                 println!("{}", serde_json::to_string_pretty(&report)?)
@@ -270,6 +281,29 @@ fn render(r: &model::Report) {
             "  {:>4} MiB / {:>3} CPU  {:<13} → {:<13}\n  {}\n",
             c.budget.memory_mi_b, c.budget.cpu, c.baseline.outcome, c.candidate.outcome, c.title
         );
+        // Terminal target evidence (OOM kills, failed exits) without needing --json.
+        for (variant, g) in [("baseline", &c.baseline), ("candidate", &c.candidate)] {
+            let oom = g
+                .trials
+                .iter()
+                .filter(|t| t.trial.oom_killed == Some(true))
+                .count();
+            let exited = g
+                .trials
+                .iter()
+                .filter(|t| {
+                    t.trial.oom_killed != Some(true) && t.trial.exit_code.is_some_and(|x| x != 0)
+                })
+                .count();
+            if oom + exited > 0 {
+                println!(
+                    "    {variant}: {} of {} trials OOM-killed, {} exited unsuccessfully",
+                    oom,
+                    g.trials.len(),
+                    exited
+                );
+            }
+        }
         if c.outcome == model::CellOutcome::Inconclusive {
             for (variant, g) in [("baseline", &c.baseline), ("candidate", &c.candidate)] {
                 if g.outcome == model::GroupOutcome::Inconclusive {
