@@ -266,3 +266,23 @@ test('an output write failure keeps the checkpoint and ledger instead of erasing
     await t.close();
   }
 });
+
+test('the Docker double never outlives its test, even blocked on an open pipe', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'resourcefitlens-double-'));
+  const child = spawn(
+    process.execPath,
+    ['tests/fake-docker.mjs', 'run', '--name', 'x-measured', 'img'],
+    {
+      env: { ...process.env, RESOURCEFITLENS_FAKE_STATE: path.join(dir, 'state.json') },
+      stdio: ['pipe', 'ignore', 'ignore'],
+    },
+  );
+  const exited = new Promise((resolve) => child.once('exit', (code) => resolve(code)));
+  // stdin stays open, as when a killed runner's pipe is inherited elsewhere.
+  await sleep(500);
+  assert.equal(child.exitCode, null, 'still waiting for input');
+  await rm(dir, { recursive: true, force: true });
+  const code = await Promise.race([exited, sleep(5000).then(() => 'still running')]);
+  if (code === 'still running') child.kill('SIGKILL');
+  assert.equal(code, 0, 'exits once the test removed its state directory');
+});

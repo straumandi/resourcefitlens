@@ -1,10 +1,18 @@
 #!/usr/bin/env node
 // Protocol double, not a Docker engine. Exercises orchestration and ownership, never performance.
 import { readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs';
+import { dirname } from 'node:path';
 const rawArgs = process.argv.slice(2);
 const endpoint = rawArgs[0] === '--host' ? rawArgs[1] : null;
 const args = endpoint ? rawArgs.slice(2) : rawArgs;
 const filename = process.env.RESOURCEFITLENS_FAKE_STATE;
+// Never outlive the test: a killed runner can leave this process blocked on a pipe that never
+// closes. Exit once the test removed its state directory, and in any case after 10 minutes.
+// Unreferenced, so it never keeps an otherwise finished process alive.
+const started = Date.now();
+setInterval(() => {
+  if (!existsSync(dirname(filename)) || Date.now() - started > 10 * 60_000) process.exit(0);
+}, 1000).unref();
 // Stats readers run in separate processes. Publish a complete state snapshot so none can
 // observe a truncation while a command records container creation or cleanup.
 function publish(file, value) {
