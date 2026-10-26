@@ -27,7 +27,7 @@ Generator health compares completed measured **iterations** with the scheduled `
 
 ## Preview and consent
 
-`resourcefitlens plan <plan.json>` validates the script without contacting Docker and prints its name, SHA-256, size, imports, whether it has `setup`/`teardown`, the number of k6 runs, scheduled iterations, and the risks. `run --trust` re-reads and re-validates the same file and records its identity. Review the script before `--trust`: **it is code**. It runs in the generator container with network access to the experiment's private network only (the target), no host mounts and no added capabilities. Consent and containers are not a security sandbox.
+`resourcefitlens plan <plan.json>` validates the script without contacting Docker and prints its name, SHA-256, size, imports, whether it has `setup`/`teardown`, the number of k6 runs, scheduled iterations, and the risks. `run --trust` re-reads and re-validates the same file and records its identity. Review the script before `--trust`: **it is code**. It runs in the generator container with access to the target network, no host mounts and no added capabilities. Outbound network access is not restricted: literal-URL checks do not prevent a script from constructing an external address. Consent and containers are not a security sandbox.
 
 ## Recorded identity
 

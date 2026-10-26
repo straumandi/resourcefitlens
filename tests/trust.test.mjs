@@ -227,7 +227,7 @@ test('runner diagnostics redact secrets and the home directory', async () => {
         REGISTRY_AUTH_TOKEN: secret,
       },
     });
-    assert.equal(failure.status, 2);
+    assert.equal(failure.status, 2, failure.stderr);
     const evidence = await readFile(out, 'utf8');
     assert.match(evidence, /~\/\.docker\/config\.json: token \[redacted\]/);
     assert.equal(evidence.includes(secret), false);

@@ -148,6 +148,85 @@ test('portable export escapes imported markup and refuses accidental overwrite',
   }
 });
 
+test('concurrent fake Docker stats readers never observe an incomplete state publication', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'resourcefitlens-state-publication-'));
+  const state = path.join(dir, 'state.json');
+  const paused = state + '.paused';
+  const resume = state + '.resume';
+  const { existsSync } = await import('node:fs');
+  const original = { containers: { target: {} }, networks: {}, calls: [] };
+  await writeFile(state, JSON.stringify(original));
+  // Widen the state-write window in this writer only. A published file must remain readable
+  // even while a write is incomplete; no reader retries or timing assumptions mask failures.
+  const hook = path.join(dir, 'pause-write.cjs');
+  await writeFile(
+    hook,
+    `
+    const fs = require('node:fs');
+    const write = fs.writeFileSync;
+    const state = process.env.RESOURCEFITLENS_FAKE_STATE;
+    fs.writeFileSync = function(file, data, ...options) {
+      if (String(file).startsWith(state)) {
+        write(file, '', ...options);
+        write(state + '.paused', '');
+        const deadline = Date.now() + 5000;
+        while (!fs.existsSync(state + '.resume')) {
+          if (Date.now() >= deadline) throw new Error('State writer was not resumed');
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+        }
+      }
+      return write(file, data, ...options);
+    };
+    require('node:module').syncBuiltinESMExports();
+  `,
+  );
+  const env = { ...process.env, RESOURCEFITLENS_FAKE_STATE: state };
+  const fake = path.resolve('tests/fake-docker.mjs');
+  const writer = spawn(process.execPath, ['--require', hook, fake, 'info'], { env });
+  const exited = new Promise((resolve) => writer.once('exit', resolve));
+  let reader;
+  try {
+    for (let i = 0; i < 300 && !existsSync(paused); i++)
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.ok(existsSync(paused), 'writer reached an incomplete write');
+    reader = spawn(process.execPath, [fake, 'system', 'dial-stdio'], { env });
+    let response = '',
+      errors = '';
+    const received = new Promise((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error('Stats response timed out: ' + errors)),
+        3000,
+      );
+      reader.stdout.on('data', (data) => {
+        response += data;
+        if (response.includes('cpu_stats')) {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+      reader.stderr.on('data', (data) => {
+        errors += data;
+      });
+      reader.once('exit', (code) => {
+        clearTimeout(timer);
+        reject(new Error(`Stats reader exited ${code}: ${errors}`));
+      });
+    });
+    reader.stdin.write('GET /containers/target/stats?stream=true HTTP/1.1\r\nHost: docker\r\n\r\n');
+    await received;
+    assert.match(response, /^HTTP\/1\.1 200 OK/);
+    assert.deepEqual(JSON.parse(await readFile(state, 'utf8')), original);
+    await writeFile(resume, '');
+    assert.equal(await exited, 0);
+    assert.ok(JSON.parse(await readFile(state, 'utf8')).calls.some((args) => args[0] === 'info'));
+  } finally {
+    await writeFile(resume, '');
+    writer.kill('SIGKILL');
+    reader?.kill('SIGKILL');
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('plan is side-effect free, runner uses immutable images and cleans only owned resources', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'resourcefitlens-runner-'));
   try {
@@ -184,8 +263,9 @@ test('plan is side-effect free, runner uses immutable images and cleans only own
       encoding: 'utf8',
       timeout: 30000,
     });
-    assert.equal(run.status, 0, run.stderr);
-    const captured = JSON.parse(await readFile(out, 'utf8'));
+    const captured = existsSync(out) ? JSON.parse(await readFile(out, 'utf8')) : null;
+    assert.equal(run.status, 0, run.stderr + JSON.stringify(captured?.trials));
+    assert.ok(captured, 'the runner saved its experiment');
     assert.equal(captured.trials.length, 2);
     assert.ok(captured.trials.every((t) => t.limitsVerified));
     // Measured-phase samples from the Engine stats stream (protocol double values).

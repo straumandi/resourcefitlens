@@ -331,6 +331,36 @@ pub fn validate_text(e: &Experiment) -> Result<()> {
     ] {
         within(field, value, TEXT_MAX)?;
     }
+    if let Some(identity) = &e.workload_identity {
+        for (field, value, max) in [
+            ("workloadIdentity.name", &identity.name, 1024),
+            ("workloadIdentity.generator", &identity.generator, 256),
+            ("workloadIdentity.k6Version", &identity.k6_version, 32),
+            ("workloadIdentity.phases", &identity.phases, 1024),
+        ] {
+            within(field, value, max)?;
+        }
+        ensure!(
+            identity.sha256.as_ref().is_none_or(|s| utf16_len(s) == 64),
+            "Evidence field `workloadIdentity.sha256` must have exactly 64 characters"
+        );
+        ensure!(
+            identity.bytes.is_none_or(|n| n <= 65536),
+            "Evidence field `workloadIdentity.bytes` exceeds 65536"
+        );
+        ensure!(
+            (1..=200).contains(&identity.iterations_per_second),
+            "Evidence field `workloadIdentity.iterationsPerSecond` must be 1–200"
+        );
+        ensure!(
+            (1..=120).contains(&identity.measured_seconds),
+            "Evidence field `workloadIdentity.measuredSeconds` must be 1–120"
+        );
+        ensure!(
+            identity.warmup_seconds <= 30,
+            "Evidence field `workloadIdentity.warmupSeconds` exceeds 30"
+        );
+    }
     for t in &e.trials {
         within("trials[].evidence", &t.evidence, EVIDENCE_MAX)?;
         if let Some(error) = &t.error {

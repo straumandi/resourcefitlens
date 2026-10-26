@@ -1,10 +1,17 @@
 #!/usr/bin/env node
 // Protocol double, not a Docker engine. Exercises orchestration and ownership, never performance.
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs';
 const rawArgs = process.argv.slice(2);
 const endpoint = rawArgs[0] === '--host' ? rawArgs[1] : null;
 const args = endpoint ? rawArgs.slice(2) : rawArgs;
 const filename = process.env.RESOURCEFITLENS_FAKE_STATE;
+// Stats readers run in separate processes. Publish a complete state snapshot so none can
+// observe a truncation while a command records container creation or cleanup.
+function publish(file, value) {
+  const temporary = `${file}.${process.pid}.tmp`;
+  writeFileSync(temporary, JSON.stringify(value));
+  renameSync(temporary, file);
+}
 // Engine stats stream over `docker system dial-stdio`. It runs concurrently with other fake
 // calls, so it never rewrites the shared state file; it only appends its endpoint.
 if (args[0] === 'system' && args[1] === 'dial-stdio') {
@@ -75,7 +82,7 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
       });
   } else if (args[0] === 'image') {
     if (fail === 'missing-image') {
-      writeFileSync(filename, JSON.stringify(state));
+      publish(filename, state);
       process.exit(1);
     }
     const id = args[2].includes('grafana/k6')
@@ -118,7 +125,7 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
     } else if (args[1] === 'inspect') {
       const id = state.networks[args[2]];
       if (!id) {
-        writeFileSync(filename, JSON.stringify(state));
+        publish(filename, state);
         process.exit(1);
       }
       output([{ Labels: { 'dev.resourcefitlens.run': id } }]);
@@ -151,7 +158,7 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
   } else if (args[0] === 'inspect') {
     const v = state.containers[args[1]];
     if (!v) {
-      writeFileSync(filename, JSON.stringify(state));
+      publish(filename, state);
       process.exit(1);
     }
     output([v]);
@@ -179,7 +186,7 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
       State: { OOMKilled: false, ExitCode: 0, Running: false },
     };
     // Like Docker, the container exists while it runs, so the stats stream can attach.
-    writeFileSync(filename, JSON.stringify(state));
+    publish(filename, state);
     // A real measured phase lasts its configured duration; the double ends only after every
     // stats stream this mode serves (target and generator) was delivered, so sampler startup
     // time cannot drop samples. Bounded, so a regression fails assertions instead of hanging.
@@ -202,8 +209,17 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
     }
     if (process.env.RESOURCEFITLENS_FAKE_HOLD === 'measure' && measured.endsWith('-measured')) {
       // Signal the test that the measured phase is running, then stay until killed.
-      writeFileSync(filename + '.holding', measured);
-      for (;;) await new Promise((r) => setTimeout(r, 1000));
+      publish(filename + '.holding', { name: measured, pid: process.pid });
+      // A killed runner leaves this CLI alive, like a Docker client attached to a container.
+      // Exit when cleanup removes that container, or the test removes its state directory.
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 25));
+        if (
+          !existsSync(filename) ||
+          !JSON.parse(readFileSync(filename, 'utf8')).containers[measured]
+        )
+          process.exit(0);
+      }
     }
     let input = '';
     for await (const chunk of process.stdin) input += chunk;
@@ -211,7 +227,7 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
       process.env.RESOURCEFITLENS_FAKE_FAIL === 'measure' &&
       flag('--name').endsWith('-measured')
     ) {
-      writeFileSync(filename, JSON.stringify(state));
+      publish(filename, state);
       process.stderr.write(
         process.env.RESOURCEFITLENS_FAKE_STDERR ?? 'Deliberate generator failure',
       );
@@ -237,5 +253,5 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
     process.stderr.write('Unknown fake operation');
     process.exit(1);
   }
-  writeFileSync(filename, JSON.stringify(state));
+  publish(filename, state);
 }

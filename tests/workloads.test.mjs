@@ -45,6 +45,9 @@ test('plan previews the script identity, bounded work and risks without touching
     assert.equal(preview.work.workload.setup, true);
     assert.equal(preview.work.scheduledIterations, 2 * (1 + 1) * 5);
     assert.ok(preview.work.risks.some((risk) => /not a security sandbox/.test(risk)));
+    assert.ok(
+      preview.work.risks.some((risk) => /Outbound network access is not restricted/.test(risk)),
+    );
     assert.ok(!existsSync(t.state), 'plan ran no Docker command');
   } finally {
     await t.close();

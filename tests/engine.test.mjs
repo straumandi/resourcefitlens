@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
@@ -31,7 +31,7 @@ const owned = () => ({
 });
 const evidence = [];
 
-async function scenario(name, { signal, when }) {
+async function scenario(name, { signal, when, checkpointFailure = false }) {
   const dir = await mkdtemp(path.join(tmpdir(), `resourcefitlens-engine-${name}-`));
   const plan = JSON.parse(await readFile('fixtures/resourcefitlens.plan.json', 'utf8'));
   Object.assign(plan, { repetitions: 1, warmupSeconds: 0, durationSeconds: 20 });
@@ -60,6 +60,10 @@ async function scenario(name, { signal, when }) {
   }
   assert.ok(reached, `${name}: phase ${when} reached. ${stderr}`);
   const during = owned();
+  if (checkpointFailure) {
+    await rm(path.join(dir, 'experiment.partial.json'));
+    await mkdir(path.join(dir, 'experiment.partial.json'));
+  }
   child.kill(signal);
   const code = await exited;
   const record = { scenario: name, signal, phase: when, ownedDuringRun: during, exitCode: code };
@@ -90,8 +94,16 @@ async function scenario(name, { signal, when }) {
     const experiment = JSON.parse(await readFile(out, 'utf8'));
     assert.ok(validateExperiment(experiment), JSON.stringify(validateExperiment.errors));
     assert.equal(experiment.completion, 'cancelled');
-    assert.ok(!existsSync(path.join(dir, 'experiment.owned.json')), 'ledger removed: ' + stderr);
-    assert.ok(!existsSync(path.join(dir, 'experiment.partial.json')));
+    if (checkpointFailure) {
+      assert.match(stderr, /cancellation checkpoint could not be saved/);
+      assert.match(stderr, /Owned resources were cleaned up/);
+      assert.match(stderr, /Recover with: resourcefitlens cleanup --ledger/);
+      assert.ok(existsSync(path.join(dir, 'experiment.owned.json')));
+      record.checkpointFailure = true;
+    } else {
+      assert.ok(!existsSync(path.join(dir, 'experiment.owned.json')), 'ledger removed: ' + stderr);
+      assert.ok(!existsSync(path.join(dir, 'experiment.partial.json')));
+    }
     if (when !== 'network')
       assert.match(experiment.trials.at(-1)?.error ?? '', /Cancelled during this trial/);
     record.lastTrial = experiment.trials.at(-1) ?? null;
@@ -115,6 +127,11 @@ test('real engine: interrupted and crashed runs remove only their own resources'
   docker('create', '--name', fixture, '--network', fixture, 'resourcefitlens-fixture:baseline');
   try {
     await scenario('sigterm-measured', { signal: 'SIGTERM', when: 'measured' });
+    await scenario('sigterm-checkpoint-failure', {
+      signal: 'SIGTERM',
+      when: 'measured',
+      checkpointFailure: true,
+    });
     await scenario('ctrl-c-readiness', { signal: 'SIGINT', when: 'target' });
     await scenario('sigkill-measured', { signal: 'SIGKILL', when: 'measured' });
     await scenario('sigkill-network', { signal: 'SIGKILL', when: 'network' });
