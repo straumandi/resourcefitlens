@@ -1,4 +1,5 @@
 import { CreatorCredit } from './CreatorCredit';
+import { RunPanel } from './Runs';
 import { useState, useEffect } from 'react';
 import {
   ArrowRight,
@@ -91,6 +92,8 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
   const [variant, setVariant] = useState<'baseline' | 'candidate'>('candidate');
   const [repetition, setRepetition] = useState(1);
   const [tab, setTab] = useState<TabId>('trials');
+  // Set when the shown report is a run of this session rather than imported evidence.
+  const [runLabel, setRunLabel] = useState('');
   // Embedded in the site, the page owns h1 and the section h2; the inspector starts at h3.
   const level = (n: number) => (embedded ? n + 2 : n);
   const searchRef = useSearch();
@@ -119,18 +122,25 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         </a>
       )}
       <AppHeader
-        label={illustrative ? 'Illustrative sample · not measured' : 'Imported experiment evidence'}
+        label={
+          illustrative
+            ? 'Illustrative sample · not measured'
+            : runLabel || 'Imported experiment evidence'
+        }
       >
         <Import<Report>
           token={embedded ? '' : token}
-          onImport={setReport}
+          onImport={(r) => {
+            setRunLabel('');
+            setReport(r);
+          }}
           checkInput={parseExperiment}
           parseResult={parseReport}
           errorMessage={apiErrorMessage}
         />
         <Export report={report} />
       </AppHeader>
-      <Workspace id="workspace">
+      <Workspace id="workspace" tabIndex={-1}>
         <div className="workspace-title">
           <div>
             <div className="eyebrow">
@@ -140,7 +150,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             <p>Same workload. Explicit limits. Every trial visible.</p>
           </div>
           <Badge tone={illustrative ? 'warn' : 'accent'}>
-            {illustrative ? 'Illustrative sample' : 'Evidence imported'}
+            {illustrative ? 'Illustrative sample' : runLabel ? 'Measured run' : 'Evidence imported'}
           </Badge>
         </div>
         {loading && (
@@ -152,6 +162,17 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
           <p role="alert" className="notice error-text">
             {error}
           </p>
+        )}
+        {!embedded && (
+          <RunPanel
+            token={token}
+            headingLevel={level(2)}
+            onEvidence={(r, label) => {
+              setRunLabel(label);
+              setReport(r);
+              document.getElementById('workspace')?.focus();
+            }}
+          />
         )}
         {illustrative && (
           <div className="sample-notice">

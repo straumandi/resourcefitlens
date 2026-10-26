@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { session } from '../support/session.mjs';
+import { experimentSession, session } from '../support/session.mjs';
 const preview = (name: string) =>
   process.env.PREVIEW_DIR ? path.join(process.env.PREVIEW_DIR, name) : test.info().outputPath(name);
 async function audit(page: import('@playwright/test').Page) {
@@ -402,6 +402,108 @@ test('sampled resource evidence is labelled and missing samples stay unavailable
     await page.getByRole('button', { name: 'Baseline' }).first().click();
     await expect(row('Target CPU (of quota)')).toHaveText('Unavailable');
     await expect(row('Resource samples (measured phase)')).toHaveText('Unavailable');
+  } finally {
+    await s.close();
+  }
+});
+
+test('browser run: review, consent, follow, cancel, recover and inspect a run', async ({
+  page,
+}) => {
+  const s = await experimentSession({ hold: true });
+  try {
+    await page.goto(s.url);
+    const panel = page.getByRole('region', { name: 'Run an experiment' });
+    await expect(panel.getByText('Runs enabled')).toBeVisible();
+    await expect(panel).toContainText('resourcefitlens-fixture:candidate');
+    await expect(panel).toContainText('(compare with the terminal)');
+    const start = panel.getByRole('button', { name: 'Start run' });
+    await expect(start).toBeDisabled();
+    // Keyboard-only consent and start.
+    await panel.getByRole('checkbox').focus();
+    await page.keyboard.press('Space');
+    await expect(start).toBeEnabled();
+    await start.focus();
+    await page.keyboard.press('Enter');
+    const progress = page.getByRole('group', { name: 'Run progress' });
+    await expect(progress.locator('[aria-current="step"]')).toHaveText('Measuring', {
+      timeout: 15000,
+    });
+    await expect(progress).toContainText('now 128-1 · baseline · repetition 1');
+    await audit(page);
+    // A reload loses nothing: the session lists its runs.
+    await page.reload();
+    await expect(page.getByRole('group', { name: 'Run progress' })).toContainText(
+      'Run in progress',
+    );
+    await page.getByRole('button', { name: 'Cancel run' }).click();
+    await expect(page.getByRole('group', { name: 'Run progress' })).toContainText('Cancelled', {
+      timeout: 15000,
+    });
+    await expect(page.getByRole('group', { name: 'Run progress' })).toContainText(
+      'Evidence saved as run-',
+    );
+    await page.getByRole('button', { name: 'Inspect evidence' }).click();
+    await expect(page.getByText('Measured run', { exact: true })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Report verdict' })).toContainText(
+      'VERDICT · INCONCLUSIVE · CLI EXIT 2',
+    );
+    await expect(
+      page.getByRole('status').filter({ hasText: 'This run was cancelled.' }),
+    ).toBeVisible();
+    // Both themes through the app's own toggle.
+    for (let i = 0; i < 2; i++) {
+      const next =
+        (await page.locator('html').getAttribute('data-theme')) === 'dark' ? 'light' : 'dark';
+      await page
+        .getByRole('button', { name: `Switch to ${next} theme` })
+        .first()
+        .click();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', next);
+      await audit(page);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.screenshot({ path: preview('run-mobile.png'), fullPage: true });
+  } finally {
+    await s.close();
+  }
+});
+
+test('browser run: a completed run is inspected as measured evidence', async ({ page }) => {
+  const s = await experimentSession();
+  try {
+    await page.goto(s.url);
+    const panel = page.getByRole('region', { name: 'Run an experiment' });
+    await panel.getByRole('checkbox').check();
+    await panel.getByRole('button', { name: 'Start run' }).click();
+    const progress = page.getByRole('group', { name: 'Run progress' });
+    await expect(progress).toContainText('Complete', { timeout: 30000 });
+    await expect(progress).toContainText('2 of 2 trials recorded');
+    await page.getByRole('button', { name: 'Inspect evidence' }).click();
+    await expect(page.getByText('Measured run', { exact: true })).toBeVisible();
+    await expect(page.getByText('Measured run · this session')).toBeVisible();
+    // A finished run offers the reviewed plan again for another run.
+    await expect(panel.getByRole('button', { name: 'Start run' })).toBeDisabled();
+    await page.screenshot({ path: preview('run-complete.png'), fullPage: true });
+  } finally {
+    await s.close();
+  }
+});
+
+test('browser run: an analysis-only session previews plans without a start control', async ({
+  page,
+}) => {
+  const s = await experimentSession({ allowRuns: false });
+  try {
+    await page.goto(s.url);
+    const panel = page.getByRole('region', { name: 'Run an experiment' });
+    await expect(panel.getByText('Preview only')).toBeVisible();
+    await expect(panel).toContainText('--allow-runs');
+    await expect(panel.getByRole('button', { name: 'Start run' })).toHaveCount(0);
+    await audit(page);
   } finally {
     await s.close();
   }

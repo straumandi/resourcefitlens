@@ -2481,3 +2481,134 @@ pre {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* Browser run workflow (#13) */
+.run-panel {
+  margin-bottom: 18px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.run-panel-head,
+.run-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.run-panel h2,
+.run-panel h3,
+.run-panel h4,
+.run-panel h5 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+.run-reason,
+.run-note,
+.run-context,
+.run-count {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+.run-field {
+  display: grid;
+  gap: 6px;
+  max-width: 420px;
+  font-size: var(--text-sm);
+}
+.run-review,
+.run-progress {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+.run-facts {
+  display: grid;
+  grid-template-columns: minmax(120px, max-content) 1fr;
+  gap: 6px 16px;
+  margin: 12px 0;
+  font-size: var(--text-sm);
+}
+.run-facts dt {
+  color: var(--muted);
+}
+.run-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.run-risks {
+  margin: 8px 0;
+  padding-left: 20px;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+.run-consent,
+.run-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  font-size: var(--text-sm);
+}
+.run-consent input {
+  width: 18px;
+  height: 18px;
+  vertical-align: -3px;
+  accent-color: var(--accent);
+}
+.run-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 4px;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-meta);
+}
+.run-stages li {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+}
+.run-stages li.past {
+  color: var(--ink);
+}
+.run-stages li.now {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+.run-events {
+  margin-top: 12px;
+  font-size: var(--text-meta);
+}
+.run-events ol {
+  max-height: 180px;
+  overflow: auto;
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+.run-events span {
+  color: var(--muted);
+}
+.run-panel code {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .run-facts {
+    grid-template-columns: 1fr;
+  }
+}
+.run-panel p > svg,
+.run-panel .notice > svg {
+  display: inline;
+  margin-right: 6px;
+  vertical-align: -3px;
+}

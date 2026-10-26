@@ -91,6 +91,7 @@ export async function serve(args, env) {
     assert.fail(`${what}: ${JSON.stringify(run)} ${output}`);
   };
   return {
+    url: link.href,
     api,
     json,
     refused,
@@ -100,6 +101,46 @@ export async function serve(args, env) {
     stop: async (signal = 'SIGINT') => {
       child.kill(signal);
       return exited;
+    },
+  };
+}
+
+/**
+ * An experiment session (`session --plan … --output-dir … [--allow-runs]`) whose Docker CLI is
+ * the protocol double. `hold` keeps the first measured phase running until cleanup.
+ */
+export async function experimentSession({ allowRuns = true, hold = false } = {}) {
+  const { mkdtemp, copyFile, chmod, readFile, writeFile, mkdir, rm } =
+    await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const dir = await mkdtemp(path.join(tmpdir(), 'resourcefitlens-ui-run-'));
+  await copyFile('tests/fake-docker.mjs', path.join(dir, 'docker'));
+  await chmod(path.join(dir, 'docker'), 0o755);
+  const plan = JSON.parse(await readFile('fixtures/resourcefitlens.plan.json', 'utf8'));
+  Object.assign(plan, { repetitions: 1, warmupSeconds: 0, durationSeconds: 1 });
+  plan.policy.minValidTrials = 1;
+  await writeFile(path.join(dir, 'plan.json'), JSON.stringify(plan));
+  await mkdir(path.join(dir, 'runs'));
+  const env = {
+    ...process.env,
+    PATH: dir + path.delimiter + process.env.PATH,
+    RESOURCEFITLENS_FAKE_STATE: path.join(dir, 'state.json'),
+    ...(hold ? { RESOURCEFITLENS_FAKE_HOLD: 'measure' } : {}),
+  };
+  const args = [
+    'session',
+    '--plan',
+    path.join(dir, 'plan.json'),
+    '--output-dir',
+    path.join(dir, 'runs'),
+  ];
+  const s = await serve(allowRuns ? [...args, '--allow-runs'] : args, env);
+  return {
+    ...s,
+    dir,
+    close: async () => {
+      await s.stop();
+      await rm(dir, { recursive: true, force: true });
     },
   };
 }

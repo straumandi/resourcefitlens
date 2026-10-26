@@ -46,4 +46,4 @@ While a run is active, its evidence report reads `completion: failed`, exactly a
 
 - One active run per session: trials are sequential and a second run would perturb the first. Separate sessions are separate processes with separate credentials; one cannot see or cancel another's runs.
 - The browser never supplies plans, images, paths, mounts, Docker contexts or commands. It names a plan by session-local ID only.
-- This is an API. The browser setup → review → run → inspect workflow is tracked separately (#13).
+- The inspector uses this API for its **Run an experiment** panel (#13): review the plan and its digest, consent, start, follow phases and trial counts, cancel, recover after a reload, and inspect the evidence so far or the final evidence as a measured run.
