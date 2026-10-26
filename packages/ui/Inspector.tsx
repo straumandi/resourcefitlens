@@ -16,6 +16,7 @@ import {
   X,
   Minus,
   ArrowDown,
+  CircleAlert,
 } from 'lucide-react';
 import recordedSample from '../contracts/demo.json';
 import {
@@ -161,6 +162,20 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             </span>
           </div>
         )}
+        {e.completion !== 'complete' && (
+          <div className="incomplete-notice" role="status">
+            <CircleAlert size={17} aria-hidden="true" />
+            <span>
+              <strong>
+                This run {e.completion === 'cancelled' ? 'was cancelled' : 'ended early'}.
+              </strong>{' '}
+              {plural(e.trials.length, 'trial was', 'trials were')} recorded of{' '}
+              {e.budgets.length * e.plannedRepetitions * 2} planned, so the comparison cannot pass.
+              If the runner was interrupted on your machine, remove its leftover containers with{' '}
+              <code>resourcefitlens cleanup --ledger &lt;output&gt;.owned.json</code>.
+            </span>
+          </div>
+        )}
         <div className="release-pair">
           <div>
             <small>BASELINE</small>
@@ -302,7 +317,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                             setRepetition(1);
                           }}
                           aria-pressed={cell?.budget.id === c.budget.id}
-                          aria-label={`Inspect ${c.budget.memoryMiB} MiB / ${c.budget.cpu} CPU`}
+                          aria-label={`Inspect ${c.budget.memoryMiB} MiB / ${c.budget.cpu} CPU: ${labels[c.outcome]}`}
                         >
                           <span>
                             <MemoryStick size={16} />
@@ -603,7 +618,11 @@ function TrialDetail({ trial: t, headingLevel }: { trial: EvaluatedTrial; headin
           </div>
         </dl>
         <p>{t.evidence}</p>
-        {t.error && <p className="error-text">{t.error}</p>}
+        {t.error && (
+          <p className="error-text">
+            <strong>Trial error:</strong> {t.error}
+          </p>
+        )}
       </details>
     </div>
   );

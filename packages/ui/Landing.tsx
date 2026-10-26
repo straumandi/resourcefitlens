@@ -299,7 +299,7 @@ export function Landing({ children }: { children: ReactNode }) {
               </span>
               <Copy value={setup} label="Copy commands" />
             </div>
-            <pre>
+            <pre role="region" aria-label="Setup commands" tabIndex={0}>
               <code>
                 <span className="terminal-comment"># Open the illustrative experiment</span>
                 {'\n'}

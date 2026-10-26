@@ -1,6 +1,6 @@
 # Engineering standard
 
-Version 1.1.0. Applies to ModuleLens, CacheWhy, and Headroom. Andi chose agent-authored draft PRs, owner merges, risk-based verification, and Oxc after comparing alternatives.
+Version 1.1.0. Applies to ModuleLens, RebuildLens, and ResourceFitLens. Andi chose agent-authored draft PRs, owner merges, risk-based verification, and Oxc after comparing alternatives.
 
 ## Working model
 

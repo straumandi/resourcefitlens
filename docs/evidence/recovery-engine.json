@@ -1,0 +1,152 @@
+{
+  "recordedAt": "2026-10-25T18:46:29.101Z",
+  "engine": {
+    "version": "29.8.2",
+    "os": "Docker Desktop",
+    "arch": "aarch64",
+    "cgroup": "2"
+  },
+  "note": "Unrelated resources are compared by exact name; their names are not recorded here.",
+  "scenarios": [
+    {
+      "scenario": "sigterm-measured",
+      "signal": "SIGTERM",
+      "phase": "measured",
+      "ownedDuringRun": {
+        "containers": [
+          "resourcefitlens-e990e277-6c67-4477-92db-81094a80728c-128-1-1-baseline",
+          "resourcefitlens-e990e277-6c67-4477-92db-81094a80728c-128-1-1-baseline-measured"
+        ],
+        "networks": ["resourcefitlens-e990e277-6c67-4477-92db-81094a80728c-network"]
+      },
+      "exitCode": 2,
+      "lastTrial": {
+        "variant": "baseline",
+        "budgetId": "128-1",
+        "repetition": 1,
+        "requests": null,
+        "p95Ms": null,
+        "errorRate": null,
+        "peakMemoryMiB": null,
+        "oomKilled": false,
+        "exitCode": 0,
+        "limitsVerified": false,
+        "generatorHealthy": null,
+        "error": "Cancelled during this trial; no measurement completed.",
+        "evidence": "Cancelled; the target's final state was inspected before cleanup.",
+        "targetResources": null,
+        "generatorResources": null
+      },
+      "unrelatedUnchanged": true,
+      "unrelatedCount": {
+        "containers": 26,
+        "networks": 8
+      }
+    },
+    {
+      "scenario": "ctrl-c-readiness",
+      "signal": "SIGINT",
+      "phase": "target",
+      "ownedDuringRun": {
+        "containers": [
+          "resourcefitlens-0967d0e9-c0b6-4d56-bf8a-0ceaae4b5ee2-128-1-1-baseline",
+          "resourcefitlens-0967d0e9-c0b6-4d56-bf8a-0ceaae4b5ee2-128-1-1-baseline-ready-0"
+        ],
+        "networks": ["resourcefitlens-0967d0e9-c0b6-4d56-bf8a-0ceaae4b5ee2-network"]
+      },
+      "exitCode": 2,
+      "lastTrial": {
+        "variant": "baseline",
+        "budgetId": "128-1",
+        "repetition": 1,
+        "requests": null,
+        "p95Ms": null,
+        "errorRate": null,
+        "peakMemoryMiB": null,
+        "oomKilled": false,
+        "exitCode": 0,
+        "limitsVerified": false,
+        "generatorHealthy": null,
+        "error": "Cancelled during this trial; no measurement completed.",
+        "evidence": "Cancelled; the target's final state was inspected before cleanup.",
+        "targetResources": null,
+        "generatorResources": null
+      },
+      "unrelatedUnchanged": true,
+      "unrelatedCount": {
+        "containers": 26,
+        "networks": 8
+      }
+    },
+    {
+      "scenario": "sigkill-measured",
+      "signal": "SIGKILL",
+      "phase": "measured",
+      "ownedDuringRun": {
+        "containers": [
+          "resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-128-1-1-baseline",
+          "resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-128-1-1-baseline-measured"
+        ],
+        "networks": ["resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-network"]
+      },
+      "exitCode": null,
+      "ownedAfterCrash": {
+        "containers": [
+          "resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-128-1-1-baseline",
+          "resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-128-1-1-baseline-measured"
+        ],
+        "networks": ["resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-network"]
+      },
+      "cleanup": [
+        "ResourceFitLens · cleanup for run 5c6e8012-4422-4850-a9e7-73a5dc47e093",
+        "",
+        "  removed   container resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-128-1-1-baseline",
+        "  removed   container resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-128-1-1-baseline-measured",
+        "  removed   network resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-network",
+        "  absent    container resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-version",
+        "  absent    container resourcefitlens-5c6e8012-4422-4850-a9e7-73a5dc47e093-128-1-1-baseline-ready-0",
+        "",
+        "  Partial evidence from the interrupted run: <tmp>/experiment.partial.json",
+        "  It is inconclusive by design. Inspect it with: resourcefitlens compare <tmp>/experiment.partial.json",
+        "",
+        "  No owned resources remain. The ledger was retained for review; delete it when done."
+      ],
+      "unrelatedUnchanged": true,
+      "unrelatedCount": {
+        "containers": 26,
+        "networks": 8
+      }
+    },
+    {
+      "scenario": "sigkill-network",
+      "signal": "SIGKILL",
+      "phase": "network",
+      "ownedDuringRun": {
+        "containers": ["resourcefitlens-d68dcd3c-9fd6-4d7b-96ca-94beed79197b-128-1-1-baseline"],
+        "networks": ["resourcefitlens-d68dcd3c-9fd6-4d7b-96ca-94beed79197b-network"]
+      },
+      "exitCode": null,
+      "ownedAfterCrash": {
+        "containers": ["resourcefitlens-d68dcd3c-9fd6-4d7b-96ca-94beed79197b-128-1-1-baseline"],
+        "networks": ["resourcefitlens-d68dcd3c-9fd6-4d7b-96ca-94beed79197b-network"]
+      },
+      "cleanup": [
+        "ResourceFitLens · cleanup for run d68dcd3c-9fd6-4d7b-96ca-94beed79197b",
+        "",
+        "  removed   container resourcefitlens-d68dcd3c-9fd6-4d7b-96ca-94beed79197b-128-1-1-baseline",
+        "  removed   network resourcefitlens-d68dcd3c-9fd6-4d7b-96ca-94beed79197b-network",
+        "  absent    container resourcefitlens-d68dcd3c-9fd6-4d7b-96ca-94beed79197b-version",
+        "",
+        "  Partial evidence from the interrupted run: <tmp>/experiment.partial.json",
+        "  It is inconclusive by design. Inspect it with: resourcefitlens compare <tmp>/experiment.partial.json",
+        "",
+        "  No owned resources remain. The ledger was retained for review; delete it when done."
+      ],
+      "unrelatedUnchanged": true,
+      "unrelatedCount": {
+        "containers": 26,
+        "networks": 8
+      }
+    }
+  ]
+}

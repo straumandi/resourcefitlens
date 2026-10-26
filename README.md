@@ -20,10 +20,6 @@ A candidate can pass functional tests yet fail a deployment budget that worked b
 
 Missing metrics, zero requests, unknown resource enforcement, or an unhealthy/unknown generator cannot pass. OOM requires explicit container-state evidence; exit code 137 alone is classified as target failure. A median of per-trial p95 values is named as such, never called a pooled percentile.
 
-## Naming
-
-ResourceFitLens is the product, CLI, and crate name (formerly Headroom). The owner renamed the private GitHub repository to `straumandi/resourcefitlens`. Repository links and the default Pages base now use `/resourcefitlens/`. The shared engineering standard keeps its historical project names. Docker ownership names/labels remain stable for recovery of existing ledgers; see [runner lifecycle](docs/RUNNER.md#lifecycle-and-ownership).
-
 ## Get started
 
 ### From a verified preview archive
@@ -110,13 +106,15 @@ The opt-in runner accepts two **already local** images and a bounded built-in HT
 # Requires a compatible local engine and the digest-pinned k6 image (docs/DOCKER_PREFLIGHT.md).
 cargo run -- run fixtures/resourcefitlens.plan.json --output experiment.json --trust
 
-# Recover only the resources recorded by an interrupted run
+# After a crash: remove only that run's resources and find its partial evidence
 cargo run -- cleanup --ledger experiment.owned.json
 ```
 
+Ctrl+C or SIGTERM cancels a run: the in-flight target's final state is recorded, owned containers and the network are removed, and the experiment is saved as `cancelled` (never a pass). If the process is killed instead, `experiment.owned.json` and the inconclusive checkpoint `experiment.partial.json` remain; `cleanup` lists every resource it removed, found absent or left in place, and exits 2 if anything ambiguous remains.
+
 See [RUNNER.md](docs/RUNNER.md) for the fixture build commands, exact limitations, cancellation, and evidence policy. No global prune, privileged mode, host mounts, production endpoint, or automatic image pull is used. Docker socket access remains powerful; target images execute code.
 
-A limited real Docker Desktop arm64 smoke and [preflight/identity evidence](docs/DOCKER_PREFLIGHT.md) are recorded, but there is no complete controlled launch-platform validation matrix. Protocol-double tests additionally validate unsupported capabilities, pinned endpoints/IDs, replacement-daemon refusal, partial failures, cleanup, and plan side-effect boundaries. They **do not prove enforcement, workload accuracy, OOM capture, or performance validity**. Real-engine M0 validation remains a release gate.
+A limited real Docker Desktop arm64 smoke and [preflight/identity evidence](docs/DOCKER_PREFLIGHT.md) are recorded, but there is no complete controlled launch-platform validation matrix. Protocol-double tests additionally validate unsupported capabilities, pinned endpoints/IDs, replacement-daemon refusal, partial failures, cancellation, crash recovery, tampered ledgers, and plan side-effect boundaries. `pnpm test:engine` repeats the cancellation and crash cases on a real engine with before/after inventories ([last recording](docs/evidence/recovery-engine.json)). They **do not prove enforcement, workload accuracy, OOM capture, or performance validity**. Real-engine M0 validation remains a release gate.
 
 ## Evidence boundaries
 

@@ -197,7 +197,7 @@ export function Import<T>({
   const [files, setFiles] = useState<(File | undefined)[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const cache = SLUG === 'cachewhy';
+  const cache = SLUG === 'rebuildlens';
   const read = async (f: File | undefined) => {
     if (!f) throw new Error('Choose the required evidence files.');
     if (f.size > 8 * 1024 * 1024) throw new Error('Each evidence file must be at most 8 MiB.');

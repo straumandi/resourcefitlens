@@ -152,7 +152,7 @@ pub fn capabilities(info: &Value, version: &Value, plan: &Plan) -> Result<()> {
     for b in &plan.budgets {
         ensure!(
             b.cpu <= (cpus - 1) as f64 && b.memory_mi_b * 1024 * 1024 <= memory / 4 * 3,
-            "Budget exceeds Docker host/VM capacity with generator headroom; increase Desktop resources or lower the budget"
+            "Budget plus the load generator exceeds Docker host/VM capacity; increase Desktop resources or lower the budget"
         );
     }
     Ok(())

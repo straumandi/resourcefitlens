@@ -1,10 +1,17 @@
 #!/usr/bin/env node
 // Protocol double, not a Docker engine. Exercises orchestration and ownership, never performance.
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs';
 const rawArgs = process.argv.slice(2);
 const endpoint = rawArgs[0] === '--host' ? rawArgs[1] : null;
 const args = endpoint ? rawArgs.slice(2) : rawArgs;
 const filename = process.env.RESOURCEFITLENS_FAKE_STATE;
+// Stats readers run in separate processes. Publish a complete state snapshot so none can
+// observe a truncation while a command records container creation or cleanup.
+function publish(file, value) {
+  const temporary = `${file}.${process.pid}.tmp`;
+  writeFileSync(temporary, JSON.stringify(value));
+  renameSync(temporary, file);
+}
 // Engine stats stream over `docker system dial-stdio`. It runs concurrently with other fake
 // calls, so it never rewrites the shared state file; it only appends its endpoint.
 if (args[0] === 'system' && args[1] === 'dial-stdio') {
@@ -75,7 +82,7 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
       });
   } else if (args[0] === 'image') {
     if (fail === 'missing-image') {
-      writeFileSync(filename, JSON.stringify(state));
+      publish(filename, state);
       process.exit(1);
     }
     const id = args[2].includes('grafana/k6')
@@ -118,19 +125,25 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
     } else if (args[1] === 'inspect') {
       const id = state.networks[args[2]];
       if (!id) {
-        writeFileSync(filename, JSON.stringify(state));
+        publish(filename, state);
         process.exit(1);
       }
-      output([{ Labels: { 'dev.headroom.run': id } }]);
+      output([{ Labels: { 'dev.resourcefitlens.run': id } }]);
     } else if (args[1] === 'rm') {
       delete state.networks[args[2]];
       output('removed');
     } else if (args[1] === 'ls') {
-      output(Object.keys(state.networks).join('\n'));
+      const wanted = args.includes('--filter') ? flag('--filter').replace(/^label=/, '') : null;
+      output(
+        Object.entries(state.networks)
+          .filter(([, id]) => !wanted || `dev.resourcefitlens.run=${id}` === wanted)
+          .map(([name]) => name)
+          .join('\n'),
+      );
     }
   } else if (args[0] === 'create') {
     state.containers[flag('--name')] = {
-      Config: { Labels: { 'dev.headroom.run': label() } },
+      Config: { Labels: { 'dev.resourcefitlens.run': label() } },
       HostConfig: {
         Memory: Number(flag('--memory')),
         MemorySwap: Number(flag('--memory-swap')),
@@ -145,7 +158,7 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
   } else if (args[0] === 'inspect') {
     const v = state.containers[args[1]];
     if (!v) {
-      writeFileSync(filename, JSON.stringify(state));
+      publish(filename, state);
       process.exit(1);
     }
     output([v]);
@@ -154,16 +167,26 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
       delete state.containers[name];
     output('removed');
   } else if (args[0] === 'ps') {
-    output(Object.keys(state.containers).join('\n'));
+    const wanted = args.includes('--filter') ? flag('--filter').replace(/^label=/, '') : null;
+    output(
+      Object.entries(state.containers)
+        .filter(
+          ([, c]) =>
+            !wanted ||
+            `dev.resourcefitlens.run=${c.Config.Labels['dev.resourcefitlens.run']}` === wanted,
+        )
+        .map(([name]) => name)
+        .join('\n'),
+    );
   } else if (args[0] === 'run' && args.at(-1) === 'version') {
     output(fail === 'k6-version' ? 'k6 v9.0.0' : 'k6 v1.0.0 (fake)');
   } else if (args[0] === 'run') {
     state.containers[flag('--name')] = {
-      Config: { Labels: { 'dev.headroom.run': label() } },
+      Config: { Labels: { 'dev.resourcefitlens.run': label() } },
       State: { OOMKilled: false, ExitCode: 0, Running: false },
     };
     // Like Docker, the container exists while it runs, so the stats stream can attach.
-    writeFileSync(filename, JSON.stringify(state));
+    publish(filename, state);
     // A real measured phase lasts its configured duration; the double ends only after every
     // stats stream this mode serves (target and generator) was delivered, so sampler startup
     // time cannot drop samples. Bounded, so a regression fails assertions instead of hanging.
@@ -184,13 +207,27 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
       for (let waited = 0; !served() && waited < 10000; waited += 25)
         await new Promise((r) => setTimeout(r, 25));
     }
+    if (process.env.RESOURCEFITLENS_FAKE_HOLD === 'measure' && measured.endsWith('-measured')) {
+      // Signal the test that the measured phase is running, then stay until killed.
+      publish(filename + '.holding', { name: measured, pid: process.pid });
+      // A killed runner leaves this CLI alive, like a Docker client attached to a container.
+      // Exit when cleanup removes that container, or the test removes its state directory.
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 25));
+        if (
+          !existsSync(filename) ||
+          !JSON.parse(readFileSync(filename, 'utf8')).containers[measured]
+        )
+          process.exit(0);
+      }
+    }
     let input = '';
     for await (const chunk of process.stdin) input += chunk;
     if (
       process.env.RESOURCEFITLENS_FAKE_FAIL === 'measure' &&
       flag('--name').endsWith('-measured')
     ) {
-      writeFileSync(filename, JSON.stringify(state));
+      publish(filename, state);
       process.stderr.write(
         process.env.RESOURCEFITLENS_FAKE_STDERR ?? 'Deliberate generator failure',
       );
@@ -209,5 +246,5 @@ if (args[0] === 'system' && args[1] === 'dial-stdio') {
     process.stderr.write('Unknown fake operation');
     process.exit(1);
   }
-  writeFileSync(filename, JSON.stringify(state));
+  publish(filename, state);
 }

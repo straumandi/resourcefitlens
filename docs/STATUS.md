@@ -19,6 +19,10 @@ must be refreshed for each final release commit rather than copying old test cou
 - Experimental trusted Docker/k6 built-in HTTP runner: local images, target IDs,
   readiness, separate warmup/measurement, inspected configured limits/final state,
   partial output and owned-resource ledger cleanup.
+- Ownership-safe lifecycle (#9): durable atomic ledger and per-trial checkpoint,
+  Ctrl+C/SIGTERM cancellation that records the in-flight target's final state,
+  label-discovered conservative cleanup with an exact residual inventory, and
+  real-engine fault injection (`pnpm test:engine`). See [runner](RUNNER.md).
 - Measured-phase target and generator resource samples from the Docker Engine stats
   stream (sampled peak working set, CPU utilization, throttling) and a
   generator-saturation validity rule. See [resource evidence](RESOURCE_EVIDENCE.md).
@@ -39,8 +43,9 @@ not measurements. Sampled peak working set and CPU/throttling are stats-stream
 samples, not exact application peaks or proof of enforcement.
 
 Full host/generator utilization, user-supplied workloads,
-reset/support services, browser scheduling, broad OOM-under-load/host-noise/daemon-loss/
-crash/cancellation recovery coverage and a complete launch-platform matrix remain
+reset/support services, browser scheduling, broad OOM-under-load/host-noise coverage,
+an automated daemon-restart drill, Linux real-engine recovery runs and a complete
+launch-platform matrix remain
 release work. Rootless/Desktop variants and other versions require real evidence.
 A configured quota is not proof of measurement-time enforcement. The runner stays
 experimental and does not recommend production capacity or statistical significance.

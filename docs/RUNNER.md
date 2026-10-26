@@ -27,15 +27,37 @@ The plan is validated before Docker operations. The runner creates an ownership 
 
 Readiness uses bounded single-request probes. Optional warmup runs separately from measurement; target state survives, while generator connections/VUs are reset. Measured counters are therefore from the measured invocation only. Container CPU quotas are not dedicated cores. Memory/swap are set equal, which must be validated for the local engine/cgroup capabilities.
 
-Commands are invoked as argument arrays, not shell strings, with deadlines and bounded output. Ctrl+C stops the active future and performs owned cleanup. Errors preserve the collected partial experiment, recorded with `completion: failed` or `cancelled` and the planned repetition count, so its analysis is inconclusive rather than a pass. A process crash can leave labeled resources and a ledger:
+Commands are invoked as argument arrays, not shell strings, with deadlines and bounded output.
+
+### Durable recovery information
+
+- **Ledger** (`<output>.owned.json`): run ID, pinned endpoint and daemon ID, and every container/network name, each recorded _before_ the resource is created. It is replaced atomically and durably (unique temporary file, `fsync`, rename, directory `fsync`), so a crash at any instant leaves either the previous or the new ledger, never a partial one or a stale temporary that blocks the next write.
+- **Checkpoint** (`<output>.partial.json`): the experiment so far, rewritten the same way after every trial and saved with `completion: failed`, so it is inconclusive by design. The ledger names it.
+- On a normal or cancelled ending the experiment is written to `--output` first; only then are the checkpoint and (after complete cleanup) the ledger removed. If the output cannot be written, both stay and the error names them.
+
+### Cancellation
+
+Ctrl+C or SIGTERM: scheduling stops and the in-flight Docker CLI calls are dropped; the in-flight trial's target is inspected so its final `OOMKilled`/exit state is recorded (as a cancelled, unmeasured trial) **before** cleanup removes it; owned resources are then removed with bounded (30 s per call) Docker operations; the experiment is saved with `completion: cancelled`. A cancelled experiment never passes.
+
+### Crash and daemon loss
+
+A killed runner leaves the ledger, the checkpoint and possibly owned resources. A daemon that disappears or is replaced fails the run; resources it may still hold stay in the ledger. Recover on the same engine with:
 
 ```sh
-cargo run -- cleanup --ledger experiment.owned.json
+resourcefitlens cleanup --ledger experiment.owned.json
 ```
 
-The Docker ownership protocol deliberately retains the internal `headroom-<run-id>-` prefix and `dev.headroom.run` label for name/label ownership continuity. Ledgers must also contain a pinned endpoint/daemon; legacy ledgers require manual inspection before recovery. These are stable internal identifiers, not the displayed product name.
+### Ownership-safe cleanup
 
-Cleanup validates UUID/name scope and matching `dev.headroom.run` labels before removing resources. It never uses global prune. If ownership or engine state is ambiguous, it stops instead of guessing. The cleanup command retains the ledger; a successfully completed runner removes it. Interrupted container-start operations and daemon failures still require real-engine crash/cancellation validation.
+Cleanup refuses to start on a different daemon (ID check), with a ledger that names anything outside the run's `resourcefitlens-<run-id>-` prefix, or with an invalid run ID. It then:
+
+1. removes each ledger container and every container labelled `dev.resourcefitlens.run=<run-id>` whose name has the prefix (covering resources created just before a crash), but only after inspecting that its label matches;
+2. removes the run's network the same way;
+3. re-lists everything carrying the run's label and reports what remains.
+
+The command prints each resource as `removed`, `absent` or `REMAINS` with the reason, and points to the checkpoint. A labelled resource with a foreign name, a name with a foreign label, or a resource that exists but cannot be inspected is never removed: it is reported and the command exits 2. It never prunes and never touches unlabelled or other runs' resources. Repeating it is safe. The ledger is kept for review.
+
+Real-engine evidence: `pnpm test:engine` interrupts real runs with SIGTERM during measurement, Ctrl+C during readiness, and SIGKILL during measurement and right after network creation, then compares complete before/after container and network inventories. The last recording (Docker Desktop, Engine 29.8.2, arm64, cgroup 2) is in [evidence/recovery-engine.json](evidence/recovery-engine.json). Restarting the daemon mid-run is **not** exercised automatically, because it would disrupt every other container on the host; daemon replacement is covered by the protocol double, and daemon loss leaves the ledger as described above.
 
 ## Measurements and limits
 

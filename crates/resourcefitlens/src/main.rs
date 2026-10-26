@@ -7,7 +7,7 @@ mod runner;
 mod server;
 mod stats;
 include!("common.rs");
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 #[derive(Parser)]
@@ -148,10 +148,46 @@ async fn run(cli: Cli) -> Result<u8> {
             Ok(report.verdict.exit_code)
         }
         Commands::Cleanup { ledger } => {
-            let value: runner::Ledger = serde_json::from_value(read(&ledger)?)?;
-            runner::cleanup(&value).await?;
-            println!("Owned resources cleaned. The ledger was retained for review.");
-            Ok(0)
+            let value: runner::Ledger =
+                serde_json::from_value(read(&ledger).with_context(|| {
+                    format!(
+                        "Ownership ledger {} could not be read",
+                        safe(&ledger.display().to_string())
+                    )
+                })?)
+                .context("The ownership ledger is not valid; inspect resources manually")?;
+            let report = runner::cleanup(&value).await?;
+            println!("\n  ResourceFitLens · cleanup for run {}\n", value.run_id);
+            for item in &report.removed {
+                println!("  removed   {item}");
+            }
+            for item in &report.absent {
+                println!("  absent    {item}");
+            }
+            for item in &report.residual {
+                println!("  REMAINS   {item}");
+            }
+            if let Some(name) = &value.checkpoint {
+                let partial = ledger.with_file_name(name);
+                if partial.is_file() {
+                    println!(
+                        "\n  Partial evidence from the interrupted run: {}\n  It is inconclusive by design. Inspect it with: resourcefitlens compare {}",
+                        safe(&partial.display().to_string()),
+                        safe(&partial.display().to_string())
+                    );
+                }
+            }
+            if report.complete() {
+                println!(
+                    "\n  No owned resources remain. The ledger was retained for review; delete it when done.\n"
+                );
+                Ok(0)
+            } else {
+                eprintln!(
+                    "\n  Some resources were not removed (see REMAINS). Nothing outside this run was touched. Resolve them, then repeat this command.\n"
+                );
+                Ok(2)
+            }
         }
     }
 }

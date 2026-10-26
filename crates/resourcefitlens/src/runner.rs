@@ -29,9 +29,20 @@ pub struct Plan {
     pub duration_seconds: u64,
     pub requests_per_second: u32,
 }
+/// Label on every container and network a run creates; its value is the run ID.
+pub const OWNER_LABEL: &str = "dev.resourcefitlens.run";
+/// Every owned resource name starts with this prefix followed by the run ID.
+fn prefix(run_id: &str) -> String {
+    format!("resourcefitlens-{run_id}-")
+}
+fn owner(run_id: &str) -> String {
+    format!("{OWNER_LABEL}={run_id}")
+}
+/// Ownership ledger beside the output. Each resource name is recorded before it is created, and
+/// the file is replaced atomically, so a crash at any point leaves a ledger naming everything
+/// the run could have created.
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-// Ownership names/labels remain stable across the product rename for crash recovery.
 pub struct Ledger {
     pub run_id: String,
     pub containers: Vec<String>,
@@ -44,6 +55,9 @@ pub struct Ledger {
     pub generator_id: Option<String>,
     #[serde(default)]
     pub platform: Option<String>,
+    /// File name (beside the ledger) of the partial experiment checkpoint.
+    #[serde(default)]
+    pub checkpoint: Option<String>,
 }
 pub fn validate(p: &Plan) -> Result<()> {
     ensure!(p.schema_version == 1, "Unsupported plan schema");
@@ -191,9 +205,22 @@ async fn inspect(name: &str) -> Result<Value> {
         .next()
         .context("Missing container inspect result")
 }
-pub async fn cleanup(ledger: &Ledger) -> Result<()> {
+/// What cleanup did. `residual` lists resources that still exist afterwards, with the reason;
+/// cleanup is complete only when it is empty.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct CleanupReport {
+    pub removed: Vec<String>,
+    pub absent: Vec<String>,
+    pub residual: Vec<String>,
+}
+impl CleanupReport {
+    pub fn complete(&self) -> bool {
+        self.residual.is_empty()
+    }
+}
+pub async fn cleanup(ledger: &Ledger) -> Result<CleanupReport> {
     let endpoint = ledger.endpoint.as_ref().context(
-        "Legacy ledger has no pinned Docker endpoint; inspect resources manually before recovery",
+        "This ledger has no pinned Docker endpoint (written by an earlier preview); inspect its resources manually before recovery",
     )?;
     ensure!(
         endpoint.starts_with("unix:///"),
@@ -202,7 +229,9 @@ pub async fn cleanup(ledger: &Ledger) -> Result<()> {
     ENDPOINT
         .scope(endpoint.clone(), async {
             let info: Value =
-                serde_json::from_str(&docker(&["info", "--format", "{{json .}}"]).await?)?;
+                serde_json::from_str(&docker(&["info", "--format", "{{json .}}"]).await.context(
+                    "The ledger's Docker engine is unreachable; start it, then repeat cleanup",
+                )?)?;
             ensure!(
                 info["ID"].as_str() == ledger.daemon_id.as_deref() && ledger.daemon_id.is_some(),
                 "Docker daemon changed; refusing cleanup on a different engine"
@@ -211,67 +240,197 @@ pub async fn cleanup(ledger: &Ledger) -> Result<()> {
         })
         .await
 }
-async fn cleanup_owned(ledger: &Ledger) -> Result<()> {
+/// Names of containers or networks that carry this run's ownership label.
+async fn labelled(network: bool, run_id: &str) -> Result<Vec<String>> {
+    let filter = format!("label={}", owner(run_id));
+    let out = if network {
+        docker(&[
+            "network",
+            "ls",
+            "--filter",
+            &filter,
+            "--format",
+            "{{.Name}}",
+        ])
+        .await?
+    } else {
+        docker(&["ps", "-a", "--filter", &filter, "--format", "{{.Names}}"]).await?
+    };
+    Ok(out
+        .lines()
+        .map(str::to_owned)
+        .filter(|n| !n.is_empty())
+        .collect())
+}
+/// Removes only resources whose name has this run's prefix **and** whose label carries this
+/// run's ID. Ledger names are checked before anything is touched; labelled resources missing
+/// from the ledger (created just before a crash) are included; anything ambiguous is left in
+/// place and reported. Repeating cleanup is safe. Never prunes.
+async fn cleanup_owned(ledger: &Ledger) -> Result<CleanupReport> {
     ensure!(
         uuid::Uuid::parse_str(&ledger.run_id).is_ok(),
         "Invalid run identity"
     );
-    let prefix = format!("headroom-{}-", ledger.run_id);
-    let mut errors = Vec::new();
+    let prefix = prefix(&ledger.run_id);
+    let valid = |name: &str| {
+        name.starts_with(&prefix) && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+    };
     for name in &ledger.containers {
         ensure!(
-            name.starts_with(&prefix)
-                && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'),
-            "Invalid owned resource name"
+            valid(name),
+            "The ledger names a container outside this run ({}); it was edited or is not a ResourceFitLens ledger",
+            crate::safe(name)
         );
+    }
+    ensure!(
+        ledger.network.is_empty() || ledger.network == format!("{prefix}network"),
+        "Invalid owned network name"
+    );
+    let mut report = CleanupReport::default();
+    let mut containers: Vec<String> = ledger.containers.clone();
+    for name in labelled(false, &ledger.run_id).await? {
+        if !valid(&name) {
+            report.residual.push(format!(
+                "container {} (carries this run's label but not its name prefix; not removed)",
+                crate::safe(&name)
+            ));
+        } else if !containers.contains(&name) {
+            containers.push(name);
+        }
+    }
+    for name in &containers {
         match inspect(name).await {
             Ok(v) => {
-                ensure!(
-                    v["Config"]["Labels"]["dev.headroom.run"].as_str()
-                        == Some(ledger.run_id.as_str()),
-                    "Container ownership label mismatch"
-                );
-                if let Err(e) = docker(&["rm", "-f", name]).await {
-                    errors.push(e.to_string());
+                if v["Config"]["Labels"][OWNER_LABEL].as_str() != Some(ledger.run_id.as_str()) {
+                    report.residual.push(format!(
+                        "container {name} (ownership label does not match this run; not removed)"
+                    ));
+                    continue;
+                }
+                match docker(&["rm", "-f", name]).await {
+                    Ok(_) => report.removed.push(format!("container {name}")),
+                    Err(e) => report
+                        .residual
+                        .push(format!("container {name} ({})", diagnostic(&e))),
                 }
             }
             Err(_) => {
                 let names = docker(&["ps", "-a", "--format", "{{.Names}}"]).await?;
-                ensure!(
-                    !names.lines().any(|n| n == name),
-                    "Unable to inspect an existing container; cleanup stopped"
-                );
+                if names.lines().any(|n| n == name) {
+                    report.residual.push(format!(
+                        "container {name} (exists but could not be inspected; not removed)"
+                    ));
+                } else if ledger.containers.contains(name) {
+                    report.absent.push(format!("container {name}"));
+                }
             }
         }
     }
+    let mut networks: Vec<String> = Vec::new();
     if !ledger.network.is_empty() {
-        ensure!(
-            ledger.network == format!("{prefix}network"),
-            "Invalid owned network name"
-        );
-        let v = docker(&["network", "inspect", &ledger.network]).await;
-        if let Ok(v) = v {
-            let v: Vec<Value> = serde_json::from_str(&v)?;
-            ensure!(
-                v[0]["Labels"]["dev.headroom.run"].as_str() == Some(ledger.run_id.as_str()),
-                "Network ownership mismatch"
-            );
-            if let Err(e) = docker(&["network", "rm", &ledger.network]).await {
-                errors.push(e.to_string());
-            }
-        } else {
-            let names = docker(&["network", "ls", "--format", "{{.Name}}"]).await?;
-            ensure!(
-                !names.lines().any(|n| n == ledger.network),
-                "Unable to inspect an existing network"
-            );
+        networks.push(ledger.network.clone());
+    }
+    for name in labelled(true, &ledger.run_id).await? {
+        if name != format!("{prefix}network") {
+            report.residual.push(format!(
+                "network {} (carries this run's label but not its name; not removed)",
+                crate::safe(&name)
+            ));
+        } else if !networks.contains(&name) {
+            networks.push(name);
         }
     }
-    ensure!(
-        errors.is_empty(),
-        "Cleanup incomplete: {}",
-        errors.join("; ")
-    );
+    for network in &networks {
+        match docker(&["network", "inspect", network]).await {
+            Ok(v) => {
+                let v: Vec<Value> = serde_json::from_str(&v)?;
+                if v.first().and_then(|n| n["Labels"][OWNER_LABEL].as_str())
+                    != Some(ledger.run_id.as_str())
+                {
+                    report.residual.push(format!(
+                        "network {network} (ownership label does not match this run; not removed)"
+                    ));
+                    continue;
+                }
+                match docker(&["network", "rm", network]).await {
+                    Ok(_) => report.removed.push(format!("network {network}")),
+                    Err(e) => report
+                        .residual
+                        .push(format!("network {network} ({})", diagnostic(&e))),
+                }
+            }
+            Err(_) => {
+                let names = docker(&["network", "ls", "--format", "{{.Name}}"]).await?;
+                if names.lines().any(|n| n == network) {
+                    report.residual.push(format!(
+                        "network {network} (exists but could not be inspected; not removed)"
+                    ));
+                } else {
+                    report.absent.push(format!("network {network}"));
+                }
+            }
+        }
+    }
+    // Final inventory: anything this run labelled that still exists is residual.
+    for (kind, names) in [
+        ("container", labelled(false, &ledger.run_id).await?),
+        ("network", labelled(true, &ledger.run_id).await?),
+    ] {
+        for name in names {
+            if !report
+                .residual
+                .iter()
+                .any(|r| r.starts_with(&format!("{kind} {name} ")))
+            {
+                report.residual.push(format!(
+                    "{kind} {} (still present after removal)",
+                    crate::safe(&name)
+                ));
+            }
+        }
+    }
+    Ok(report)
+}
+/// Replaces `path` atomically and durably: a uniquely named temporary file is written and
+/// synced, renamed over the target, and the directory entry is synced. A crash leaves either
+/// the old or the new content, never a partial file or a stale temporary that blocks the next
+/// write.
+fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
+    use std::io::Write;
+    let dir = path
+        .parent()
+        .filter(|d| !d.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let temp = dir.join(format!(
+        ".{}.{}.tmp",
+        path.file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("resourcefitlens"),
+        uuid::Uuid::new_v4()
+    ));
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temp)
+        .with_context(|| format!("Could not write {}", temp.display()))?;
+    let written = file.write_all(bytes).and_then(|_| file.sync_all());
+    if let Err(e) = written.and_then(|_| std::fs::rename(&temp, path)) {
+        let _ = std::fs::remove_file(&temp);
+        return Err(e).with_context(|| format!("Could not save {}", path.display()));
+    }
+    sync_parent(path)
+}
+fn sync_parent(path: &Path) -> Result<()> {
+    #[cfg(unix)]
+    {
+        let dir = path
+            .parent()
+            .filter(|d| !d.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        std::fs::File::open(dir)
+            .and_then(|d| d.sync_all())
+            .with_context(|| format!("Could not sync the directory for {}", path.display()))?;
+    }
     Ok(())
 }
 fn script(p: &Plan, path: &str, seconds: u64, ready: bool) -> String {
@@ -304,7 +463,7 @@ async fn load(
         "--name",
         name,
         "--label",
-        &format!("dev.headroom.run={}", ledger.run_id),
+        &owner(&ledger.run_id),
         "--network",
         &ledger.network,
         "--read-only",
@@ -346,19 +505,33 @@ async fn load(
 /// including a symlink planted there.
 fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
     use std::io::Write;
-    std::fs::OpenOptions::new()
+    let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(path)
-        .with_context(|| format!("Refusing to write {}: it already exists", path.display()))?
-        .write_all(bytes)?;
-    Ok(())
+        .with_context(|| {
+            format!(
+                "Could not create {}; choose a new writable path",
+                path.display()
+            )
+        })?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    sync_parent(path)
 }
 fn ledger_write(path: &Path, ledger: &Ledger) -> Result<()> {
-    let temp = path.with_extension("tmp");
-    write_new(&temp, &serde_json::to_vec_pretty(ledger)?)?;
-    std::fs::rename(temp, path)?;
-    Ok(())
+    atomic_write(path, &serde_json::to_vec_pretty(ledger)?)
+}
+/// Saves the experiment so far as an inconclusive partial result. After a crash this file is
+/// the evidence; `cleanup` points to it.
+fn checkpoint(path: &Path, experiment: &Experiment) -> Result<()> {
+    let mut partial = experiment.clone();
+    partial.completion = Completion::Failed;
+    atomic_write(path, &serde_json::to_vec_pretty(&partial)?)
+}
+/// Where the partial-experiment checkpoint for `output` lives.
+pub fn checkpoint_path(output: &Path) -> std::path::PathBuf {
+    output.with_extension("partial.json")
 }
 async fn one(
     p: &Plan,
@@ -376,7 +549,7 @@ async fn one(
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.'),
         "Runner budget IDs must contain only letters, numbers, dots or hyphens"
     );
-    let name = format!("headroom-{}-{}", ledger.run_id, suffix.replace('.', "-"));
+    let name = format!("{}{}", prefix(&ledger.run_id), suffix.replace('.', "-"));
     ledger.containers.push(name.clone());
     ledger_write(ledger_path, ledger)?;
     let memory = (b.memory_mi_b * 1024 * 1024).to_string();
@@ -392,7 +565,7 @@ async fn one(
         "--name",
         &name,
         "--label",
-        &format!("dev.headroom.run={}", ledger.run_id),
+        &owner(&ledger.run_id),
         "--network",
         &ledger.network,
         "--network-alias",
@@ -612,15 +785,24 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
         checked.cgroup_driver,
         checked.context
     );
+    let checkpoint_path = checkpoint_path(output);
+    ensure!(
+        !checkpoint_path.exists(),
+        "A partial experiment already exists at {}; review or move it first",
+        checkpoint_path.display()
+    );
     let id = uuid::Uuid::new_v4().to_string();
     let mut ledger = Ledger {
         run_id: id.clone(),
         containers: vec![],
-        network: format!("headroom-{id}-network"),
+        network: format!("{}network", prefix(&id)),
         endpoint: Some(checked.endpoint.clone()),
         daemon_id: Some(checked.daemon_id.clone()),
         generator_id: Some(checked.generator.id.clone()),
         platform: Some(format!("linux/{}", checked.architecture)),
+        checkpoint: checkpoint_path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned()),
     };
     ledger_write(&ledger_path, &ledger)?;
     let mut experiment = Experiment {
@@ -644,8 +826,12 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
         budgets: p.budgets.clone(),
         trials: vec![],
     };
+    checkpoint(&checkpoint_path, &experiment)?;
+    // The trial being run, so a cancellation can record its target's final state.
+    let in_flight: std::sync::Mutex<Option<(String, Variant, usize, String)>> =
+        std::sync::Mutex::new(None);
     let work = async {
-        let probe = format!("headroom-{id}-version");
+        let probe = format!("{}version", prefix(&id));
         ledger.containers.push(probe.clone());
         ledger_write(&ledger_path, &ledger)?;
         let version = docker(&[
@@ -657,7 +843,7 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
             "--name",
             &probe,
             "--label",
-            &format!("dev.headroom.run={id}"),
+            &owner(&id),
             "--network=none",
             "--read-only",
             "--cap-drop=ALL",
@@ -676,14 +862,7 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
         crate::privacy::Redactor::from_env().redact_value(&mut metadata);
         write_new(&metadata_path, &serde_json::to_vec_pretty(&metadata)?)?;
         preflight::verify_daemon(&checked).await?;
-        docker(&[
-            "network",
-            "create",
-            "--label",
-            &format!("dev.headroom.run={id}"),
-            &ledger.network,
-        ])
-        .await?;
+        docker(&["network", "create", "--label", &owner(&id), &ledger.network]).await?;
         for b in &p.budgets {
             for repetition in 1..=p.repetitions {
                 let order = if repetition % 2 == 1 {
@@ -702,6 +881,13 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
                     } else {
                         experiment.candidate.clone()
                     };
+                    let target = format!(
+                        "{}{}",
+                        prefix(&id),
+                        format!("{}-{repetition}-{variant}", b.id).replace('.', "-")
+                    );
+                    *in_flight.lock().unwrap_or_else(|e| e.into_inner()) =
+                        Some((b.id.clone(), variant, repetition, target));
                     let trial = one(
                         &p,
                         b,
@@ -712,13 +898,18 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
                         &ledger_path,
                     )
                     .await;
+                    *in_flight.lock().unwrap_or_else(|e| e.into_inner()) = None;
                     match trial {
                         // A measured-phase failure keeps its termination state and samples.
                         Ok(t) if t.error.is_some() => {
                             experiment.trials.push(t);
+                            checkpoint(&checkpoint_path, &experiment)?;
                             bail!("Trial failed; partial evidence preserved");
                         }
-                        Ok(t) => experiment.trials.push(t),
+                        Ok(t) => {
+                            experiment.trials.push(t);
+                            checkpoint(&checkpoint_path, &experiment)?;
+                        }
                         Err(e) => {
                             experiment.trials.push(Trial {
                                 variant,
@@ -737,6 +928,7 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
                                 target_resources: None,
                                 generator_resources: None,
                             });
+                            checkpoint(&checkpoint_path, &experiment)?;
                             bail!("Trial failed; partial evidence preserved");
                         }
                     }
@@ -745,23 +937,105 @@ async fn run_checked(p: Plan, output: &Path, checked: preflight::Preflight) -> R
         }
         Ok::<_, anyhow::Error>(())
     };
+    // Cancellation order: stop scheduling (the work future is dropped, which ends its Docker
+    // CLI calls), record the in-flight target's final state, then remove owned resources.
     let (result, completion) = tokio::select! {
         r = work => {
             let completion = if r.is_ok() { Completion::Complete } else { Completion::Failed };
             (r, completion)
         }
-        _ = tokio::signal::ctrl_c() => (
-            Err(anyhow::anyhow!("Cancelled; partial evidence preserved")),
+        signal = interrupted() => (
+            Err(anyhow::anyhow!("Cancelled by {signal}; partial evidence preserved")),
             Completion::Cancelled,
         ),
     };
     experiment.completion = completion;
+    let interrupted_trial = in_flight.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let mut checkpoint_error = None;
+    if completion == Completion::Cancelled
+        && let Some((budget_id, variant, repetition, target)) = interrupted_trial
+    {
+        let state = tokio::time::timeout(Duration::from_secs(35), inspect(&target))
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .unwrap_or(Value::Null);
+        experiment.trials.push(Trial {
+            variant,
+            budget_id,
+            repetition,
+            requests: None,
+            p95_ms: None,
+            error_rate: None,
+            peak_memory_mi_b: None,
+            oom_killed: state["State"]["OOMKilled"].as_bool(),
+            exit_code: state["State"]["ExitCode"].as_i64().map(|x| x as i32),
+            limits_verified: false,
+            generator_healthy: None,
+            error: Some("Cancelled during this trial; no measurement completed.".into()),
+            evidence: if state.is_null() {
+                "Cancelled before the target existed or could be inspected.".into()
+            } else {
+                "Cancelled; the target's final state was inspected before cleanup.".into()
+            },
+            target_resources: None,
+            generator_resources: None,
+        });
+        // A failed evidence write must never bypass owned-resource cleanup or the final save.
+        checkpoint_error = checkpoint(&checkpoint_path, &experiment).err();
+    }
     let cleaned = cleanup(&ledger).await;
-    write_new(output, &serde_json::to_vec_pretty(&experiment)?)?;
-    cleaned.context("Owned resources may remain; use resourcefitlens cleanup --ledger ...")?;
-    std::fs::remove_file(ledger_path)?;
+    let recover = format!(
+        "resourcefitlens cleanup --ledger {}",
+        crate::safe(&ledger_path.display().to_string())
+    );
+    // The checkpoint and ledger are removed only once what they protect is safe elsewhere.
+    write_new(output, &serde_json::to_vec_pretty(&experiment)?).with_context(|| {
+        format!(
+            "The experiment could not be saved; its evidence remains in {} and the ownership ledger in {}",
+            checkpoint_path.display(),
+            ledger_path.display()
+        )
+    })?;
+    if let Some(error) = checkpoint_error {
+        let cleanup_status = match &cleaned {
+            Ok(report) if report.complete() => "Owned resources were cleaned up.".to_owned(),
+            Ok(report) => format!("Owned resources remain: {}", report.residual.join("; ")),
+            Err(error) => format!("Cleanup could not finish: {}", diagnostic(error)),
+        };
+        bail!(
+            "The cancellation checkpoint could not be saved ({}). The final evidence was saved to {}. {cleanup_status} The ledger was kept. Recover with: {recover}",
+            diagnostic(&error),
+            output.display()
+        );
+    }
+    std::fs::remove_file(&checkpoint_path)?;
+    match cleaned {
+        Ok(report) if report.complete() => std::fs::remove_file(&ledger_path)?,
+        Ok(report) => bail!(
+            "Owned resources remain:\n  {}\nThe evidence was saved. Recover with: {recover}",
+            report.residual.join("\n  ")
+        ),
+        Err(e) => bail!(
+            "Cleanup could not finish ({}). The evidence was saved and the ledger kept. Recover with: {recover}",
+            diagnostic(&e)
+        ),
+    }
     result?;
     Ok(experiment)
+}
+/// Resolves on Ctrl+C, or SIGTERM on Unix, and names the signal.
+async fn interrupted() -> &'static str {
+    #[cfg(unix)]
+    if let Ok(mut term) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+    {
+        return tokio::select! {
+            _ = tokio::signal::ctrl_c() => "Ctrl+C",
+            _ = term.recv() => "SIGTERM",
+        };
+    }
+    let _ = tokio::signal::ctrl_c().await;
+    "Ctrl+C"
 }
 #[cfg(test)]
 mod tests {
