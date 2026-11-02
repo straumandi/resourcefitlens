@@ -7,3 +7,5 @@ Acceptance: targeted negative tests and the full baseline pass. UI behavior need
 Verification: frozen pnpm install and full `pnpm check` passed (34 integration tests). The new policy-tool regression distinguishes a missing Docker executable, a successful empty inventory and a nonzero daemon failure. The full packaged measurement campaign was not rerun; recorded measurements remain historical evidence, and this patch changes only the validation command boundary. Remote required checks remain pending.
 
 Failure-evidence follow-up: the controlled-engine helper retains temporary evidence until a successful cleanup inventory, and the packaged campaign retains its workspace on any failure. The negative subprocess regression verifies an ownership ledger remains readable after the actual helper rejects unconfirmed cleanup. Final lint and Docker command-boundary tests passed.
+
+Refreshed the browser-workflow parent after its review fixes, preserving the active-run-only shutdown notice while closing run admission first. The full post-merge `pnpm check` passed (34 integration tests).
