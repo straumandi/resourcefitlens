@@ -43,6 +43,7 @@ assert.ok(archive, 'Run pnpm package first');
 const work = await mkdtemp(path.join(tmpdir(), 'resourcefitlens release '));
 const evidence = { scenarios: [] };
 const leaks = [work, homedir() + '/'];
+let validationCompleted = false;
 function privacy(text, what) {
   for (const leak of leaks) assert.ok(!text.includes(leak), `${what} contains a local path`);
 }
@@ -326,6 +327,8 @@ try {
   privacy(JSON.stringify(evidence), 'evidence');
   console.log(JSON.stringify(evidence, null, 2));
   if (outFile) await writeFile(outFile, JSON.stringify(evidence, null, 2) + '\n');
+  validationCompleted = true;
 } finally {
-  await rm(work, { recursive: true, force: true });
+  if (validationCompleted) await rm(work, { recursive: true, force: true });
+  else console.error(`Validation failed; evidence and any recovery ledgers kept at ${work}`);
 }
