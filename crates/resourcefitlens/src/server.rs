@@ -169,7 +169,10 @@ fn refused(r: Refusal) -> Rejection {
         Refusal::AnalysisOnly => StatusCode::FORBIDDEN,
         Refusal::NoConsent => StatusCode::BAD_REQUEST,
         Refusal::UnknownPlan | Refusal::UnknownRun | Refusal::NoEvidence => StatusCode::NOT_FOUND,
-        Refusal::DigestMismatch | Refusal::Busy | Refusal::AlreadyFinished => StatusCode::CONFLICT,
+        Refusal::DigestMismatch
+        | Refusal::Busy
+        | Refusal::AlreadyFinished
+        | Refusal::ShuttingDown => StatusCode::CONFLICT,
     };
     rejection(status, r)
 }
