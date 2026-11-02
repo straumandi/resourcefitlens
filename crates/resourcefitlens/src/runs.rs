@@ -100,7 +100,11 @@ pub fn digest(p: &Plan) -> Result<String> {
         hash.update(b"\0script\0");
         hash.update(s.sha256.as_bytes());
     }
-    Ok(format!("{:x}", hash.finalize()))
+    Ok(hash
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect())
 }
 pub fn preview(id: String, p: &Plan) -> Result<PlanPreview> {
     let trials = p.budgets.len() as u64 * p.repetitions as u64 * 2;
@@ -576,6 +580,11 @@ mod tests {
     #[test]
     fn digest_covers_every_plan_field_and_the_script() {
         let base = digest(&plan()).unwrap();
+        assert_eq!(base.len(), 64);
+        assert!(
+            base.bytes()
+                .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
+        );
         assert_eq!(base, digest(&plan()).unwrap(), "deterministic");
         let mut changed = plan();
         changed.budgets[0].memory_mi_b += 1;
