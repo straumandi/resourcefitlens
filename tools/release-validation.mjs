@@ -42,6 +42,8 @@ assert.ok(archive, 'Run pnpm package first');
 
 const work = await mkdtemp(path.join(tmpdir(), 'resourcefitlens release '));
 const evidence = { scenarios: [] };
+// Written together with --out after every scenario passed; a failed run replaces no evidence.
+const bundles = new Map();
 const leaks = [work, homedir() + '/'];
 let validationCompleted = false;
 function privacy(text, what) {
@@ -109,11 +111,7 @@ try {
       workload: bundle.workloadIdentity,
     };
     evidence.scenarios.push(result);
-    await mkdir(path.join(root, 'docs/evidence/release-validation'), { recursive: true });
-    await writeFile(
-      path.join(root, 'docs/evidence/release-validation', `${name}.json`),
-      JSON.stringify(bundle, null, 2) + '\n',
-    );
+    bundles.set(name, bundle);
     return { result, report, bundle };
   }
   const cell = (r, i = 0) => r.report.cells[i];
@@ -237,7 +235,10 @@ try {
     for (let i = 0; i < 300 && !owned().includes('-measured'); i++)
       await new Promise((r) => setTimeout(r, 100));
     child.kill('SIGINT');
+    // Cleanup is bounded by the CLI; a hang must fail this campaign rather than wait forever.
+    const deadline = setTimeout(() => child.kill('SIGKILL'), 180_000);
     const code = await exited;
+    clearTimeout(deadline);
     const bundle = JSON.parse(await readFile(out, 'utf8'));
     assert.equal(bundle.completion, 'cancelled');
     assert.equal(owned(), '', 'cancellation cleaned up');
@@ -326,7 +327,13 @@ try {
     'Shared developer machine, not a controlled measurement host. p95 ranges are observed noise on this host only.';
   privacy(JSON.stringify(evidence), 'evidence');
   console.log(JSON.stringify(evidence, null, 2));
-  if (outFile) await writeFile(outFile, JSON.stringify(evidence, null, 2) + '\n');
+  if (outFile) {
+    const directory = path.join(path.dirname(outFile), 'release-validation');
+    await mkdir(directory, { recursive: true });
+    for (const [name, bundle] of bundles)
+      await writeFile(path.join(directory, `${name}.json`), JSON.stringify(bundle, null, 2) + '\n');
+    await writeFile(outFile, JSON.stringify(evidence, null, 2) + '\n');
+  }
   validationCompleted = true;
 } finally {
   if (validationCompleted) await rm(work, { recursive: true, force: true });
