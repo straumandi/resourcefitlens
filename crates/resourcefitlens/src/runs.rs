@@ -259,6 +259,16 @@ impl Record {
             }
         }
     }
+    /// The runner task died, so cleanup never confirmed anything: status and log both say so.
+    fn crashed(&mut self) {
+        self.cleanup_error = Some("The runner stopped before cleanup finished".into());
+        self.finish(
+            Err(anyhow::anyhow!(
+                "The runner stopped unexpectedly; owned resources may remain. Check the output folder for a ledger and run `resourcefitlens cleanup`."
+            )),
+            None,
+        );
+    }
     fn finish(&mut self, result: Result<Experiment>, output: Option<String>) {
         let completion = self.evidence.as_ref().map(|e| e.completion);
         let error = result.as_ref().err().map(runner::diagnostic);
@@ -489,13 +499,7 @@ impl Runs {
             if work.await.is_err() {
                 let mut record = lock(&watched.record);
                 if !record.status.phase.terminal() {
-                    record.finish(
-                        Err(anyhow::anyhow!(
-                            "The runner stopped unexpectedly; owned resources may remain. Check the output folder for a ledger and run `resourcefitlens cleanup`."
-                        )),
-                        None,
-                    );
-                    record.status.phase = RunPhase::CleanupFailed;
+                    record.crashed();
                 }
             }
         });
@@ -645,10 +649,9 @@ mod tests {
             RunPhase::Complete
         );
     }
-    #[test]
-    fn progress_events_are_bounded() {
+    fn record() -> Record {
         let r = runs(true);
-        let mut record = Record {
+        Record {
             status: RunStatus {
                 id: "x".into(),
                 plan_id: "plan-1".into(),
@@ -667,7 +670,26 @@ mod tests {
             },
             evidence: None,
             cleanup_error: None,
-        };
+        }
+    }
+    #[test]
+    fn a_crashed_runner_reports_cleanup_failed_in_status_and_log() {
+        let mut record = record();
+        record.crashed();
+        assert_eq!(record.status.phase, RunPhase::CleanupFailed);
+        assert_eq!(
+            record.status.events.last().unwrap().phase,
+            RunPhase::CleanupFailed
+        );
+        assert_eq!(
+            record.status.events.last().unwrap().message,
+            "CleanupFailed"
+        );
+        assert!(record.status.error.as_deref().unwrap().contains("cleanup"));
+    }
+    #[test]
+    fn progress_events_are_bounded() {
+        let mut record = record();
         for _ in 0..200 {
             record.apply(Event::Stage(runner::Stage::Measuring));
             record.apply(Event::Stage(runner::Stage::Collecting));
