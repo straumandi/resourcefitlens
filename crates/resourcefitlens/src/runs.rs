@@ -10,7 +10,10 @@ use crate::runner::{self, Event, Plan};
 use anyhow::{Context, Result, ensure};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{
+    Arc, Mutex, MutexGuard,
+    atomic::{AtomicBool, Ordering},
+};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
@@ -30,6 +33,7 @@ pub enum Refusal {
     /// The plan changed, or the browser reviewed a different one.
     DigestMismatch,
     Busy,
+    ShuttingDown,
     AlreadyFinished,
     NoEvidence,
 }
@@ -41,6 +45,7 @@ impl std::fmt::Display for Refusal {
             Self::UnknownPlan => "This session did not load that plan.",
             Self::UnknownRun => "This session has no run with that ID.",
             Self::DigestMismatch => "The plan differs from the one reviewed; review it again before starting.",
+            Self::ShuttingDown => "This session is shutting down; start a new session to run plans.",
             Self::Busy => "Another run is active in this session; wait for it or cancel it first.",
             Self::AlreadyFinished => "The run has already finished.",
             Self::NoEvidence => "No trial evidence has been recorded for this run yet.",
@@ -71,6 +76,7 @@ pub struct Runs {
     docker: Option<(String, String)>,
     runs: Mutex<Vec<Arc<Run>>>,
     tasks: Mutex<Vec<JoinHandle<()>>>,
+    stopping: AtomicBool,
 }
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -94,7 +100,11 @@ pub fn digest(p: &Plan) -> Result<String> {
         hash.update(b"\0script\0");
         hash.update(s.sha256.as_bytes());
     }
-    Ok(format!("{:x}", hash.finalize()))
+    Ok(hash
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect())
 }
 pub fn preview(id: String, p: &Plan) -> Result<PlanPreview> {
     let trials = p.budgets.len() as u64 * p.repetitions as u64 * 2;
@@ -275,6 +285,7 @@ impl Runs {
             docker: None,
             runs: Mutex::default(),
             tasks: Mutex::default(),
+            stopping: AtomicBool::new(false),
         })
     }
     /// Reads and validates every plan and its workload now; later file edits are not seen.
@@ -323,6 +334,7 @@ impl Runs {
             docker,
             runs: Mutex::default(),
             tasks: Mutex::default(),
+            stopping: AtomicBool::new(false),
         }))
     }
     pub fn banner(&self) -> String {
@@ -417,6 +429,9 @@ impl Runs {
         }
         let docker = self.docker.clone().ok_or(Refusal::AnalysisOnly)?;
         let mut runs = lock(&self.runs);
+        if self.stopping.load(Ordering::Relaxed) {
+            return Err(Refusal::ShuttingDown);
+        }
         if runs
             .iter()
             .any(|r| !lock(&r.record).status.phase.terminal())
@@ -454,7 +469,6 @@ impl Runs {
         });
         lock(&run.record).event(format!("Started {}", summary.name));
         runs.push(run.clone());
-        drop(runs);
         let name = format!("run-{id}.json");
         let output = self.output_dir.join(&name);
         let plan = approved.plan.clone();
@@ -485,7 +499,11 @@ impl Runs {
                 }
             }
         });
-        lock(&self.tasks).push(supervisor);
+        let mut tasks = lock(&self.tasks);
+        tasks.retain(|task| !task.is_finished());
+        tasks.push(supervisor);
+        drop(tasks);
+        drop(runs);
         Ok(lock(&run.record).status.clone())
     }
     pub fn cancel(&self, id: &str) -> Result<RunStatus, Refusal> {
@@ -507,7 +525,13 @@ impl Runs {
     }
     /// Cancels active runs and waits until their cleanup and final save have finished.
     pub async fn shutdown(&self, signal: &'static str) {
-        let runs: Vec<_> = lock(&self.runs).clone();
+        let runs = {
+            // Serialize with start through task registration: cleanup must also await
+            // every run accepted before the shutdown boundary.
+            let runs = lock(&self.runs);
+            self.stopping.store(true, Ordering::Relaxed);
+            runs.clone()
+        };
         for run in runs {
             let _ = self.cancel_run(&run, signal);
         }
@@ -543,6 +567,7 @@ mod tests {
             docker: allow.then(|| ("test".into(), "unix:///test.sock".into())),
             runs: Mutex::default(),
             tasks: Mutex::default(),
+            stopping: AtomicBool::new(false),
         })
     }
     fn request(r: &Runs) -> StartRun {
@@ -555,6 +580,11 @@ mod tests {
     #[test]
     fn digest_covers_every_plan_field_and_the_script() {
         let base = digest(&plan()).unwrap();
+        assert_eq!(base.len(), 64);
+        assert!(
+            base.bytes()
+                .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
+        );
         assert_eq!(base, digest(&plan()).unwrap(), "deterministic");
         let mut changed = plan();
         changed.budgets[0].memory_mi_b += 1;
@@ -581,6 +611,14 @@ mod tests {
         stale.plan_digest = "0".repeat(64);
         assert_eq!(r.start(stale).unwrap_err(), Refusal::DigestMismatch);
         assert!(r.list().runs.is_empty(), "no refused request created a run");
+    }
+    #[tokio::test]
+    async fn shutdown_refuses_new_runs_even_when_no_run_was_active() {
+        let r = runs(true);
+        r.shutdown("test shutdown").await;
+        assert_eq!(r.start(request(&r)).unwrap_err(), Refusal::ShuttingDown);
+        assert!(r.list().runs.is_empty());
+        assert!(lock(&r.tasks).is_empty());
     }
     #[test]
     fn remaining_resources_outrank_every_other_ending() {
