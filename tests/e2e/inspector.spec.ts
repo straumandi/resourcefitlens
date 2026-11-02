@@ -1,4 +1,4 @@
-import { parseReport } from '../../packages/contracts';
+import { parseReport, parseSessionInfo } from '../../packages/contracts';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -505,6 +505,39 @@ test('browser run: an analysis-only session previews plans without a start contr
     await expect(panel.getByRole('button', { name: 'Start run' })).toHaveCount(0);
     await audit(page);
   } finally {
+    await s.close();
+  }
+});
+
+test('browser run: a pending or refused plan selection never retains consent for the previous plan', async ({
+  page,
+}) => {
+  const s = await experimentSession();
+  let release = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  try {
+    const info = parseSessionInfo(await (await s.api('/session')).json());
+    info.plans.push({ ...info.plans[0], id: 'plan-2', name: 'Second plan' });
+    await page.route('**/api/session', (route) => route.fulfill({ json: info }));
+    await page.route('**/api/plans/plan-2', async (route) => {
+      await pending;
+      await route.fulfill({ status: 404, json: { error: 'Plan unavailable' } });
+    });
+    await page.goto(s.url);
+    const panel = page.getByRole('region', { name: 'Run an experiment' });
+    await panel.getByRole('checkbox').check();
+    await expect(panel.getByRole('button', { name: 'Start run' })).toBeEnabled();
+    await panel.getByRole('combobox', { name: 'Plan' }).selectOption('plan-2');
+    await expect(panel.getByRole('button', { name: 'Start run' })).toHaveCount(0);
+    release();
+    await expect(panel.getByRole('alert')).toContainText('Plan unavailable');
+    await expect(panel.getByRole('button', { name: 'Start run' })).toHaveCount(0);
+    await panel.getByRole('combobox', { name: 'Plan' }).selectOption('plan-1');
+    await expect(panel.getByRole('button', { name: 'Start run' })).toBeDisabled();
+  } finally {
+    release();
     await s.close();
   }
 });
