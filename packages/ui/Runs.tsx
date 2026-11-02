@@ -102,6 +102,7 @@ export function RunPanel({
     if (!token || !planId) return;
     let live = true;
     setConsent(false);
+    setPlan(null);
     call(token, `/plans/${encodeURIComponent(planId)}`, parsePlanPreview)
       .then((p) => live && setPlan(p))
       .catch((e: Error) => live && setError(e.message));
@@ -115,16 +116,32 @@ export function RunPanel({
   const active = run && !terminal(run.phase);
   useEffect(() => {
     if (!token || !runId || !active) return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const controller = new AbortController();
     const poll = async () => {
       try {
-        setRun(await call(token, `/runs/${runId}`, parseRunStatus));
-        setConnection('ok');
+        const next = await call(token, `/runs/${runId}`, parseRunStatus, {
+          signal: controller.signal,
+        });
+        if (live) {
+          setRun((current) =>
+            current?.id === next.id && current.revision > next.revision ? current : next,
+          );
+          setConnection('ok');
+        }
       } catch {
-        setConnection('lost');
+        if (live) setConnection('lost');
+      } finally {
+        if (live) timer = setTimeout(() => void poll(), POLL_MS);
       }
     };
-    const timer = setInterval(() => void poll(), POLL_MS);
-    return () => clearInterval(timer);
+    timer = setTimeout(() => void poll(), POLL_MS);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [token, runId, active]);
 
   // Announce phase changes once each, without re-reading the whole panel.
@@ -140,7 +157,7 @@ export function RunPanel({
   const experiments = info.capability === 'experiments';
 
   const start = async () => {
-    if (!plan) return;
+    if (!plan || plan.summary.id !== planId || !consent) return;
     setBusy(true);
     setError('');
     try {
@@ -204,7 +221,14 @@ export function RunPanel({
       {info.plans.length > 1 && (
         <label className="run-field">
           Plan
-          <select value={planId} onChange={(e) => setPlanId(e.target.value)}>
+          <select
+            value={planId}
+            onChange={(e) => {
+              setConsent(false);
+              setPlan(null);
+              setPlanId(e.target.value);
+            }}
+          >
             {info.plans.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name} ({plural(p.totalTrials, 'trial', 'trials')})
@@ -213,7 +237,7 @@ export function RunPanel({
           </select>
         </label>
       )}
-      {plan && (!run || terminal(run.phase)) && (
+      {plan && plan.summary.id === planId && (!run || terminal(run.phase)) && (
         <PlanReview
           plan={plan}
           level={h(1)}
