@@ -536,8 +536,24 @@ test('browser run: a pending or refused plan selection never retains consent for
     await expect(panel.getByRole('button', { name: 'Start run' })).toHaveCount(0);
     await panel.getByRole('combobox', { name: 'Plan' }).selectOption('plan-1');
     await expect(panel.getByRole('button', { name: 'Start run' })).toBeDisabled();
+    await expect(panel.getByRole('alert')).toHaveCount(0);
   } finally {
     release();
+    await s.close();
+  }
+});
+
+test('browser run: a session description failure is reported, not hidden', async ({ page }) => {
+  const s = await experimentSession();
+  try {
+    await page.route('**/api/session', (route) =>
+      route.fulfill({ status: 500, json: { error: 'Session description unavailable' } }),
+    );
+    await page.goto(s.url);
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Session description unavailable' }),
+    ).toBeVisible();
+  } finally {
     await s.close();
   }
 });
