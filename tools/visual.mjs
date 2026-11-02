@@ -9,8 +9,10 @@
 // killed the Docker client once left an emulated container running for hours.
 // VISUAL_TIMEOUT_MINUTES (default 30) bounds a run; emulation under load can need more.
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
+import { tmpdir } from 'node:os';
+import { randomUUID } from 'node:crypto';
 
 export const IMAGE =
   'mcr.microsoft.com/playwright@sha256:d65108d1a8095d8b0c4a5e32bf1807a40a5ce90ff0c78473e1116b1c243235e8'; // v1.64.1-noble linux/amd64
@@ -20,8 +22,12 @@ const product = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')
   '-workspace',
   '',
 );
-const name = `${product}-visual-${process.pid}`;
+const name = `${product}-visual-${randomUUID()}`;
 const minutes = Number(process.env.VISUAL_TIMEOUT_MINUTES ?? 30);
+if (!Number.isFinite(minutes) || minutes <= 0 || minutes > 24 * 60)
+  throw new Error('VISUAL_TIMEOUT_MINUTES must be positive and at most 1440.');
+const state = mkdtempSync(path.join(tmpdir(), `${product}-visual-`));
+const cidfile = path.join(state, 'container.id');
 const out = path.join(root, 'test-results/visual');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
@@ -43,7 +49,25 @@ const script = [
     : 'true',
   'exit ${status:-0}',
 ].join('\n');
-const remove = () => spawnSync('docker', ['rm', '-f', name], { stdio: 'ignore' });
+const remove = () => {
+  // A failed create (including a name collision) never authorizes deleting by name.
+  const id = existsSync(cidfile) ? readFileSync(cidfile, 'utf8').trim() : '';
+  if (/^[a-f0-9]{64}$/.test(id)) {
+    const result = spawnSync('docker', ['rm', '-f', id], { stdio: 'ignore', timeout: 10_000 });
+    if (result.status !== 0) {
+      // --rm may already have removed it. Only a successful inventory proves absence.
+      const inventory = spawnSync('docker', ['ps', '-aq', '--no-trunc', '--filter', `id=${id}`], {
+        encoding: 'utf8',
+        timeout: 10_000,
+      });
+      if (inventory.status !== 0 || inventory.stdout.trim()) {
+        console.error(`Could not confirm cleanup of visual container ${id}.`);
+        return false;
+      }
+    }
+  }
+  return true;
+};
 const started = Date.now();
 const child = spawn(
   'docker',
@@ -52,6 +76,8 @@ const child = spawn(
     '--rm',
     '--name',
     name,
+    '--cidfile',
+    cidfile,
     '--platform',
     'linux/amd64',
     '--ipc=host',
@@ -72,24 +98,40 @@ const child = spawn(
   ],
   { stdio: 'inherit' },
 );
+let timedOut = false;
+const stop = () => {
+  child.kill('SIGTERM');
+  setTimeout(() => child.kill('SIGKILL'), 2000).unref();
+};
 const timer = setTimeout(() => {
+  timedOut = true;
   console.error(`Visual run exceeded ${minutes} minutes; removing container ${name}.`);
   remove();
+  stop();
 }, minutes * 60_000);
 for (const signal of ['SIGINT', 'SIGTERM'])
   process.on(signal, () => {
     remove();
-    process.exit(130);
+    stop();
+    rmSync(state, { recursive: true, force: true });
+    process.exit(signal === 'SIGTERM' ? 143 : 130);
   });
 const status = await new Promise((resolve) => {
   child.once('error', (error) => resolve({ error }));
   child.once('exit', (code) => resolve({ code }));
 });
 clearTimeout(timer);
-remove();
+const cleaned = remove();
+rmSync(state, { recursive: true, force: true });
 if (status.error) throw status.error;
 console.log(`Visual run took ${Math.round((Date.now() - started) / 1000)} s.`);
-if (update && existsSync(path.join(out, '__screenshots__'))) {
+if (
+  cleaned &&
+  !timedOut &&
+  status.code === 0 &&
+  update &&
+  existsSync(path.join(out, '__screenshots__'))
+) {
   rmSync(path.join(root, 'tests/visual/__screenshots__'), { recursive: true, force: true });
   cpSync(path.join(out, '__screenshots__'), path.join(root, 'tests/visual/__screenshots__'), {
     recursive: true,
@@ -98,4 +140,4 @@ if (update && existsSync(path.join(out, '__screenshots__'))) {
     'Baselines updated. Review each changed image (git diff --stat tests/visual) before committing.',
   );
 }
-process.exit(status.code ?? 1);
+process.exit(timedOut || !cleaned ? 1 : (status.code ?? 1));

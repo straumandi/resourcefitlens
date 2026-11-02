@@ -16,7 +16,7 @@
 
 ## Runtime and cleanup
 
-A local run takes about 6 minutes on an Apple silicon Mac (15 views in 5.8 minutes of tests under QEMU) and under 2 minutes in CI. The container is named `<product>-visual-<pid>` and removed when the run ends, fails, times out (`VISUAL_TIMEOUT_MINUTES`, default 30) or is interrupted; Playwright's `globalTimeout` (20 minutes) fails a hung run first. If Docker Desktop offers Rosetta for amd64 emulation it is usually faster than QEMU.
+A local run takes about 6 minutes on an Apple silicon Mac (15 views in 5.8 minutes of tests under QEMU) and under 2 minutes in CI. The container is named `<product>-visual-<uuid>` and removed when the run ends, fails, times out (`VISUAL_TIMEOUT_MINUTES`, default 30) or is interrupted; Playwright's `globalTimeout` (20 minutes) fails a hung run first. If Docker Desktop offers Rosetta for amd64 emulation it is usually faster than QEMU.
 
 ## Covered views
 
