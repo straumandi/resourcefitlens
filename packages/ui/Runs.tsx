@@ -103,6 +103,7 @@ export function RunPanel({
     let live = true;
     setConsent(false);
     setPlan(null);
+    setError('');
     call(token, `/plans/${encodeURIComponent(planId)}`, parsePlanPreview)
       .then((p) => live && setPlan(p))
       .catch((e: Error) => live && setError(e.message));
@@ -153,7 +154,15 @@ export function RunPanel({
     setAnnouncement(`Run ${PHASE_LABEL[run.phase].toLowerCase()}.`);
   }, [run]);
 
-  if (!token || !info || !info.plans.length) return null;
+  if (!token) return null;
+  // Without a session description there is no panel to show, but the failure stays visible.
+  if (!info)
+    return error ? (
+      <p role="alert" className="notice error-text">
+        {error}
+      </p>
+    ) : null;
+  if (!info.plans.length) return null;
   const experiments = info.capability === 'experiments';
 
   const start = async () => {
@@ -180,6 +189,7 @@ export function RunPanel({
   };
   const cancel = async () => {
     if (!run) return;
+    setError('');
     try {
       setRun(await call(token, `/runs/${run.id}/cancel`, parseRunStatus, { method: 'POST' }));
     } catch (e) {
@@ -188,11 +198,14 @@ export function RunPanel({
   };
   const inspect = async () => {
     if (!run) return;
+    setError('');
     try {
       const report = await call(token, `/runs/${run.id}/evidence`, parseReport);
       onEvidence(
         report,
-        terminal(run.phase) ? 'Measured run · this session' : 'Measured run · in progress',
+        terminal(run.phase)
+          ? 'Measured run · this session'
+          : 'Measured run · snapshot during the run',
       );
     } catch (e) {
       setError((e as Error).message);
@@ -313,7 +326,8 @@ function PlanReview({
         <dt>Policy</dt>
         <dd>
           ≥{plan.policy.minValidTrials} valid trials, ≤{plan.policy.allowedFailures} failures, p95 ≤
-          {plan.policy.p95MaxMs} ms, error rate ≤{plan.policy.errorRateMax * 100}%
+          {plan.policy.p95MaxMs} ms, error rate ≤
+          {Number((plan.policy.errorRateMax * 100).toFixed(4))}%
         </dd>
         <dt>Plan digest</dt>
         <dd>
