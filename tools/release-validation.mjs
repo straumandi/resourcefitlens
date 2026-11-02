@@ -25,7 +25,8 @@ const outFile = process.argv.includes('--out')
   ? path.resolve(process.argv[process.argv.indexOf('--out') + 1])
   : null;
 const LABEL = 'dev.resourcefitlens.run';
-const docker = (...args) => spawnSync('docker', args, { encoding: 'utf8' }).stdout.trim();
+// Command failures are unavailable evidence, never an empty resource inventory.
+import { docker } from './validation-docker.mjs';
 const owned = () =>
   docker('ps', '-a', '--filter', `label=${LABEL}`, '--format', '{{.Names}}') +
   docker('network', 'ls', '--filter', `label=${LABEL}`, '--format', '{{.Name}}');
