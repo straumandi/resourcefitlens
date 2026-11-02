@@ -32,6 +32,7 @@ const evidence = [];
 const policy = { minValidTrials: 3, allowedFailures: 0, p95MaxMs: 100, errorRateMax: 0.01 };
 async function experiment(name, plan, files = {}) {
   const dir = await mkdtemp(path.join(tmpdir(), `resourcefitlens-validation-${name}-`));
+  let cleanupConfirmed = false;
   try {
     for (const [file, text] of Object.entries(files)) await writeFile(path.join(dir, file), text);
     const config = path.join(dir, 'plan.json');
@@ -56,6 +57,7 @@ async function experiment(name, plan, files = {}) {
       timeout: 900_000,
     });
     assert.equal(owned(), '', `${name}: no owned resources remain. ${run.stderr}`);
+    cleanupConfirmed = true;
     const bundle = JSON.parse(await readFile(out, 'utf8'));
     assert.ok(validateExperiment(bundle), JSON.stringify(validateExperiment.errors));
     const compared = spawnSync(bin, ['compare', out, '--json'], { encoding: 'utf8' });
@@ -63,7 +65,11 @@ async function experiment(name, plan, files = {}) {
     assert.ok(validateReport(report), JSON.stringify(validateReport.errors));
     return { run, bundle, report, exit: compared.status };
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    if (cleanupConfirmed) await rm(dir, { recursive: true, force: true });
+    else
+      console.error(
+        `Validation cleanup was not confirmed; evidence and recovery ledgers kept at ${dir}`,
+      );
   }
 }
 const cell = (report, id) => report.cells.find((c) => c.budget.id === id);
