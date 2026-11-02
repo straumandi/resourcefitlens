@@ -330,8 +330,9 @@ test('real engine: controlled services produce the intended evidence and verdict
       },
     );
   } finally {
-    const info = JSON.parse(docker('info', '--format', '{{json .}}'));
-    if (process.env.RESOURCEFITLENS_VALIDATION_EVIDENCE)
+    // Only when evidence was requested: a failing engine here must not replace the test's error.
+    if (process.env.RESOURCEFITLENS_VALIDATION_EVIDENCE) {
+      const info = JSON.parse(docker('info', '--format', '{{json .}}'));
       await writeFile(
         process.env.RESOURCEFITLENS_VALIDATION_EVIDENCE,
         JSON.stringify(
@@ -352,5 +353,6 @@ test('real engine: controlled services produce the intended evidence and verdict
           2,
         ) + '\n',
       );
+    }
   }
 });
