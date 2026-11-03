@@ -28,7 +28,8 @@
     "package": "node tools/package.mjs",
     "test:visual": "node tools/visual.mjs",
     "test:packaged-ui": "node tools/packaged-ui.mjs",
-    "smoke:package": "node tools/smoke-package.mjs"
+    "smoke:package": "node tools/smoke-package.mjs",
+    "validate:release": "node tools/release-validation.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "1.3.1",

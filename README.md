@@ -76,7 +76,7 @@ cargo run -- compare experiment.json --output evidence.html --html
 cargo run -- plan fixtures/resourcefitlens.plan.json
 ```
 
-Use [the illustrative bundle](https://github.com/straumandi/resourcefitlens/blob/main/fixtures/illustrative.json) as the input-format example, not as performance evidence. The authenticated local browser can import another experiment bundle for analysis. Imported evidence cannot start a workload or container. HTML export is a standalone readable JSON evidence document; existing files are not overwritten.
+Use [the illustrative bundle](https://github.com/straumandi/resourcefitlens/blob/main/fixtures/illustrative.json) as the input-format example, not as performance evidence. The authenticated local browser can import another experiment bundle for analysis. Imported evidence cannot start a workload or container. `--output report.html --html` writes a self-contained HTML page that shows the JSON evidence and computed decisions; existing files are never overwritten.
 
 CLI exit codes: **0** no newly observed regression under the policy, **1** at least one baseline-pass/candidate-fail cell, **2** invalid evidence, operational failure, any inconclusive cell, or a cancelled/failed capture. Inconclusive wins over regression. Both versions failing stays visible even though it is not a newly introduced regression. The code is the report's `verdict.exitCode`, which the human output, `--json` and the UI all show. `NO_COLOR` and piped output are supported; with `--json --open` the session link goes to stderr.
 
@@ -109,6 +109,17 @@ cargo run -- run fixtures/resourcefitlens.plan.json --output experiment.json --t
 # After a crash: remove only that run's resources and find its partial evidence
 cargo run -- cleanup --ledger experiment.owned.json
 ```
+
+From an archive, use `bin/resourcefitlens` in place of `cargo run --` with your own plan file.
+
+### Runs from the browser
+
+```sh
+mkdir runs
+bin/resourcefitlens session --plan my.plan.json --output-dir runs --allow-runs
+```
+
+The session prints a local link; its `#session=…` fragment is the credential for that session. The inspector's **Run an experiment** panel shows the reviewed plan and its digest, starts it only after you confirm, follows its phases, cancels, and opens the evidence. Plans come only from the command line; the browser cannot name images, files or commands. Without `--allow-runs` plans are preview-only. See [run API](docs/RUN_API.md).
 
 Ctrl+C or SIGTERM cancels a run: the in-flight target's final state is recorded, owned containers and the network are removed, and the experiment is saved as `cancelled` (never a pass). If the process is killed instead, `experiment.owned.json` and the inconclusive checkpoint `experiment.partial.json` remain; `cleanup` lists every resource it removed, found absent or left in place, and exits 2 if anything ambiguous remains.
 

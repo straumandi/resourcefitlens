@@ -536,11 +536,15 @@ impl Runs {
             self.stopping.store(true, Ordering::Relaxed);
             runs.clone()
         };
+        // Only an active run needs the "cancelling" notice; finished ones just need their task.
+        let active = runs
+            .iter()
+            .any(|r| !lock(&r.record).status.phase.terminal());
         for run in runs {
             let _ = self.cancel_run(&run, signal);
         }
         let tasks: Vec<_> = lock(&self.tasks).drain(..).collect();
-        if !tasks.is_empty() {
+        if active {
             eprintln!("\n  Stopping: cancelling the active run and removing its owned resources…");
         }
         for task in tasks {

@@ -136,3 +136,17 @@ test('compare --json --open keeps stdout to the report and puts the session link
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('human output names OOM kills and failed exits without --json', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const bin = path.resolve('target/debug/resourcefitlens');
+  const r = spawnSync(
+    bin,
+    ['compare', 'docs/evidence/release-validation/python-memory-regression.json'],
+    {
+      encoding: 'utf8',
+    },
+  );
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stdout, /candidate: 3 of 3 trials OOM-killed, 0 exited unsuccessfully/);
+});

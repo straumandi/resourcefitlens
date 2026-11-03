@@ -4,6 +4,7 @@ All notable changes to ResourceFitLens are recorded here. Versions follow [Seman
 
 ## Unreleased
 
+- Packaged release validation (`pnpm validate:release`) on real Node and Python services with recorded macOS evidence; terminal `compare` output now lists OOM-killed and failed-exit trials; export overwrite refusals name the file. See docs/RELEASE_VALIDATION.md.
 - **Outcome semantics:** a trial whose target was OOM-killed or exited unsuccessfully is now `oom` / `target_failed` even when the load generator was unhealthy. Real-engine validation showed a crashing target leaves the generator with dropped work, which previously hid the crash as `inconclusive`. Generator health still gates every measurement-based outcome.
 - Controlled real-engine validation suite (`pnpm test:validation`, fixtures/validation) with recorded Docker Desktop evidence.
 - Pixel-exact visual baselines for 15 app/site views and launch states (run review, progress, lost connection, cleanup failure, cancelled capture, service down, long identifiers, empty search, export) in a digest-pinned Playwright container (`pnpm test:visual`), and the live journeys against the packaged binary (`pnpm test:packaged-ui`), both in CI. Accessibility record in docs/ACCESSIBILITY.md.
