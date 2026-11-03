@@ -29,20 +29,23 @@ must be refreshed for each final release commit rather than copying old test cou
 - Measured-phase target and generator resource samples from the Docker Engine stats
   stream (sampled peak working set, CPU utilization, throttling) and a
   generator-saturation validity rule. See [resource evidence](RESOURCE_EVIDENCE.md).
+- Controlled real-engine validation (#11, `pnpm test:validation`): CPU-quota and
+  memory-limit regressions, OOMKilled versus exit 137 and crashes, readiness failure,
+  generator saturation, zero traffic, collection failure and a stable pair, observed on
+  Docker Desktop arm64. See [runner](RUNNER.md#controlled-real-engine-validation-11).
 - Browser-startable experiments API (#12): `session --plan … --output-dir … --allow-runs`
   offers CLI-validated plans by ID, starts one only with consent for its digest,
   reports phase/trial progress without invented ETA, cancels through the runner's
   ordered cleanup and surfaces leftovers as `cleanupFailed`. See [run API](RUN_API.md).
+- Release UI states (#14): pinned visual baselines ([visual testing](VISUAL_TESTING.md)),
+  live journeys against the packaged binary, keyboard-only and focus-restoration
+  checks and an [accessibility record](ACCESSIBILITY.md).
 - Browser run workflow (#13): the inspector's **Run an experiment** panel reviews a
   CLI-loaded plan (images, workload identity, budgets, policy, trials, risks, digest),
   starts it only after explicit consent, shows phases and trial counts without an
   ETA, cancels, survives a reload or lost connection, and opens partial or final
   evidence as a measured run. Plans are authored as files; choosing images, budgets
   and policy in the browser is not implemented.
-- Controlled real-engine validation (#11, `pnpm test:validation`): CPU-quota and
-  memory-limit regressions, OOMKilled versus exit 137 and crashes, readiness failure,
-  generator saturation, zero traffic, collection failure and a stable pair, observed on
-  Docker Desktop arm64. See [runner](RUNNER.md#controlled-real-engine-validation-11).
 - Docker preflight and pinned endpoint/daemon identity checks; see
   [preflight/identity evidence](DOCKER_PREFLIGHT.md).
 - Self-contained macOS arm64/Linux x64 archive tooling, inventories/checksums,
