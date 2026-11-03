@@ -1,8 +1,12 @@
-use crate::{api::ApiError, model::Report};
+use crate::{
+    api::{ApiError, PlanPreview, RunList, RunStatus, SessionInfo, StartRun},
+    model::Report,
+    runs::{Refusal, Runs},
+};
 use anyhow::{Context, Result};
 use axum::{
     Json, Router,
-    extract::{DefaultBodyLimit, Request, State, rejection::JsonRejection},
+    extract::{DefaultBodyLimit, Path, Request, State, rejection::JsonRejection},
     http::{HeaderValue, StatusCode, header},
     middleware::{self, Next},
     response::Response,
@@ -16,10 +20,12 @@ struct Session {
     token: String,
     host: String,
     report: Arc<Report>,
+    runs: Arc<Runs>,
 }
 /// `banner_on_stderr` keeps stdout machine-readable when the report was printed as JSON.
 pub async fn serve(
     report: Report,
+    runs: Arc<Runs>,
     port: u16,
     no_browser: bool,
     banner_on_stderr: bool,
@@ -33,10 +39,22 @@ pub async fn serve(
         token: token.clone(),
         host: host.clone(),
         report: Arc::new(report),
+        runs: runs.clone(),
     };
     let api = Router::new()
         .route("/report", get(current))
         .route("/compare", post(compare))
+        .route("/session", get(session))
+        .route("/plans/{id}", get(plan))
+        .route(
+            "/runs",
+            get(list)
+                .post(start)
+                .layer(DefaultBodyLimit::max(START_LIMIT)),
+        )
+        .route("/runs/{id}", get(status))
+        .route("/runs/{id}/evidence", get(evidence))
+        .route("/runs/{id}/cancel", post(cancel))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .route_layer(middleware::from_fn_with_state(state.clone(), authorize));
     let app = Router::new()
@@ -45,9 +63,17 @@ pub async fn serve(
         .layer(middleware::from_fn(headers))
         .with_state(state);
     let url = format!("http://{host}/#session={token}");
-    let banner = format!(
-        "\n  ResourceFitLens · local evidence inspector\n\n  {url}\n\n  Read-only evidence. No commands run by the browser.\n  Ctrl+C closes the session.\n"
-    );
+    let banner = if runs.info().capability == crate::api::Capability::Experiments {
+        format!(
+            "\n  ResourceFitLens · local experiment session\n\n  {url}\n{}",
+            runs.banner()
+        )
+    } else {
+        format!(
+            "\n  ResourceFitLens · local evidence inspector\n\n  {url}\n\n  Read-only evidence. No commands run by the browser.\n{}  Ctrl+C closes the session.\n",
+            runs.banner()
+        )
+    };
     if banner_on_stderr {
         eprintln!("{banner}");
     } else {
@@ -57,8 +83,10 @@ pub async fn serve(
         open(&url);
     }
     axum::serve(listener, app)
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
+        // Requests keep being served while an active run cancels and cleans up.
+        .with_graceful_shutdown(async move {
+            let signal = crate::runner::interrupted().await;
+            runs.shutdown(signal).await;
         })
         .await
         .context("Local inspector stopped")?;
@@ -107,6 +135,8 @@ async fn current(State(s): State<Session>) -> Json<Report> {
 }
 /// Evidence bundles above this size are refused before parsing, matching the CLI file limit.
 const BODY_LIMIT: usize = 8 * 1024 * 1024;
+/// Run requests name an approved plan; they never carry plans, paths or commands.
+const START_LIMIT: usize = 16 * 1024;
 /// Maps body rejections to the API error contract instead of axum's plain-text bodies.
 fn rejected(r: JsonRejection) -> Rejection {
     let status = r.status();
@@ -133,6 +163,85 @@ async fn compare(value: Result<Json<Value>, JsonRejection>) -> Result<Json<Repor
             crate::safe(&e.to_string()),
         )
     })
+}
+fn refused(r: Refusal) -> Rejection {
+    let status = match r {
+        Refusal::AnalysisOnly => StatusCode::FORBIDDEN,
+        Refusal::NoConsent => StatusCode::BAD_REQUEST,
+        Refusal::UnknownPlan | Refusal::UnknownRun | Refusal::NoEvidence => StatusCode::NOT_FOUND,
+        Refusal::DigestMismatch
+        | Refusal::Busy
+        | Refusal::AlreadyFinished
+        | Refusal::ShuttingDown => StatusCode::CONFLICT,
+    };
+    rejection(status, r)
+}
+async fn session(State(s): State<Session>) -> Json<SessionInfo> {
+    Json(s.runs.info())
+}
+async fn plan(
+    State(s): State<Session>,
+    Path(id): Path<String>,
+) -> Result<Json<PlanPreview>, Rejection> {
+    s.runs.plan(&id).map(Json).map_err(refused)
+}
+async fn list(State(s): State<Session>) -> Json<RunList> {
+    Json(s.runs.list())
+}
+async fn start(
+    State(s): State<Session>,
+    request: Result<Json<StartRun>, JsonRejection>,
+) -> Result<(StatusCode, Json<RunStatus>), Rejection> {
+    let Json(request) = request.map_err(|r| {
+        let status = r.status();
+        match status {
+            StatusCode::PAYLOAD_TOO_LARGE => {
+                rejection(status, "Run requests are limited to 16 KiB")
+            }
+            StatusCode::UNSUPPORTED_MEDIA_TYPE => {
+                rejection(status, "Send the run request as application/json")
+            }
+            _ => rejection(
+                status,
+                format!(
+                    "The run request is not valid: {}",
+                    crate::safe(&r.body_text())
+                        .chars()
+                        .take(512)
+                        .collect::<String>()
+                ),
+            ),
+        }
+    })?;
+    s.runs
+        .start(request)
+        .map(|status| (StatusCode::ACCEPTED, Json(status)))
+        .map_err(refused)
+}
+async fn status(
+    State(s): State<Session>,
+    Path(id): Path<String>,
+) -> Result<Json<RunStatus>, Rejection> {
+    s.runs.status(&id).map(Json).map_err(refused)
+}
+/// The evidence recorded so far, analyzed. While a run is active its completion reads
+/// `failed`, as the checkpoint would after a crash; the run's phase says it is still going.
+async fn evidence(
+    State(s): State<Session>,
+    Path(id): Path<String>,
+) -> Result<Json<Report>, Rejection> {
+    let experiment = s.runs.evidence(&id).map_err(refused)?;
+    serde_json::to_value(experiment)
+        .map_err(anyhow::Error::from)
+        .and_then(crate::model::analyze)
+        .map(Json)
+        .map_err(|e| rejection(StatusCode::INTERNAL_SERVER_ERROR, e))
+}
+async fn cancel(
+    State(s): State<Session>,
+    Path(id): Path<String>,
+) -> Result<Json<RunStatus>, Rejection> {
+    s.runs.cancel(&id).map(Json).map_err(refused)
 }
 async fn authorize(
     State(s): State<Session>,

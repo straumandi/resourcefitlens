@@ -4,6 +4,7 @@ mod model;
 mod preflight;
 mod privacy;
 mod runner;
+mod runs;
 mod server;
 mod stats;
 mod workload;
@@ -56,6 +57,22 @@ enum Commands {
         #[arg(long)]
         trust: bool,
     },
+    /// Serve the inspector with reviewed plans; with --allow-runs the browser may start them
+    Session {
+        /// A plan to offer; repeat for up to 16. Read and validated once, now.
+        #[arg(long = "plan", required = true)]
+        plans: Vec<PathBuf>,
+        /// Existing folder that receives each run's evidence, ledger and checkpoint
+        #[arg(long)]
+        output_dir: PathBuf,
+        /// Let the browser start these plans after per-plan consent (runs local images)
+        #[arg(long)]
+        allow_runs: bool,
+        #[arg(long)]
+        no_browser: bool,
+        #[arg(long, default_value_t = 0)]
+        port: u16,
+    },
     /// Recover only resources with matching names and ownership labels
     Cleanup {
         #[arg(long)]
@@ -94,7 +111,20 @@ async fn run(cli: Cli) -> Result<u8> {
         }
         Commands::Demo { no_browser, port } => {
             let r = model::analyze(read(&assets::Assets::locate()?.sample)?)?;
-            server::serve(r, port, no_browser, false).await?;
+            server::serve(r, runs::Runs::analysis_only(), port, no_browser, false).await?;
+            Ok(0)
+        }
+        Commands::Session {
+            plans,
+            output_dir,
+            allow_runs,
+            no_browser,
+            port,
+        } => {
+            let runs = runs::Runs::load(&plans, &output_dir, allow_runs).await?;
+            // The inspector opens on the illustrative sample until a run records evidence.
+            let r = model::analyze(read(&assets::Assets::locate()?.sample)?)?;
+            server::serve(r, runs, port, no_browser, false).await?;
             Ok(0)
         }
         Commands::Compare {
@@ -118,7 +148,7 @@ async fn run(cli: Cli) -> Result<u8> {
             let code = report.verdict.exit_code;
             if open {
                 // With --json, stdout holds only the report; the session link goes to stderr.
-                server::serve(report, port, no_browser, json).await?;
+                server::serve(report, runs::Runs::analysis_only(), port, no_browser, json).await?;
             }
             Ok(code)
         }
@@ -145,7 +175,7 @@ async fn run(cli: Cli) -> Result<u8> {
             );
             let mut p: runner::Plan = serde_json::from_value(read(&config)?)?;
             runner::load_workload(&mut p, &config)?;
-            let e = runner::run(p, &output).await?;
+            let e = runner::run(p, &output, runner::interrupted(), &terminal_progress).await?;
             let report = model::analyze(serde_json::to_value(e)?)?;
             render(&report);
             Ok(report.verdict.exit_code)
@@ -192,6 +222,31 @@ async fn run(cli: Cli) -> Result<u8> {
                 Ok(2)
             }
         }
+    }
+}
+/// The terminal view of a CLI run's progress; stdout stays reserved for the summary.
+fn terminal_progress(event: runner::Event) {
+    match event {
+        runner::Event::Pinned(c) => eprintln!(
+            "  Docker context: {} · {} · Engine {} / API {} · {} CPUs / {} bytes · {} · cgroup {}",
+            safe(&c.context),
+            safe(&privacy::Redactor::from_env().redact(&c.endpoint)),
+            c.engine_version,
+            c.api_version,
+            c.cpus,
+            c.memory_bytes,
+            c.architecture,
+            c.cgroup_version
+        ),
+        runner::Event::Trial {
+            budget,
+            variant,
+            repetition,
+        } => eprintln!(
+            "  {} MiB / {} CPU · {variant} · repetition {repetition}",
+            budget.memory_mi_b, budget.cpu
+        ),
+        _ => {}
     }
 }
 fn render(r: &model::Report) {

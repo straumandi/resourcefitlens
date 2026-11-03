@@ -10,7 +10,13 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
-import { validateExperiment } from '../packages/contracts/generated/validators.js';
+import {
+  validateExperiment,
+  validatePlanPreview,
+  validateReport,
+  validateRunStatus,
+} from '../packages/contracts/generated/validators.js';
+import { serve } from './support/session.mjs';
 
 const bin = path.resolve('target/debug/resourcefitlens');
 const LABEL = 'dev.resourcefitlens.run';
@@ -245,6 +251,86 @@ test('real engine: a user k6 workload records measured-only counters; a broken s
               arch: info.Architecture,
             },
             scenarios: evidence.filter((e) => /workload/.test(e.scenario)),
+          },
+          null,
+          2,
+        ) + '\n',
+      );
+  }
+});
+
+test('real engine: a browser-started run cancelled while measuring removes only its own resources', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'resourcefitlens-engine-session-'));
+  const outputs = path.join(dir, 'runs');
+  await mkdir(outputs);
+  const plan = JSON.parse(await readFile('fixtures/resourcefitlens.plan.json', 'utf8'));
+  Object.assign(plan, { repetitions: 1, warmupSeconds: 0, durationSeconds: 20 });
+  plan.policy.minValidTrials = 1;
+  const config = path.join(dir, 'plan.json');
+  await writeFile(config, JSON.stringify(plan));
+  const before = inventory();
+  assert.deepEqual(owned(), { containers: [], networks: [] }, 'no leftovers from earlier runs');
+  const s = await serve(
+    ['session', '--plan', config, '--output-dir', outputs, '--allow-runs'],
+    process.env,
+  );
+  try {
+    const { summary } = await s.json('/plans/plan-1', {}, validatePlanPreview);
+    const run = await s.json(
+      '/runs',
+      { body: { planId: 'plan-1', planDigest: summary.digest, consent: true } },
+      validateRunStatus,
+      202,
+    );
+    const measuring = await s.until(run.id, (r) => r.phase === 'measuring', 'measuring');
+    assert.match(measuring.context.candidateImage, /^sha256:[0-9a-f]{64}$/);
+    // The phase is reported just before the generator container is created.
+    let during = owned();
+    for (let i = 0; i < 100 && !during.containers.some((n) => n.endsWith('-measured')); i++) {
+      await sleep(100);
+      during = owned();
+    }
+    assert.ok(
+      during.containers.some((n) => n.endsWith('-measured')),
+      'generator running',
+    );
+    await s.api(`/runs/${run.id}/cancel`, { method: 'POST' });
+    const done = await s.until(
+      run.id,
+      (r) => ['complete', 'failed', 'cancelled', 'cleanupFailed'].includes(r.phase),
+      'cancelled',
+    );
+    assert.equal(done.phase, 'cancelled', JSON.stringify(done));
+    assert.deepEqual(done.residual, []);
+    const report = await s.json(`/runs/${run.id}/evidence`, {}, validateReport);
+    assert.equal(report.experiment.completion, 'cancelled');
+    const last = report.experiment.trials.at(-1);
+    assert.match(last.error, /Cancelled during this trial/);
+    assert.deepEqual(owned(), { containers: [], networks: [] }, 'nothing owned remains');
+    assert.deepEqual(inventory(), before, 'unrelated resources unchanged');
+    evidence.push({
+      scenario: 'session-cancel-measured',
+      phases: [...new Set(done.events.map((e) => e.phase))],
+      ownedDuringRun: during.containers.length,
+      lastTrial: { oomKilled: last.oomKilled, exitCode: last.exitCode, evidence: last.evidence },
+    });
+  } finally {
+    await s.stop();
+    await rm(dir, { recursive: true, force: true });
+    const info = JSON.parse(docker('info', '--format', '{{json .}}'));
+    if (process.env.RESOURCEFITLENS_ENGINE_EVIDENCE)
+      await writeFile(
+        process.env.RESOURCEFITLENS_ENGINE_EVIDENCE.replace('recovery-engine', 'session-engine'),
+        JSON.stringify(
+          {
+            recordedAt: new Date().toISOString(),
+            engine: {
+              version: info.ServerVersion,
+              os: info.OperatingSystem,
+              arch: info.Architecture,
+              cgroup: info.CgroupVersion,
+            },
+            scenarios: evidence.filter((e) => e.scenario.startsWith('session')),
           },
           null,
           2,
