@@ -188,7 +188,10 @@ pub fn validate(name: &str, source: String) -> Result<Script> {
             "Workload script {rule}. Embed small data in the script instead."
         );
     }
-    let sha256 = format!("{:x}", Sha256::digest(source.as_bytes()));
+    let sha256 = Sha256::digest(source.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
     Ok(Script {
         name: crate::safe(name).chars().take(256).collect(),
         bytes: source.len(),
@@ -242,6 +245,10 @@ mod tests {
         assert_eq!(s.imports, ["k6", "k6/http"]);
         assert!(s.has_setup && !s.has_teardown);
         assert_eq!(s.sha256.len(), 64);
+        assert_eq!(
+            s.sha256,
+            "df8e8ed40dce9b9ac0d64df5239557987bddf95851f29e5a2cfe21d54b37e1b0"
+        );
         assert_eq!(s.bytes, OK.len());
         let composed = compose(&s, 10, 5);
         assert!(composed.starts_with(OK));
