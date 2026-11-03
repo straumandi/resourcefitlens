@@ -33,6 +33,9 @@ must be refreshed for each final release commit rather than copying old test cou
   offers CLI-validated plans by ID, starts one only with consent for its digest,
   reports phase/trial progress without invented ETA, cancels through the runner's
   ordered cleanup and surfaces leftovers as `cleanupFailed`. See [run API](RUN_API.md).
+- Release UI states (#14): pinned visual baselines ([visual testing](VISUAL_TESTING.md)),
+  live journeys against the packaged binary, keyboard-only and focus-restoration
+  checks and an [accessibility record](ACCESSIBILITY.md).
 - Browser run workflow (#13): the inspector's **Run an experiment** panel reviews a
   CLI-loaded plan (images, workload identity, budgets, policy, trials, risks, digest),
   starts it only after explicit consent, shows phases and trial counts without an

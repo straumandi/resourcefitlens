@@ -13,5 +13,13 @@
     "noEmit": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["apps", "packages/ui", "packages/contracts", "tests/e2e", "playwright.config.ts"]
+  "include": [
+    "apps",
+    "packages/ui",
+    "packages/contracts",
+    "tests/e2e",
+    "tests/visual",
+    "playwright.config.ts",
+    "playwright.visual.config.ts"
+  ]
 }

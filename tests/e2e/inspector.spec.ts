@@ -55,7 +55,9 @@ test('matrix workflow, trial evidence, themes, export, and mobile', async ({ pag
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: preview('app-mobile.png'), fullPage: true });
 });
-test('live Rust session imports evidence and preserves inconclusive state', async ({ page }) => {
+test('live Rust session imports evidence and preserves inconclusive state @live', async ({
+  page,
+}) => {
   const s = await session();
   try {
     await page.goto(s.url);
@@ -109,7 +111,7 @@ test('live Rust session imports evidence and preserves inconclusive state', asyn
     await s.close();
   }
 });
-test('contract errors stop malformed evidence before upload and before rendering', async ({
+test('contract errors stop malformed evidence before upload and before rendering @live', async ({
   page,
 }) => {
   const s = await session();
@@ -336,7 +338,7 @@ test('experiment console stays readable and scrollable across layouts', async ({
   }
 });
 
-test('omitted optional health evidence stays unknown', async ({ page }) => {
+test('omitted optional health evidence stays unknown @live', async ({ page }) => {
   const s = await session();
   const report = parseReport(JSON.parse(await readFile('packages/contracts/demo.json', 'utf8')));
   const trial = report.cells[0].candidate.trials[0];
@@ -363,7 +365,7 @@ test('omitted optional health evidence stays unknown', async ({ page }) => {
     await s.close();
   }
 });
-test('sampled resource evidence is labelled and missing samples stay unavailable', async ({
+test('sampled resource evidence is labelled and missing samples stay unavailable @live', async ({
   page,
 }) => {
   const s = await session();
@@ -407,7 +409,7 @@ test('sampled resource evidence is labelled and missing samples stay unavailable
   }
 });
 
-test('browser run: review, consent, follow, cancel, recover and inspect a run', async ({
+test('browser run: review, consent, follow, cancel, recover and inspect a run @live', async ({
   page,
 }) => {
   const s = await experimentSession({ hold: true });
@@ -472,7 +474,7 @@ test('browser run: review, consent, follow, cancel, recover and inspect a run', 
   }
 });
 
-test('browser run: a completed run is inspected as measured evidence', async ({ page }) => {
+test('browser run: a completed run is inspected as measured evidence @live', async ({ page }) => {
   const s = await experimentSession();
   try {
     await page.goto(s.url);
@@ -493,7 +495,7 @@ test('browser run: a completed run is inspected as measured evidence', async ({ 
   }
 });
 
-test('browser run: an analysis-only session previews plans without a start control', async ({
+test('browser run: an analysis-only session previews plans without a start control @live', async ({
   page,
 }) => {
   const s = await experimentSession({ allowRuns: false });
@@ -507,6 +509,25 @@ test('browser run: an analysis-only session previews plans without a start contr
   } finally {
     await s.close();
   }
+});
+
+test('keyboard only: dialogs return focus to the control that opened them', async ({ page }) => {
+  await page.goto('/');
+  for (const name of ['Export', 'Open evidence']) {
+    const trigger = page.getByRole('button', { name });
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  }
+  // Empty search: the next action is reachable and restores the matrix.
+  await page.getByPlaceholder('Budget…').fill('9999');
+  const clear = page.getByRole('button', { name: 'Clear filters' });
+  await clear.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'No matching budgets' })).toHaveCount(0);
 });
 
 test('browser run: a pending or refused plan selection never retains consent for the previous plan', async ({

@@ -25,6 +25,8 @@
     "check:ui": "pnpm test:e2e",
     "check:security": "node tools/check-security.mjs",
     "package": "node tools/package.mjs",
+    "test:visual": "node tools/visual.mjs",
+    "test:packaged-ui": "node tools/packaged-ui.mjs",
     "smoke:package": "node tools/smoke-package.mjs"
   },
   "dependencies": {
