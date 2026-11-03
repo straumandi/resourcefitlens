@@ -8,17 +8,17 @@ visibility, release, package or Pages change was made. Every step in
 
 ## Readiness at a glance
 
-| Area                    | State                                                                                                                                                                                          |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Launch issues           | **Not ready.** Open: #11 (controlled real-engine validation), #12 (PR #42 in review), #13 (browser run workflow), #14 (UI states/visual baselines), #17 (packaged end-to-end on real services) |
-| Required PR gate        | Ruleset "Protect main" active: PR required, `quality-gate` check required, review threads resolved, no deletion or force push                                                                  |
-| Secrets in history      | None found by pattern scan; full `gitleaks git` history scan **pending** (see below)                                                                                                           |
-| Personal data           | **Owner decision:** an institutional e-mail address is the author of 28 commits                                                                                                                |
-| Release artifacts       | macOS arm64 archive audited: no build-machine paths, credentials or session tokens; Linux x64 must be inspected from the release dry run                                                       |
-| Static site             | Illustrative sample only, `/resourcefitlens/` base path, one origin and no API calls (tested)                                                                                                  |
-| Private security intake | **Blocked:** private-vulnerability-reporting API returns 404; no route verified ([SECURITY.md](../SECURITY.md))                                                                                |
-| Pages capability        | **Unconfirmed:** no Pages site exists and the account plan is not visible to the API token; private-repository Pages needs a paid plan                                                         |
-| Runner claims           | The Docker runner stays **experimental** until #11 and #17 evidence exists; illustrative data and protocol doubles are not measurements                                                        |
+| Area                    | State                                                                                                                                                                                                           |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Launch issues           | **Not ready.** Checked 3 November 2026. Implementation for #11, #13, #14 and #17 merged (PRs #49, #50, #52, #55); those issues stay open until the post-merge measurement campaigns confirm them. #12 is closed |
+| Required PR gate        | Ruleset "Protect main" active: PR required, `quality-gate` check required, review threads resolved, no deletion or force push                                                                                   |
+| Secrets in history      | None found by pattern scan; full `gitleaks git` history scan **pending** (see below)                                                                                                                            |
+| Personal data           | **Owner decision:** an institutional e-mail address is the author of 28 commits                                                                                                                                 |
+| Release artifacts       | macOS arm64 archive audited: no build-machine paths, credentials or session tokens; Linux x64 must be inspected from the release dry run                                                                        |
+| Static site             | Illustrative sample only, `/resourcefitlens/` base path, one origin and no API calls (tested)                                                                                                                   |
+| Private security intake | **Blocked:** private-vulnerability-reporting API returns 404; no route verified ([SECURITY.md](../SECURITY.md))                                                                                                 |
+| Pages capability        | **Unconfirmed:** no Pages site exists and the account plan is not visible to the API token; private-repository Pages needs a paid plan                                                                          |
+| Runner claims           | The Docker runner stays **experimental** until #11 and #17 evidence exists; illustrative data and protocol doubles are not measurements                                                                         |
 
 ## Audit: repository history
 
@@ -83,8 +83,11 @@ smoke results.
 Each step needs Andi's explicit go-ahead. Stop at the first failure.
 
 1. **Finish the open launch issues** listed above, or record an explicit scope decision.
-2. **Decide prerequisites:** a verified private security route (then update SECURITY.md,
-   SUPPORT.md, CODE_OF_CONDUCT.md); the author e-mail; the site audience and Pages plan.
+2. **Prerequisites (owner decisions of 3 November 2026):** security route: GitHub
+   private vulnerability reporting, enabled and verified in step 7; author e-mail:
+   rewrite authorship to `straumandi@gmail.com` before the visibility change, after every
+   open PR merges and with a force push only Andi starts (new commits already use it);
+   site: GitHub Pages, published only after the repository is public (step 9).
 3. **History scan** with `gitleaks git --redact`; rotate anything real.
 4. **Release PR** per [releasing](RELEASING.md#release-procedure-owner): version,
    changelog, release check record section; merge through the gate.
@@ -94,6 +97,8 @@ Each step needs Andi's explicit go-ahead. Stop at the first failure.
 6. **Draft release:** run it again with `publish` checked and review the draft.
 7. **Visibility:** change the repository to public; confirm description and topics. Do
    not change visibility to work around a Pages limitation.
+   Then enable private vulnerability reporting (Settings → Security) and send a test
+   report from a second account; record receipt in SECURITY.md before announcing.
 8. **Publish the release.**
 9. **Pages:** select GitHub Actions as the source and run the manual site workflow with
    `publish_site=true` ([publishing](PUBLISHING.md)).
