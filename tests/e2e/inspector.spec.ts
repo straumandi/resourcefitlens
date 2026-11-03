@@ -154,6 +154,24 @@ test('contract errors stop malformed evidence before upload and before rendering
     await s.close();
   }
 });
+test('project site uses only bundled illustrative data and states the release boundary', async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(request.url()));
+  await page.goto('http://127.0.0.1:5174/resourcefitlens/');
+  await page.getByRole('link', { name: 'Explore the matrix' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'The candidate fails this tested budget.' }),
+  ).toBeVisible();
+  // No visitor upload, hosted experiment or local session: one origin and no API calls.
+  expect(requests.filter((url) => new URL(url).origin !== 'http://127.0.0.1:5174')).toEqual([]);
+  expect(requests.filter((url) => new URL(url).pathname.includes('/api/'))).toEqual([]);
+  await expect(page.getByText('No release is published yet.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Setup commands' })).toContainText(
+    'pnpm install --frozen-lockfile',
+  );
+});
 test('site explorer, accessibility and mobile', async ({ page }) => {
   // Without a stored choice the theme follows the system; these journeys start dark.
   await page.emulateMedia({ colorScheme: 'dark' });

@@ -1,0 +1,112 @@
+# v0.1 release readiness and owner publication sequence (#18)
+
+Prepared 26 October 2026 on `main` at `39f4be5`, whose Engineering quality run
+[40251529540](https://github.com/straumandi/resourcefitlens/actions/runs/40251529540)
+succeeded. This record prepares publication. **It does not authorize it.** No
+visibility, release, package or Pages change was made. Every step in
+[the owner sequence](#owner-operated-sequence) waits for Andi's explicit decision.
+
+## Readiness at a glance
+
+| Area                    | State                                                                                                                                                                                          |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Launch issues           | **Not ready.** Open: #11 (controlled real-engine validation), #12 (PR #42 in review), #13 (browser run workflow), #14 (UI states/visual baselines), #17 (packaged end-to-end on real services) |
+| Required PR gate        | Ruleset "Protect main" active: PR required, `quality-gate` check required, review threads resolved, no deletion or force push                                                                  |
+| Secrets in history      | None found by pattern scan; full `gitleaks git` history scan **pending** (see below)                                                                                                           |
+| Personal data           | **Owner decision:** an institutional e-mail address is the author of 28 commits                                                                                                                |
+| Release artifacts       | macOS arm64 archive audited: no build-machine paths, credentials or session tokens; Linux x64 must be inspected from the release dry run                                                       |
+| Static site             | Illustrative sample only, `/resourcefitlens/` base path, one origin and no API calls (tested)                                                                                                  |
+| Private security intake | **Blocked:** private-vulnerability-reporting API returns 404; no route verified ([SECURITY.md](../SECURITY.md))                                                                                |
+| Pages capability        | **Unconfirmed:** no Pages site exists and the account plan is not visible to the API token; private-repository Pages needs a paid plan                                                         |
+| Runner claims           | The Docker runner stays **experimental** until #11 and #17 evidence exists; illustrative data and protocol doubles are not measurements                                                        |
+
+## Audit: repository history
+
+Method: `git log --all -p` over all 63 commits on every fetched ref, searched for
+GitHub/npm/Slack/OpenAI/AWS token formats, private-key headers, bearer and session
+credentials, absolute home paths and e-mail addresses.
+
+- **Credentials:** none found. **Paths:** only the synthetic home directories used by the
+  redaction tests.
+- **Author identities:** 22 commits use the GitHub no-reply address, 9 are Dependabot,
+  4 are an agent identity, and **28 use an institutional e-mail address**, including
+  new commits, because the local git identity still uses it. Publishing the
+  repository publishes these addresses. Accept it or rewrite authorship before the
+  visibility change (a rewrite changes commit IDs and merged-PR history), and switch
+  to the no-reply address for future commits.
+- **Captured evidence:** `docs/evidence/*.json` record engine versions, phases and
+  outcomes from local Docker Desktop runs with temporary paths replaced; no image
+  names from private registries, host names or credentials.
+- **Limitation:** CI's `gitleaks dir` scans the current tree, not history. Run
+  `gitleaks git --redact` (pinned 8.30.1) over the full history before the visibility
+  change; rotate any real secret rather than only deleting it.
+
+## Audit: release artifacts
+
+`pnpm package` + `pnpm smoke:package` on macOS 27 arm64: 66 files, 6 smoke checks
+passed. Every extracted file was searched for the build checkout, home directory,
+credentials and session tokens: none found. Docker, k6 and fixture images are not
+shipped; they are provisioned by the user. Archives are not code-signed or notarized;
+provenance is SHA256SUMS plus the CycloneDX inventory (126 components).
+
+## Release candidate versus published scope
+
+Scope: [compatibility](COMPATIBILITY.md), [status](STATUS.md) and
+[runner](RUNNER.md). Evidence analysis, export and the inspector are the stable core;
+`plan` is side-effect free; `run --trust` is an experimental local Docker/k6 runner for
+one HTTP target. Not in scope and stated as such: production sizing recommendations,
+statistical significance, supporting services, rootless/remote engines, Windows, npm
+or crates. The [release check record](RELEASE_CHECK_RECORD.md) needs a new section for
+the tagged commit with its CI runs (including the engine job) and both platforms'
+smoke results.
+
+## Prepared materials
+
+- **Release notes:** the `Unreleased` section of [CHANGELOG.md](../CHANGELOG.md) is the
+  draft. Lead with the user journey: compare baseline and candidate under explicit
+  memory/CPU budgets and see which budgets regress, with every decision traced to
+  per-trial evidence; keep the runner's experimental label.
+- **Repository description (current, accurate):** "Check whether your next release needs
+  more RAM or CPU. Reproducible resource-budget comparisons."
+- **Proposed topics:** `docker`, `k6`, `performance-testing`, `capacity-planning`,
+  `developer-tools`, `rust`, `cli`. Not applied; changing repository settings is the
+  owner's action.
+- **Package metadata:** `Cargo.toml` now names the repository; license MIT; version 0.1.0.
+- **Screenshots:** `assets/inspector-preview.webp` and `site-preview.webp`, from the
+  illustrative sample.
+- **Concise demo:** `bin/resourcefitlens demo`. Core concept in one line: the same
+  service is run at each budget for baseline and candidate; a cell regresses only when
+  the baseline passed and the candidate failed with valid evidence on both sides.
+
+## Owner-operated sequence
+
+Each step needs Andi's explicit go-ahead. Stop at the first failure.
+
+1. **Finish the open launch issues** listed above, or record an explicit scope decision.
+2. **Decide prerequisites:** a verified private security route (then update SECURITY.md,
+   SUPPORT.md, CODE_OF_CONDUCT.md); the author e-mail; the site audience and Pages plan.
+3. **History scan** with `gitleaks git --redact`; rotate anything real.
+4. **Release PR** per [releasing](RELEASING.md#release-procedure-owner): version,
+   changelog, release check record section; merge through the gate.
+5. **Tag and dry run:** tag `v0.1.0`, run _Release archives (manual)_ with `publish`
+   unchecked, inspect both artifacts (contents, inventories, checksums, smoke logs) and
+   repeat the path/secret scan on the Linux archive.
+6. **Draft release:** run it again with `publish` checked and review the draft.
+7. **Visibility:** change the repository to public; confirm description and topics. Do
+   not change visibility to work around a Pages limitation.
+8. **Publish the release.**
+9. **Pages:** select GitHub Actions as the source and run the manual site workflow with
+   `publish_site=true` ([publishing](PUBLISHING.md)).
+10. **Post-publication smoke:** from a clean machine and a signed-out browser, download
+    both archives, verify `SHA256SUMS`, follow the README archive steps (the bundled
+    illustrative `compare` exits 1 by design: it shows regressions), and check the Pages
+    URL, `/resourcefitlens/` assets, links, both themes and a phone width. Attach the
+    results to #18 and #20.
+
+### Rollback
+
+- Draft release: delete it. Published release with a defect: return it to draft or
+  delete it and publish a patch version; never replace assets or move a published tag.
+- Pages: disable it or re-run the workflow from the previous good commit.
+- Visibility: switching back to private does not recall clones, forks, caches or search
+  indexes. Treat anything published as public permanently and rotate exposed secrets.
