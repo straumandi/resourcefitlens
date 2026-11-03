@@ -32,8 +32,13 @@ must be refreshed for each final release commit rather than copying old test cou
 - Browser-startable experiments API (#12): `session --plan … --output-dir … --allow-runs`
   offers CLI-validated plans by ID, starts one only with consent for its digest,
   reports phase/trial progress without invented ETA, cancels through the runner's
-  ordered cleanup and surfaces leftovers as `cleanupFailed`. The browser workflow
-  that uses it is #13. See [run API](RUN_API.md).
+  ordered cleanup and surfaces leftovers as `cleanupFailed`. See [run API](RUN_API.md).
+- Browser run workflow (#13): the inspector's **Run an experiment** panel reviews a
+  CLI-loaded plan (images, workload identity, budgets, policy, trials, risks, digest),
+  starts it only after explicit consent, shows phases and trial counts without an
+  ETA, cancels, survives a reload or lost connection, and opens partial or final
+  evidence as a measured run. Plans are authored as files; choosing images, budgets
+  and policy in the browser is not implemented.
 - Docker preflight and pinned endpoint/daemon identity checks; see
   [preflight/identity evidence](DOCKER_PREFLIGHT.md).
 - Self-contained macOS arm64/Linux x64 archive tooling, inventories/checksums,
@@ -51,7 +56,7 @@ not measurements. Sampled peak working set and CPU/throttling are stats-stream
 samples, not exact application peaks or proof of enforcement.
 
 Full host/generator utilization, stateful-target
-reset/support services, the browser run workflow (#13), broad OOM-under-load/host-noise coverage,
+reset/support services, in-browser plan authoring, broad OOM-under-load/host-noise coverage,
 an automated daemon-restart drill, Linux real-engine recovery runs and a complete
 launch-platform matrix remain
 release work. Rootless/Desktop variants and other versions require real evidence.

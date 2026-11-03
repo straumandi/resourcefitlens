@@ -1,9 +1,7 @@
 export function session(): Promise<{ url: string; close: () => Promise<unknown> }>;
 type Json = (route: string, options?: object) => Promise<Response>;
-export function serve(
-  args: string[],
-  env: NodeJS.ProcessEnv,
-): Promise<{
+export interface Served {
+  url: string;
   api: Json;
   json: <T>(
     route: string,
@@ -16,4 +14,9 @@ export function serve(
   exited: Promise<number | null>;
   output: () => string;
   stop: (signal?: NodeJS.Signals) => Promise<number | null>;
-}>;
+}
+export function serve(args: string[], env: NodeJS.ProcessEnv): Promise<Served>;
+export function experimentSession(options?: {
+  allowRuns?: boolean;
+  hold?: boolean;
+}): Promise<Served & { dir: string; close: () => Promise<void> }>;

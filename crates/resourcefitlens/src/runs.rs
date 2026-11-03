@@ -40,7 +40,7 @@ pub enum Refusal {
 impl std::fmt::Display for Refusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
-            Self::AnalysisOnly => "This session is analysis-only. Restart it with `resourcefitlens session --allow-runs` to run plans.",
+            Self::AnalysisOnly => "This session is analysis-only. Restart it with resourcefitlens session --allow-runs to run plans.",
             Self::NoConsent => "Review the plan and confirm that its local images may run.",
             Self::UnknownPlan => "This session did not load that plan.",
             Self::UnknownRun => "This session has no run with that ID.",
@@ -383,9 +383,9 @@ impl Runs {
         SessionInfo {
             capability: self.capability,
             capability_reason: match (self.capability, self.plans.is_empty()) {
-                (Capability::Experiments, _) => "Started with `resourcefitlens session --allow-runs`; each start needs consent for the reviewed plan.".into(),
+                (Capability::Experiments, _) => "Started with resourcefitlens session --allow-runs; each start needs consent for the reviewed plan.".into(),
                 (Capability::Analysis, true) => "Read-only evidence session; no plans were loaded.".into(),
-                (Capability::Analysis, false) => "Plans are preview-only; restart with `resourcefitlens session --allow-runs` to run them.".into(),
+                (Capability::Analysis, false) => "Plans are preview-only; restart with resourcefitlens session --allow-runs to run them.".into(),
             },
             plans: self.plans.iter().map(|a| a.preview.summary.clone()).collect(),
             max_active_runs: 1,

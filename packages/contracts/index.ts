@@ -2,12 +2,23 @@
 // Schemas by `pnpm contracts:generate`; this module only turns validation into typed values
 // or actionable errors. Validate every payload once at the boundary, then use the types.
 import { ContractError } from './response.mjs';
-import type { Experiment, Report } from './generated/types';
+import type {
+  Experiment,
+  PlanPreview,
+  Report,
+  RunList,
+  RunStatus,
+  SessionInfo,
+} from './generated/types';
 import {
   type Validator,
   validateApiError,
   validateExperiment,
+  validatePlanPreview,
   validateReport,
+  validateRunList,
+  validateRunStatus,
+  validateSessionInfo,
 } from './generated/validators.js';
 
 export type * from './generated/types';
@@ -51,3 +62,12 @@ export function parseExperiment(data: unknown, subject = 'The evidence bundle'):
 /** Error bodies are optional context; a malformed one yields null rather than a second error. */
 export const apiErrorMessage = (data: unknown): string | null =>
   validateApiError(data) ? data.error : null;
+/** Run API payloads (docs/RUN_API.md), validated once at the boundary. */
+export const parseSessionInfo = (data: unknown): SessionInfo =>
+  parse(validateSessionInfo, 'The session description', data);
+export const parsePlanPreview = (data: unknown): PlanPreview =>
+  parse(validatePlanPreview, 'The plan preview', data);
+export const parseRunStatus = (data: unknown): RunStatus =>
+  parse(validateRunStatus, 'The run status', data);
+export const parseRunList = (data: unknown): RunList =>
+  parse(validateRunList, 'The run list', data);
