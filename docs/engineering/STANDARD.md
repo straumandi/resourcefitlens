@@ -1,6 +1,6 @@
 # Engineering standard
 
-Version 1.1.0. Applies to ModuleLens, RebuildLens, and ResourceFitLens. Andi chose agent-authored draft PRs, owner merges, risk-based verification, and Oxc after comparing alternatives.
+Version 1.2.0. Applies to ModuleLens, RebuildLens, and ResourceFitLens. Andi chose agent-authored draft PRs, owner merges, risk-based verification, and Oxc after comparing alternatives.
 
 ## Working model
 
@@ -27,6 +27,14 @@ CI's always-running `quality-gate` fails if baseline, browser, security, or an a
 Tests need observable assertions, relevant failure cases and actual tool boundaries. Protocol doubles cannot prove Docker enforcement or resolver behavior. Never update snapshots, weaken an assertion, skip a test, or catch a failure just to make CI green. `forbidOnly`, zero automatic retries, and flaky-test failure prevent hidden focus/retry success. Investigate an uncertain failure on the same base/toolchain before assigning blame. A baseline failure explains attribution; it does not waive a required gate.
 
 Coverage is diagnostic, not a universal percentage target. Add property tests to critical comparison invariants and fuzzing to untrusted parsers when a useful corpus exists; do not add ceremonial tests. Record missing evidence in the PR and keep it draft. Every recurring defect should produce a useful test, check, or runbook improvement.
+
+## Speed and resource use
+
+Slow feedback and wasted machines are defects with the same standing as failing tests. An agent that notices a slow or resource-hungry step (a test, build, install, package, container, local tool or CI job) measures it and fixes it proactively, in the change at hand or a linked follow-up PR, without waiting for a request. Typical fixes: remove redundant installs and builds, cache safely by lockfile/toolchain key, run independent jobs or steps in parallel, replace sleeps with event- or condition-based waits, shrink fixtures and durations to what the assertion needs, and run expensive real-engine or emulated checks only where the risk classification requires them.
+
+Every process, container, server or temporary directory a tool starts has an owner that removes it on success, failure, timeout and interrupt: name containers and remove them on exit, and never leave a timeout that kills only the client while the workload keeps running. An orphan found on a shared machine is reported, and removed when the agent is permitted to; never remove resources another session may still own without checking that they are idle.
+
+A PR that changes speed or resource use records before/after timings or peak usage and the machine they come from. Speed never justifies weaker assertions, lower coverage, skipped or relabelled required checks, or nondeterminism such as retries.
 
 ## Maintenance and updates
 

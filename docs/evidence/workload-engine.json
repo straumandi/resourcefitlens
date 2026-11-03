@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-10-25T23:46:07.080Z",
+  "recordedAt": "2026-10-26T01:19:23.570Z",
   "engine": {
     "version": "29.8.2",
     "os": "Docker Desktop",
@@ -24,13 +24,13 @@
         {
           "variant": "baseline",
           "requests": 42,
-          "p95Ms": 1.8707332999999997,
+          "p95Ms": 0.5072896,
           "errorRate": 0
         },
         {
           "variant": "candidate",
           "requests": 40,
-          "p95Ms": 47.560400349999995,
+          "p95Ms": 43.7065899,
           "errorRate": 0
         }
       ]
@@ -38,7 +38,7 @@
     {
       "scenario": "broken-workload",
       "exitCode": 2,
-      "error": "Docker command failed (exit 107): time=\"2026-10-25T23:46:06Z\" level=error msg=\"Error: broken workload\\n\\tat file:///-:21:7(21)\\n\" hint=\"script exception\"\n"
+      "error": "Docker command failed (exit 107): time=\"2026-10-26T01:19:22Z\" level=error msg=\"Error: broken workload\\n\\tat file:///-:21:7(21)\\n\" hint=\"script exception\"\n"
     }
   ]
 }

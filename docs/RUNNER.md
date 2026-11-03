@@ -39,6 +39,8 @@ Commands are invoked as argument arrays, not shell strings, with deadlines and b
 
 Ctrl+C or SIGTERM: scheduling stops and the in-flight Docker CLI calls are dropped; the in-flight trial's target is inspected so its final `OOMKilled`/exit state is recorded (as a cancelled, unmeasured trial) **before** cleanup removes it; owned resources are then removed with bounded (30 s per call) Docker operations; the experiment is saved with `completion: cancelled`. A cancelled experiment never passes.
 
+A browser-started run (`session --allow-runs`, see [RUN_API.md](RUN_API.md)) follows the same order when the browser cancels it or the session receives Ctrl+C/SIGTERM; the session exits only after cleanup and the final save.
+
 ### Crash and daemon loss
 
 A killed runner leaves the ledger, the checkpoint and possibly owned resources. A daemon that disappears or is replaced fails the run; resources it may still hold stay in the ledger. Recover on the same engine with:

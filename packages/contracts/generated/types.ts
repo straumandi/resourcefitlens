@@ -45,6 +45,22 @@ export type CellOutcome = ("regression" | "improved" | "stable" | "both_fail" | 
  * via the `definition` "VerdictOutcome".
  */
 export type VerdictOutcome = ("pass" | "regression" | "inconclusive")
+/**
+ * Where a run is. The first six are active; the rest are terminal. `cleanupFailed` means
+ * owned resources may remain, whatever the evidence says.
+ * 
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "RunPhase".
+ */
+export type RunPhase = ("preparing" | "readiness" | "warmup" | "measuring" | "collecting" | "cleanup" | "complete" | "failed" | "cancelled" | "cleanupFailed")
+/**
+ * What this session may do. `analysis` sessions read and compare evidence only; `experiments`
+ * sessions were started with `session --allow-runs` and may run their reviewed plans.
+ * 
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "Capability".
+ */
+export type Capability = ("analysis" | "experiments")
 
 /**
  * Schema root that names every API payload so generators emit each one. `experiment` is the
@@ -53,7 +69,12 @@ export type VerdictOutcome = ("pass" | "regression" | "inconclusive")
 export interface ApiContract {
 error: ApiError
 experiment: Experiment
+plan: PlanPreview
 report: Report
+run: RunStatus
+runs: RunList
+session: SessionInfo
+start: StartRun
 }
 /**
  * This interface was referenced by `ApiContract`'s JSON-Schema
@@ -189,6 +210,75 @@ sha256?: (string | null)
 warmupSeconds: number
 }
 /**
+ * The normalized plan exactly as it would run. Computed without any Docker operation, so
+ * engine and image identities appear only in a run's `context` once preflight pins them.
+ * 
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "PlanPreview".
+ */
+export interface PlanPreview {
+baseline: string
+/**
+ * @minItems 1
+ * @maxItems 24
+ */
+budgets: [Budget, ...(Budget)[]]
+candidate: string
+durationSeconds: number
+healthPath: string
+/**
+ * Aggregate measured and warmup workload seconds; Docker, readiness and cleanup add more.
+ */
+measuredSeconds: number
+policy: Policy
+port: number
+repetitions: number
+requestsPerSecond: number
+/**
+ * @maxItems 16
+ */
+risks: string[]
+summary: PlanSummary
+warmupSeconds: number
+warmupTotalSeconds: number
+workload: WorkloadPreview
+}
+/**
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "PlanSummary".
+ */
+export interface PlanSummary {
+/**
+ * SHA-256 of the normalized plan and its workload script. Starting a run must echo it.
+ */
+digest: string
+/**
+ * Session-local ID (`plan-1`…) of a plan the CLI loaded; never a file path.
+ */
+id: string
+name: string
+totalTrials: number
+}
+/**
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "WorkloadPreview".
+ */
+export interface WorkloadPreview {
+bytes?: (number | null)
+/**
+ * @maxItems 64
+ */
+imports: string[]
+kind: WorkloadKind
+/**
+ * `GET <path>` for the built-in workload, or the script's file name.
+ */
+name: string
+setup: boolean
+sha256?: (string | null)
+teardown: boolean
+}
+/**
  * This interface was referenced by `ApiContract`'s JSON-Schema
  * via the `definition` "Report".
  */
@@ -287,4 +377,128 @@ outcome: VerdictOutcome
 regressions: number
 stable: number
 summary: string
+}
+/**
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "RunStatus".
+ */
+export interface RunStatus {
+cancelRequested: boolean
+completedTrials: number
+context?: (RunContext | null)
+/**
+ * The trial in progress, if any.
+ */
+current?: (TrialRef | null)
+/**
+ * Why the run did not complete; redacted and terminal-safe.
+ */
+error?: (string | null)
+/**
+ * The most recent progress events, oldest first; older ones are dropped.
+ * 
+ * @maxItems 64
+ */
+events: RunEvent[]
+id: string
+/**
+ * File name of the saved evidence inside the session's output folder.
+ */
+output?: (string | null)
+phase: RunPhase
+planDigest: string
+planId: string
+/**
+ * Owned resources still present after cleanup. Non-empty only for `cleanupFailed`.
+ * 
+ * @maxItems 256
+ */
+residual: string[]
+/**
+ * Increases with every change, so a reconnecting client can tell what it missed.
+ */
+revision: number
+totalTrials: number
+}
+/**
+ * The engine and immutable image identities preflight pinned for this run.
+ * 
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "RunContext".
+ */
+export interface RunContext {
+apiVersion: string
+architecture: string
+baselineImage: string
+candidateImage: string
+cgroupVersion: string
+cpus: number
+dockerContext: string
+engineVersion: string
+generatorImage: string
+memoryBytes: number
+operatingSystem: string
+}
+/**
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "TrialRef".
+ */
+export interface TrialRef {
+budgetId: string
+repetition: number
+variant: Variant
+}
+/**
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "RunEvent".
+ */
+export interface RunEvent {
+message: string
+phase: RunPhase
+sequence: number
+}
+/**
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "RunList".
+ */
+export interface RunList {
+/**
+ * This session's runs, newest last. Older finished runs are forgotten beyond 16.
+ * 
+ * @maxItems 16
+ */
+runs: RunStatus[]
+}
+/**
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "SessionInfo".
+ */
+export interface SessionInfo {
+capability: Capability
+/**
+ * Why the capability is what it is, and how to change it.
+ */
+capabilityReason: string
+/**
+ * Runs measure sequentially; a second concurrent run would perturb the first.
+ */
+maxActiveRuns: number
+/**
+ * @maxItems 16
+ */
+plans: PlanSummary[]
+}
+/**
+ * Starts one of the session's plans. `planDigest` binds consent to the reviewed plan.
+ * 
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "StartRun".
+ */
+export interface StartRun {
+/**
+ * Must be `true`: the user reviewed this plan and allows its local images to run.
+ */
+consent: boolean
+planDigest: string
+planId: string
 }

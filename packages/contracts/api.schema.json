@@ -10,14 +10,34 @@
     "experiment": {
       "$ref": "#/$defs/Experiment"
     },
+    "plan": {
+      "$ref": "#/$defs/PlanPreview"
+    },
     "report": {
       "$ref": "#/$defs/Report"
+    },
+    "run": {
+      "$ref": "#/$defs/RunStatus"
+    },
+    "runs": {
+      "$ref": "#/$defs/RunList"
+    },
+    "session": {
+      "$ref": "#/$defs/SessionInfo"
+    },
+    "start": {
+      "$ref": "#/$defs/StartRun"
     }
   },
   "required": [
     "report",
     "experiment",
-    "error"
+    "error",
+    "session",
+    "plan",
+    "start",
+    "run",
+    "runs"
   ],
   "$defs": {
     "ApiError": {
@@ -59,6 +79,14 @@
         "id",
         "memoryMiB",
         "cpu"
+      ]
+    },
+    "Capability": {
+      "description": "What this session may do. `analysis` sessions read and compare evidence only; `experiments`\nsessions were started with `session --allow-runs` and may run their reviewed plans.",
+      "type": "string",
+      "enum": [
+        "analysis",
+        "experiments"
       ]
     },
     "Cell": {
@@ -396,6 +424,143 @@
         "inconclusive"
       ]
     },
+    "PlanPreview": {
+      "description": "The normalized plan exactly as it would run. Computed without any Docker operation, so\nengine and image identities appear only in a run's `context` once preflight pins them.",
+      "type": "object",
+      "properties": {
+        "baseline": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "budgets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Budget"
+          },
+          "maxItems": 24,
+          "minItems": 1
+        },
+        "candidate": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "format": "uint64",
+          "maximum": 120,
+          "minimum": 1
+        },
+        "healthPath": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "measuredSeconds": {
+          "description": "Aggregate measured and warmup workload seconds; Docker, readiness and cleanup add more.",
+          "type": "integer",
+          "format": "uint64",
+          "maximum": 3600,
+          "minimum": 0
+        },
+        "policy": {
+          "$ref": "#/$defs/Policy"
+        },
+        "port": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1
+        },
+        "repetitions": {
+          "type": "integer",
+          "format": "uint32",
+          "maximum": 10,
+          "minimum": 1
+        },
+        "requestsPerSecond": {
+          "type": "integer",
+          "format": "uint32",
+          "maximum": 200,
+          "minimum": 1
+        },
+        "risks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 16
+        },
+        "summary": {
+          "$ref": "#/$defs/PlanSummary"
+        },
+        "warmupSeconds": {
+          "type": "integer",
+          "format": "uint64",
+          "maximum": 30,
+          "minimum": 0
+        },
+        "warmupTotalSeconds": {
+          "type": "integer",
+          "format": "uint64",
+          "maximum": 3600,
+          "minimum": 0
+        },
+        "workload": {
+          "$ref": "#/$defs/WorkloadPreview"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "summary",
+        "baseline",
+        "candidate",
+        "port",
+        "healthPath",
+        "workload",
+        "budgets",
+        "policy",
+        "repetitions",
+        "warmupSeconds",
+        "durationSeconds",
+        "requestsPerSecond",
+        "measuredSeconds",
+        "warmupTotalSeconds",
+        "risks"
+      ]
+    },
+    "PlanSummary": {
+      "type": "object",
+      "properties": {
+        "digest": {
+          "description": "SHA-256 of the normalized plan and its workload script. Starting a run must echo it.",
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 64
+        },
+        "id": {
+          "description": "Session-local ID (`plan-1`…) of a plan the CLI loaded; never a file path.",
+          "type": "string",
+          "maxLength": 16,
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "totalTrials": {
+          "type": "integer",
+          "format": "uint32",
+          "maximum": 120,
+          "minimum": 2
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "digest",
+        "totalTrials"
+      ]
+    },
     "Policy": {
       "type": "object",
       "properties": {
@@ -565,6 +730,298 @@
         "samples"
       ]
     },
+    "RunContext": {
+      "description": "The engine and immutable image identities preflight pinned for this run.",
+      "type": "object",
+      "properties": {
+        "apiVersion": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "architecture": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "baselineImage": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "candidateImage": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "cgroupVersion": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "cpus": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "dockerContext": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "engineVersion": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "generatorImage": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "memoryBytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "operatingSystem": {
+          "type": "string",
+          "maxLength": 1024
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "dockerContext",
+        "engineVersion",
+        "apiVersion",
+        "operatingSystem",
+        "architecture",
+        "cgroupVersion",
+        "cpus",
+        "memoryBytes",
+        "baselineImage",
+        "candidateImage",
+        "generatorImage"
+      ]
+    },
+    "RunEvent": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "phase": {
+          "$ref": "#/$defs/RunPhase"
+        },
+        "sequence": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "sequence",
+        "phase",
+        "message"
+      ]
+    },
+    "RunList": {
+      "type": "object",
+      "properties": {
+        "runs": {
+          "description": "This session's runs, newest last. Older finished runs are forgotten beyond 16.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RunStatus"
+          },
+          "maxItems": 16
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "runs"
+      ]
+    },
+    "RunPhase": {
+      "description": "Where a run is. The first six are active; the rest are terminal. `cleanupFailed` means\nowned resources may remain, whatever the evidence says.",
+      "type": "string",
+      "enum": [
+        "preparing",
+        "readiness",
+        "warmup",
+        "measuring",
+        "collecting",
+        "cleanup",
+        "complete",
+        "failed",
+        "cancelled",
+        "cleanupFailed"
+      ]
+    },
+    "RunStatus": {
+      "type": "object",
+      "properties": {
+        "cancelRequested": {
+          "type": "boolean"
+        },
+        "completedTrials": {
+          "type": "integer",
+          "format": "uint32",
+          "maximum": 120,
+          "minimum": 0
+        },
+        "context": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunContext"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "current": {
+          "description": "The trial in progress, if any.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TrialRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "description": "Why the run did not complete; redacted and terminal-safe.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4096
+        },
+        "events": {
+          "description": "The most recent progress events, oldest first; older ones are dropped.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RunEvent"
+          },
+          "maxItems": 64
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 36,
+          "minLength": 36
+        },
+        "output": {
+          "description": "File name of the saved evidence inside the session's output folder.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "phase": {
+          "$ref": "#/$defs/RunPhase"
+        },
+        "planDigest": {
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 64
+        },
+        "planId": {
+          "type": "string",
+          "maxLength": 16,
+          "minLength": 1
+        },
+        "residual": {
+          "description": "Owned resources still present after cleanup. Non-empty only for `cleanupFailed`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 256
+        },
+        "revision": {
+          "description": "Increases with every change, so a reconnecting client can tell what it missed.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "totalTrials": {
+          "type": "integer",
+          "format": "uint32",
+          "maximum": 120,
+          "minimum": 2
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "planId",
+        "planDigest",
+        "phase",
+        "completedTrials",
+        "totalTrials",
+        "cancelRequested",
+        "residual",
+        "revision",
+        "events"
+      ]
+    },
+    "SessionInfo": {
+      "type": "object",
+      "properties": {
+        "capability": {
+          "$ref": "#/$defs/Capability"
+        },
+        "capabilityReason": {
+          "description": "Why the capability is what it is, and how to change it.",
+          "type": "string",
+          "maxLength": 1024
+        },
+        "maxActiveRuns": {
+          "description": "Runs measure sequentially; a second concurrent run would perturb the first.",
+          "type": "integer",
+          "format": "uint32",
+          "maximum": 1,
+          "minimum": 1
+        },
+        "plans": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PlanSummary"
+          },
+          "maxItems": 16
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "capability",
+        "capabilityReason",
+        "plans",
+        "maxActiveRuns"
+      ]
+    },
+    "StartRun": {
+      "description": "Starts one of the session's plans. `planDigest` binds consent to the reviewed plan.",
+      "type": "object",
+      "properties": {
+        "consent": {
+          "description": "Must be `true`: the user reviewed this plan and allows its local images to run.",
+          "type": "boolean"
+        },
+        "planDigest": {
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 64
+        },
+        "planId": {
+          "type": "string",
+          "maxLength": 16,
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "planId",
+        "planDigest",
+        "consent"
+      ]
+    },
     "Trial": {
       "type": "object",
       "properties": {
@@ -694,6 +1151,31 @@
         "oom",
         "inconclusive",
         "invalid"
+      ]
+    },
+    "TrialRef": {
+      "type": "object",
+      "properties": {
+        "budgetId": {
+          "type": "string",
+          "maxLength": 99,
+          "minLength": 1
+        },
+        "repetition": {
+          "type": "integer",
+          "format": "uint32",
+          "maximum": 10,
+          "minimum": 1
+        },
+        "variant": {
+          "$ref": "#/$defs/Variant"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "budgetId",
+        "variant",
+        "repetition"
       ]
     },
     "Variant": {
@@ -844,6 +1326,57 @@
       "enum": [
         "builtin",
         "script"
+      ]
+    },
+    "WorkloadPreview": {
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "maximum": 65536,
+          "minimum": 0
+        },
+        "imports": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 64
+        },
+        "kind": {
+          "$ref": "#/$defs/WorkloadKind"
+        },
+        "name": {
+          "description": "`GET <path>` for the built-in workload, or the script's file name.",
+          "type": "string",
+          "maxLength": 1024
+        },
+        "setup": {
+          "type": "boolean"
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64,
+          "minLength": 64
+        },
+        "teardown": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name",
+        "imports",
+        "setup",
+        "teardown"
       ]
     }
   }

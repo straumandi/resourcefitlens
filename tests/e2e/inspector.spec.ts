@@ -1,9 +1,9 @@
-import { parseReport } from '../../packages/contracts';
+import { parseReport, parseSessionInfo } from '../../packages/contracts';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { session } from '../support/session.mjs';
+import { experimentSession, session } from '../support/session.mjs';
 const preview = (name: string) =>
   process.env.PREVIEW_DIR ? path.join(process.env.PREVIEW_DIR, name) : test.info().outputPath(name);
 async function audit(page: import('@playwright/test').Page) {
@@ -55,7 +55,9 @@ test('matrix workflow, trial evidence, themes, export, and mobile', async ({ pag
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: preview('app-mobile.png'), fullPage: true });
 });
-test('live Rust session imports evidence and preserves inconclusive state', async ({ page }) => {
+test('live Rust session imports evidence and preserves inconclusive state @live', async ({
+  page,
+}) => {
   const s = await session();
   try {
     await page.goto(s.url);
@@ -109,7 +111,7 @@ test('live Rust session imports evidence and preserves inconclusive state', asyn
     await s.close();
   }
 });
-test('contract errors stop malformed evidence before upload and before rendering', async ({
+test('contract errors stop malformed evidence before upload and before rendering @live', async ({
   page,
 }) => {
   const s = await session();
@@ -336,7 +338,7 @@ test('experiment console stays readable and scrollable across layouts', async ({
   }
 });
 
-test('omitted optional health evidence stays unknown', async ({ page }) => {
+test('omitted optional health evidence stays unknown @live', async ({ page }) => {
   const s = await session();
   const report = parseReport(JSON.parse(await readFile('packages/contracts/demo.json', 'utf8')));
   const trial = report.cells[0].candidate.trials[0];
@@ -363,7 +365,7 @@ test('omitted optional health evidence stays unknown', async ({ page }) => {
     await s.close();
   }
 });
-test('sampled resource evidence is labelled and missing samples stay unavailable', async ({
+test('sampled resource evidence is labelled and missing samples stay unavailable @live', async ({
   page,
 }) => {
   const s = await session();
@@ -402,6 +404,176 @@ test('sampled resource evidence is labelled and missing samples stay unavailable
     await page.getByRole('button', { name: 'Baseline' }).first().click();
     await expect(row('Target CPU (of quota)')).toHaveText('Unavailable');
     await expect(row('Resource samples (measured phase)')).toHaveText('Unavailable');
+  } finally {
+    await s.close();
+  }
+});
+
+test('browser run: review, consent, follow, cancel, recover and inspect a run @live', async ({
+  page,
+}) => {
+  const s = await experimentSession({ hold: true });
+  try {
+    await page.goto(s.url);
+    const panel = page.getByRole('region', { name: 'Run an experiment' });
+    await expect(panel.getByText('Runs enabled')).toBeVisible();
+    await expect(panel).toContainText('resourcefitlens-fixture:candidate');
+    await expect(panel).toContainText('(compare with the terminal)');
+    const start = panel.getByRole('button', { name: 'Start run' });
+    await expect(start).toBeDisabled();
+    // Keyboard-only consent and start.
+    await panel.getByRole('checkbox').focus();
+    await page.keyboard.press('Space');
+    await expect(start).toBeEnabled();
+    await start.focus();
+    await page.keyboard.press('Enter');
+    const progress = page.getByRole('group', { name: 'Run progress' });
+    await expect(progress.locator('[aria-current="step"]')).toHaveText('Measuring', {
+      timeout: 15000,
+    });
+    await expect(progress).toContainText('now 128-1 · baseline · repetition 1');
+    await audit(page);
+    // A reload loses nothing: the session lists its runs.
+    await page.reload();
+    await expect(page.getByRole('group', { name: 'Run progress' })).toContainText(
+      'Run in progress',
+    );
+    await page.getByRole('button', { name: 'Cancel run' }).click();
+    await expect(page.getByRole('group', { name: 'Run progress' })).toContainText('Cancelled', {
+      timeout: 15000,
+    });
+    await expect(page.getByRole('group', { name: 'Run progress' })).toContainText(
+      'Evidence saved as run-',
+    );
+    await page.getByRole('button', { name: 'Inspect evidence' }).click();
+    await expect(page.getByText('Measured run', { exact: true })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Report verdict' })).toContainText(
+      'VERDICT · INCONCLUSIVE · CLI EXIT 2',
+    );
+    await expect(
+      page.getByRole('status').filter({ hasText: 'This run was cancelled.' }),
+    ).toBeVisible();
+    // Both themes through the app's own toggle.
+    for (let i = 0; i < 2; i++) {
+      const next =
+        (await page.locator('html').getAttribute('data-theme')) === 'dark' ? 'light' : 'dark';
+      await page
+        .getByRole('button', { name: `Switch to ${next} theme` })
+        .first()
+        .click();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', next);
+      await audit(page);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.screenshot({ path: preview('run-mobile.png'), fullPage: true });
+  } finally {
+    await s.close();
+  }
+});
+
+test('browser run: a completed run is inspected as measured evidence @live', async ({ page }) => {
+  const s = await experimentSession();
+  try {
+    await page.goto(s.url);
+    const panel = page.getByRole('region', { name: 'Run an experiment' });
+    await panel.getByRole('checkbox').check();
+    await panel.getByRole('button', { name: 'Start run' }).click();
+    const progress = page.getByRole('group', { name: 'Run progress' });
+    await expect(progress).toContainText('Complete', { timeout: 30000 });
+    await expect(progress).toContainText('2 of 2 trials recorded');
+    await page.getByRole('button', { name: 'Inspect evidence' }).click();
+    await expect(page.getByText('Measured run', { exact: true })).toBeVisible();
+    await expect(page.getByText('Measured run · this session')).toBeVisible();
+    // A finished run offers the reviewed plan again for another run.
+    await expect(panel.getByRole('button', { name: 'Start run' })).toBeDisabled();
+    await page.screenshot({ path: preview('run-complete.png'), fullPage: true });
+  } finally {
+    await s.close();
+  }
+});
+
+test('browser run: an analysis-only session previews plans without a start control @live', async ({
+  page,
+}) => {
+  const s = await experimentSession({ allowRuns: false });
+  try {
+    await page.goto(s.url);
+    const panel = page.getByRole('region', { name: 'Run an experiment' });
+    await expect(panel.getByText('Preview only')).toBeVisible();
+    await expect(panel).toContainText('--allow-runs');
+    await expect(panel.getByRole('button', { name: 'Start run' })).toHaveCount(0);
+    await audit(page);
+  } finally {
+    await s.close();
+  }
+});
+
+test('keyboard only: dialogs return focus to the control that opened them', async ({ page }) => {
+  await page.goto('/');
+  for (const name of ['Export', 'Open evidence']) {
+    const trigger = page.getByRole('button', { name });
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  }
+  // Empty search: the next action is reachable and restores the matrix.
+  await page.getByPlaceholder('Budget…').fill('9999');
+  const clear = page.getByRole('button', { name: 'Clear filters' });
+  await clear.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'No matching budgets' })).toHaveCount(0);
+});
+
+test('browser run: a pending or refused plan selection never retains consent for the previous plan', async ({
+  page,
+}) => {
+  const s = await experimentSession();
+  let release = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  try {
+    const info = parseSessionInfo(await (await s.api('/session')).json());
+    info.plans.push({ ...info.plans[0], id: 'plan-2', name: 'Second plan' });
+    await page.route('**/api/session', (route) => route.fulfill({ json: info }));
+    await page.route('**/api/plans/plan-2', async (route) => {
+      await pending;
+      await route.fulfill({ status: 404, json: { error: 'Plan unavailable' } });
+    });
+    await page.goto(s.url);
+    const panel = page.getByRole('region', { name: 'Run an experiment' });
+    await panel.getByRole('checkbox').check();
+    await expect(panel.getByRole('button', { name: 'Start run' })).toBeEnabled();
+    await panel.getByRole('combobox', { name: 'Plan' }).selectOption('plan-2');
+    await expect(panel.getByRole('button', { name: 'Start run' })).toHaveCount(0);
+    release();
+    await expect(panel.getByRole('alert')).toContainText('Plan unavailable');
+    await expect(panel.getByRole('button', { name: 'Start run' })).toHaveCount(0);
+    await panel.getByRole('combobox', { name: 'Plan' }).selectOption('plan-1');
+    await expect(panel.getByRole('button', { name: 'Start run' })).toBeDisabled();
+    await expect(panel.getByRole('alert')).toHaveCount(0);
+  } finally {
+    release();
+    await s.close();
+  }
+});
+
+test('browser run: a session description failure is reported, not hidden', async ({ page }) => {
+  const s = await experimentSession();
+  try {
+    await page.route('**/api/session', (route) =>
+      route.fulfill({ status: 500, json: { error: 'Session description unavailable' } }),
+    );
+    await page.goto(s.url);
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Session description unavailable' }),
+    ).toBeVisible();
   } finally {
     await s.close();
   }
