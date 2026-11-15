@@ -82,7 +82,7 @@ Findings and resolution:
 
 ## Fresh Linux and packaged-browser campaign
 
-The `Release validation` workflow runs on a native Ubuntu x64 runner for PRs
+The `Release candidate validation` workflow runs on a native Ubuntu x64 runner for PRs
 changing this campaign or its packaging boundary and can be run manually for
 future candidates. It builds and smoke-tests the archive, provisions the declared
 Node/Python fixtures and pinned k6 image, runs the controlled failure corpus and
