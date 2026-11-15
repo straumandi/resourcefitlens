@@ -6,7 +6,7 @@
 
 | Part    | Pin                                                                                                                                                                                                |
 | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Image   | `mcr.microsoft.com/playwright@sha256:d65108d1…35e8` (v1.64.1-noble, **linux/amd64** manifest)                                                                                                      |
+| Image   | `mcr.microsoft.com/playwright@sha256:f6fe3cf9…7366` (v1.65.0-noble, **linux/amd64** manifest)                                                                                                      |
 | Browser | The image's bundled Chromium, software rendering (`--use-angle=swiftshader --in-process-gpu`, `--font-render-hinting=none`)                                                                        |
 | Fonts   | The image's system fonts; the app uses a system font stack and ships no web fonts                                                                                                                  |
 | Page    | 1440×1000 CSS px (phone views 390×844, long identifiers 1024×900), scale `css`, `reducedMotion: reduce`, animations disabled, caret hidden, locale en-US, UTC, clock fixed at 2026-10-26 12:00 UTC |
