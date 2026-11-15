@@ -167,7 +167,7 @@ test('exports and runner files refuse to follow or replace planted paths', async
     await chmod(executable, 0o755);
     const env = {
       ...process.env,
-      PATH: dir + path.delimiter + process.env.PATH,
+      PATH: [dir, path.dirname(process.execPath), process.env.PATH].join(path.delimiter),
       RESOURCEFITLENS_FAKE_STATE: path.join(dir, 'state.json'),
     };
     const plan = JSON.parse(await readFile('fixtures/resourcefitlens.plan.json', 'utf8'));
@@ -220,7 +220,7 @@ test('runner diagnostics redact secrets and the home directory', async () => {
       timeout: 30000,
       env: {
         ...process.env,
-        PATH: dir + path.delimiter + process.env.PATH,
+        PATH: [dir, path.dirname(process.execPath), process.env.PATH].join(path.delimiter),
         RESOURCEFITLENS_FAKE_STATE: path.join(dir, 'state.json'),
         RESOURCEFITLENS_FAKE_FAIL: 'measure',
         RESOURCEFITLENS_FAKE_STDERR: `open ${homedir()}/.docker/config.json: token ${secret}`,

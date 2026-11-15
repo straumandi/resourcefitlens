@@ -12,7 +12,7 @@ async function run(mode, minutes = '1') {
     await writeFile(path.join(dir, 'package.json'), '{"name":"modulelens-workspace"}');
     await writeFile(
       path.join(dir, 'docker'),
-      String.raw`#!/usr/bin/env node
+      String.raw`#!${process.execPath}
 const fs = require('node:fs');
 const args = process.argv.slice(2);
 fs.appendFileSync(process.env.CALLS, JSON.stringify(args) + '\n');
