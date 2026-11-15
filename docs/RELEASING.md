@@ -88,3 +88,19 @@ Name availability (checked 23 October 2026): `resourcefitlens` on npm and crates
 - A published GitHub release with a defect: edit it back to a draft or delete it, and publish a fixed patch version. Never replace assets under an existing version or move a published tag.
 - npm, if used later: `npm deprecate resourcefitlens@<version> "<reason>"`; `npm unpublish` only within npm's 72-hour window and only for an immediate safety problem.
 - crates.io, if used later: `cargo yank --version <version>`.
+
+## Package integrity and source identity
+
+The smoke test verifies the archive **and** its `.cdx.json` sidecar against the
+same `SHA256SUMS` before extraction. It then requires the embedded inventory to
+match the sidecar exactly and checks the application name/version, target and
+source metadata. The inventory records `sourceCommit`, `sourceTree` and
+`sourceDirty`. When dirty is true, the commit/tree describe the base only; do
+not publish that archive. Build the final reviewed commit from a clean checkout. The manual release workflow enforces this with `LENS_RELEASE_CLEAN=1`; dirty development packages cannot pass that gate.
+
+Every extracted regular file is audited for the builder's checkout/home paths,
+including docs, examples and package-manager shims. The audit rejects symlinks
+and bounds file count, depth and bytes. This is a build-path check, not a general
+secret scanner or proof of arbitrary captured evidence. The separate pinned
+Gitleaks source/history scan remains required. Checksums verify integrity, not
+authenticity; these archives are not signed or notarized.

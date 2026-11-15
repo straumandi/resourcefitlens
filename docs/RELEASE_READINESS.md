@@ -1,5 +1,19 @@
 # v0.1 release readiness and owner publication sequence (#18)
 
+## Current candidate preparation - 15 November 2026
+
+Based on main `41337b3`; the PR records the final tested head and fresh CI. Launch acceptance #11, #13, #14 and #17 remains open alongside #18/#20. Existing merged implementations and smoke results do not close the real-engine, packaged-browser and controlled-host acceptance gaps.
+
+- Full fetched history: pinned Gitleaks 8.30.1 scanned 99 commits with `git --log-opts=--all --redact` and found no leaks. This covers fetched refs at this audit time, not future commits, unfetched refs or third-party services. The PR security workflow scans the current source tree; repeat the full-history audit on the final publication refs.
+- Package acceptance now checks **both** archive and inventory checksums, exact embedded/sidecar inventory bytes, product/version and source provenance, and every shipped file for this builder's checkout/home paths.
+- Inventory properties `sourceCommit`, `sourceTree` and `sourceDirty` identify the source base and whether local changes were present. A dirty build is development evidence; the owner must use a clean reviewed commit for publication. Checksums and this metadata are not signatures or third-party attestations.
+- Repository settings were read, not changed: private, no Pages site, no topics. History rewriting, private security-intake verification, visibility, release publication and Pages remain owner-operated steps. The prior owner decision about author e-mail is preserved; no history was rewritten.
+- Final native archive, browser and CI evidence is linked in the PR and the [candidate plan](plans/V01_RELEASE_CANDIDATE.md). An unrun or failed check is still a blocker.
+
+## Earlier preparation record
+
+The following dated audit is retained for history; its open-issue counts, versions and pending scans are **not** the current candidate verdict. Use the current section and final PR evidence above.
+
 Prepared 26 October 2026 on `main` at `39f4be5`, whose Engineering quality run
 [40251529540](https://github.com/straumandi/resourcefitlens/actions/runs/40251529540)
 succeeded. This record prepares publication. **It does not authorize it.** No

@@ -27,6 +27,7 @@ const outFile = process.argv.includes('--out')
 const LABEL = 'dev.resourcefitlens.run';
 // Command failures are unavailable evidence, never an empty resource inventory.
 import { docker } from './validation-docker.mjs';
+import { verifyPackageChecksums, verifyEmbeddedInventory } from './release-helpers.mjs';
 const owned = () =>
   docker('ps', '-a', '--filter', `label=${LABEL}`, '--format', '{{.Names}}') +
   docker('network', 'ls', '--filter', `label=${LABEL}`, '--format', '{{.Name}}');
@@ -39,6 +40,7 @@ for (const image of Object.values(images).flat())
 const packages = path.join(root, 'target/package');
 const archive = (await readdir(packages)).find((f) => f.endsWith('.tar.gz'));
 assert.ok(archive, 'Run pnpm package first');
+const inventory = verifyPackageChecksums(path.join(packages, archive));
 
 const work = await mkdtemp(path.join(tmpdir(), 'resourcefitlens release '));
 const evidence = { scenarios: [] };
@@ -52,6 +54,12 @@ function privacy(text, what) {
 try {
   assert.equal(spawnSync('tar', ['-xzf', path.join(packages, archive), '-C', work]).status, 0);
   const install = path.join(work, archive.replace(/\.tar\.gz$/, ''));
+  verifyEmbeddedInventory(
+    install,
+    inventory,
+    'resourcefitlens',
+    JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).version,
+  );
   const bin = path.join(install, 'bin/resourcefitlens');
   const cli = (args, opts = {}) =>
     spawnSync(bin, args, { encoding: 'utf8', timeout: 900_000, cwd: work, ...opts });

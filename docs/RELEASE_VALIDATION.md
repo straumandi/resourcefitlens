@@ -79,3 +79,35 @@ Findings and resolution:
 | Event `sequence` numbers skip                                                                | Documented: they are run revisions, which also count non-event changes                                                            |
 | Plans with one repetition validate without a warning                                         | Not changed: the policy decides how many valid trials it needs; one-trial plans are allowed for quick checks                      |
 | Old protocol-double processes from test runs were still running on the machine               | Fixed separately: straumandi/resourcefitlens#54                                                                                   |
+
+## Fresh Linux and packaged-browser campaign
+
+The `Release validation` workflow runs on a native Ubuntu x64 runner for PRs
+changing this campaign or its packaging boundary and can be run manually for
+future candidates. It builds and smoke-tests the archive, provisions the declared
+Node/Python fixtures and pinned k6 image, runs the controlled failure corpus and
+two-language campaign, then exercises the **packaged browser with real Docker**.
+Artifacts retain the scenarios/bundles and browser screenshots/traces.
+
+`pnpm test:release-browser` is opt-in: use an idle supported local engine and the
+provisioned `resourcefitlens-fixture:baseline`/k6 images after `pnpm package`.
+It requires keyboard consent, follows actual measured progress, completes a run,
+reloads/cancels another, inspects conservative evidence, checks both themes/axe
+and mobile layouts, and verifies cleanup. Existing ordinary `@live` browser tests
+continue to use protocol doubles; they are not relabelled as engine evidence.
+
+A successful shared CI campaign establishes behavior on that recorded host, not
+controlled-host noise, measurement overhead or universal sizing thresholds.
+Keep the runner experimental and #11/#17 open until their full matrix and
+controlled-host acceptance evidence exists. A future workflow definition being
+present is not a passed run; link the actual candidate run and artifacts.
+
+### 15 November 2026 local result
+
+Packaged browser completion/cancellation against real Docker/k6 passed (2 tests).
+The two-language CLI campaign failed its small-budget Node CPU regression
+expectation: all trials passed, p95 1.1–62.3 ms versus a 150 ms SLO. Node and
+Python unchanged pairs passed; subsequent scenarios were not reached. This is
+a host-sensitive acceptance blocker, not a reason to change the verdict or relax
+the assertion. Keep #11/#17 open pending fresh native Linux evidence and a
+reviewed fixture/host calibration. Existing older evidence remains historical.

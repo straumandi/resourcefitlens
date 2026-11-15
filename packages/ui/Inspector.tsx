@@ -1,6 +1,6 @@
 import { CreatorCredit } from './CreatorCredit';
 import { RunPanel } from './Runs';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import {
   ArrowRight,
   AlertTriangle,
@@ -84,6 +84,7 @@ function Status({ value }: { value: Outcome }) {
   );
 }
 export function Inspector({ embedded = false }: { embedded?: boolean }) {
+  const budgetLabelPrefix = useId();
   const { report, token, setReport, error, loading } = useReport<Report>(sample, parseReport);
   const e = report.experiment;
   const [selected, setSelected] = useState(report.cells[0]?.budget.id ?? '');
@@ -352,30 +353,33 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.map((c) => (
+                  {visible.map((c, index) => (
                     <tr
                       key={c.budget.id}
                       className={cell?.budget.id === c.budget.id ? 'selected' : ''}
                     >
                       <th scope="row">
                         <button
+                          aria-labelledby={`${budgetLabelPrefix}-${index}-memory ${budgetLabelPrefix}-${index}-cpu ${budgetLabelPrefix}-${index}-status`}
                           onClick={() => {
                             setSelected(c.budget.id);
                             setRepetition(1);
                           }}
                           aria-pressed={cell?.budget.id === c.budget.id}
-                          aria-label={`Inspect ${c.budget.memoryMiB} MiB / ${c.budget.cpu} CPU: ${labels[c.outcome]}`}
                         >
-                          <span>
+                          <span id={`${budgetLabelPrefix}-${index}-memory`}>
                             <MemoryStick size={16} />
                             <strong>
                               {c.budget.memoryMiB}
                               <small> MiB</small>
                             </strong>
                           </span>
-                          <span>
+                          <span id={`${budgetLabelPrefix}-${index}-cpu`}>
                             {c.budget.cpu} CPU
                             <ChevronRight size={14} />
+                          </span>
+                          <span className="sr-only" id={`${budgetLabelPrefix}-${index}-status`}>
+                            : {labels[c.outcome]}
                           </span>
                         </button>
                       </th>
