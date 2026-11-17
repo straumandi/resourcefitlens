@@ -20,7 +20,7 @@ async function setup() {
   const state = path.join(dir, 'state.json');
   const env = {
     ...process.env,
-    PATH: dir + path.delimiter + process.env.PATH,
+    PATH: [dir, path.dirname(process.execPath), process.env.PATH].join(path.delimiter),
     RESOURCEFITLENS_FAKE_STATE: state,
     RESOURCEFITLENS_FAKE_HOLD: 'measure',
   };

@@ -120,6 +120,9 @@ export function RunPanel({
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
     const controller = new AbortController();
+    const schedule = () => {
+      timer = setTimeout(() => void poll(), POLL_MS);
+    };
     const poll = async () => {
       try {
         const next = await call(token, `/runs/${runId}`, parseRunStatus, {
@@ -134,10 +137,10 @@ export function RunPanel({
       } catch {
         if (live) setConnection('lost');
       } finally {
-        if (live) timer = setTimeout(() => void poll(), POLL_MS);
+        if (live) schedule();
       }
     };
-    timer = setTimeout(() => void poll(), POLL_MS);
+    schedule();
     return () => {
       live = false;
       clearTimeout(timer);

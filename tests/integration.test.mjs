@@ -243,7 +243,7 @@ test('plan is side-effect free, runner uses immutable images and cleans only own
     const state = path.join(dir, 'state.json');
     const env = {
       ...process.env,
-      PATH: dir + path.delimiter + process.env.PATH,
+      PATH: [dir, path.dirname(process.execPath), process.env.PATH].join(path.delimiter),
       RESOURCEFITLENS_FAKE_STATE: state,
     };
     const plan = JSON.parse(await readFile('fixtures/resourcefitlens.plan.json', 'utf8'));
@@ -303,7 +303,7 @@ test('plan is side-effect free, runner uses immutable images and cleans only own
       const trials = JSON.parse(await readFile(variantOut, 'utf8')).trials;
       assert.ok(
         trials.every((t) => t.generatorHealthy === healthy),
-        mode,
+        `${mode}: ${JSON.stringify(trials.map((t) => ({ healthy: t.generatorHealthy, error: t.error })))}`,
       );
       if (mode !== 'saturated') {
         assert.ok(
@@ -386,7 +386,7 @@ test('preflight rejects remote, missing, incompatible and unenforceable engines 
       const state = path.join(dir, failure + '.state.json');
       const env = {
         ...process.env,
-        PATH: dir + path.delimiter + process.env.PATH,
+        PATH: [dir, path.dirname(process.execPath), process.env.PATH].join(path.delimiter),
         RESOURCEFITLENS_FAKE_STATE: state,
         RESOURCEFITLENS_FAKE_PREFLIGHT: failure,
       };
@@ -414,7 +414,7 @@ test('preflight rejects remote, missing, incompatible and unenforceable engines 
       encoding: 'utf8',
       env: {
         ...process.env,
-        PATH: dir + path.delimiter + process.env.PATH,
+        PATH: [dir, path.dirname(process.execPath), process.env.PATH].join(path.delimiter),
         RESOURCEFITLENS_FAKE_STATE: state,
       },
     });
@@ -448,7 +448,7 @@ test('k6 version mismatch runs only an owned isolated probe and no measured targ
         timeout: 15000,
         env: {
           ...process.env,
-          PATH: dir + path.delimiter + process.env.PATH,
+          PATH: [dir, path.dirname(process.execPath), process.env.PATH].join(path.delimiter),
           RESOURCEFITLENS_FAKE_STATE: state,
           RESOURCEFITLENS_FAKE_PREFLIGHT: 'k6-version',
         },
@@ -477,7 +477,7 @@ test('replacement daemon blocks scheduling and cleanup, preserving the original 
     const out = path.join(dir, 'out.json');
     const env = {
       ...process.env,
-      PATH: dir + path.delimiter + process.env.PATH,
+      PATH: [dir, path.dirname(process.execPath), process.env.PATH].join(path.delimiter),
       RESOURCEFITLENS_FAKE_STATE: state,
       RESOURCEFITLENS_FAKE_PREFLIGHT: 'daemon-change',
     };
