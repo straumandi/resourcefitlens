@@ -1454,7 +1454,7 @@ pre {
 .step-top > span {
   font-size: var(--text-caption);
   color: var(--muted);
-  font-family: monospace;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 }
 .workflow h3 {
   font-size: 1.0625rem;
