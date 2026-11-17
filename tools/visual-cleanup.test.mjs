@@ -6,10 +6,16 @@ import path from 'node:path';
 import { tmpdir } from 'node:os';
 
 const script = path.resolve('tools/visual.mjs');
-async function run(mode, minutes = '1') {
+async function run(mode, minutes = '1', version = '1.65.0') {
   const dir = await mkdtemp(path.join(tmpdir(), 'visual-cleanup-'));
   try {
-    await writeFile(path.join(dir, 'package.json'), '{"name":"modulelens-workspace"}');
+    await writeFile(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        name: 'visual-test-workspace',
+        devDependencies: { '@playwright/test': version },
+      }),
+    );
     await writeFile(
       path.join(dir, 'docker'),
       String.raw`#!${process.execPath}
@@ -84,4 +90,11 @@ test('an unavailable cleanup inventory fails rather than claiming success', asyn
   const r = await run('uncertain');
   assert.equal(r.status, 1);
   assert.match(r.stderr, /Could not confirm cleanup/);
+});
+
+test('a mismatched browser package fails before creating a container', async () => {
+  const r = await run('ok', '1', '1.64.1');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /Update the package and image together/);
+  assert.deepEqual(r.commands, []);
 });

@@ -15,13 +15,15 @@ import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 
 export const IMAGE =
-  'mcr.microsoft.com/playwright@sha256:d65108d1a8095d8b0c4a5e32bf1807a40a5ce90ff0c78473e1116b1c243235e8'; // v1.64.1-noble linux/amd64
+  'mcr.microsoft.com/playwright@sha256:f6fe3cf9a493670b9a20f33597a807262abb25c40c31839ba4ac1dbc51fe7366'; // v1.65.0-noble linux/amd64
 const update = process.argv.includes('--update');
 const root = process.cwd();
-const product = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).name.replace(
-  '-workspace',
-  '',
-);
+const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+if (pkg.devDependencies?.['@playwright/test'] !== '1.65.0')
+  throw new Error(
+    'Visual image requires @playwright/test 1.65.0. Update the package and image together.',
+  );
+const product = pkg.name.replace('-workspace', '');
 const name = `${product}-visual-${randomUUID()}`;
 const minutes = Number(process.env.VISUAL_TIMEOUT_MINUTES ?? 30);
 if (!Number.isFinite(minutes) || minutes <= 0 || minutes > 24 * 60)
