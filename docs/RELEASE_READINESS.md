@@ -9,6 +9,7 @@ Based on main `41337b3`; the PR records the final tested head and fresh CI. Laun
 - Inventory properties `sourceCommit`, `sourceTree` and `sourceDirty` identify the source base and whether local changes were present. A dirty build is development evidence; the owner must use a clean reviewed commit for publication. Checksums and this metadata are not signatures or third-party attestations.
 - Repository settings were read, not changed: private, no Pages site, no topics. History rewriting, private security-intake verification, visibility, release publication and Pages remain owner-operated steps. The prior owner decision about author e-mail is preserved; no history was rewritten.
 - Final native archive, browser and CI evidence is linked in the PR and the [candidate plan](plans/V01_RELEASE_CANDIDATE.md). An unrun or failed check is still a blocker.
+- **22 November 2026 update:** merged `main` (`a10a65d`), calibrated the Node CPU-quota fixtures with `process.cpuUsage()` and `0.25` vs `1 CPU` budgets (compatible with 2-CPU Linux runners and macOS without relaxing SLOs), and fixed early-exit target-sampling classification in `runner.rs` with unit tests. All local macOS arm64 checks (`pnpm check`, `pnpm test:validation` 8/8, `pnpm validate:release` 8/8, `pnpm check:ui` 18/18, `pnpm test:packaged-ui` 7/7, `pnpm test:release-browser` 2/2) passed; native Linux `linux-release` CI runs on PR #71. Controlled measurement-host claims and owner publication steps remain open, and the runner remains experimental.
 
 ## Earlier preparation record
 

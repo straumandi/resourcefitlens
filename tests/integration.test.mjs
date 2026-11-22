@@ -348,7 +348,7 @@ test('plan is side-effect free, runner uses immutable images and cleans only own
       encoding: 'utf8',
       timeout: 30000,
     });
-    assert.equal(failure.status, 2);
+    assert.equal(failure.status, 2, failure.stderr);
     const partial = JSON.parse(await readFile(failOut, 'utf8'));
     // A measured-phase failure keeps the verified limits, target state and samples so far.
     assert.equal(partial.trials[0].limitsVerified, true);

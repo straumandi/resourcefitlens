@@ -764,37 +764,17 @@ async fn one(
     progress(Event::Stage(Stage::Collecting));
     let (target_samples, generator_samples) =
         tokio::join!(target_sampler.finish(), generator_sampler.finish());
-    let mut sampling_errors = Vec::new();
-    let mut resources =
-        |result: anyhow::Result<crate::stats::Collection>, label: &str, quota| match result {
-            Ok(collection) => {
-                if let Some(error) = collection.error {
-                    sampling_errors.push(format!("{label} sampling: {error}"));
-                }
-                let resources = crate::stats::summarize(&collection.samples, quota);
-                if resources.samples == 0
-                    || (label == "Target" && resources.peak_working_set_mi_b.is_none())
-                {
-                    sampling_errors.push(format!(
-                        "{label} sampling: required measured resource observations are unavailable"
-                    ));
-                }
-                Some(resources)
-            }
-            Err(error) => {
-                sampling_errors.push(format!("{label} sampling: {error}"));
-                None
-            }
-        };
-    let target_resources = resources(target_samples, "Target", Some(b.cpu));
-    let generator_resources = resources(generator_samples, "Generator", None);
-    let sampling_error = (!sampling_errors.is_empty())
-        .then(|| diagnostic(&anyhow::anyhow!(sampling_errors.join("; "))));
     let summary = match summary {
         Ok(summary) => summary,
         Err(e) => {
             // Keep what the target and generator did before the failure; the trial stays
             // invalid because measurement did not complete.
+            let target_resources = target_samples
+                .ok()
+                .map(|c| crate::stats::summarize(&c.samples, Some(b.cpu)));
+            let generator_resources = generator_samples
+                .ok()
+                .map(|c| crate::stats::summarize(&c.samples, None));
             let state = inspect(&name).await.unwrap_or(Value::Null);
             let _ = docker(&["rm", "-f", &gen_name, &name]).await;
             return Ok(Trial {
@@ -817,6 +797,16 @@ async fn one(
         }
     };
     let state = inspect(&name).await?;
+    let oom_killed = state["State"]["OOMKilled"].as_bool();
+    let exit_code = state["State"]["ExitCode"].as_i64().map(|x| x as i32);
+    let (target_resources, generator_resources, sampling_error) = finalize_sampling(
+        target_samples,
+        generator_samples,
+        b.cpu,
+        limits_verified,
+        oom_killed,
+        exit_code,
+    );
     let metrics = &summary["metrics"];
     let requests = metrics["http_reqs{scenario:measured}"]["values"]["count"]
         .as_f64()
@@ -840,9 +830,59 @@ async fn one(
     let peak_memory_mi_b = target_resources
         .as_ref()
         .and_then(|r| r.peak_working_set_mi_b);
-    let result=Trial{variant,budget_id:b.id.clone(),repetition,requests,p95_ms:metrics["http_req_duration{scenario:measured}"]["values"]["p(95)"].as_f64(),error_rate:metrics["http_req_failed{scenario:measured}"]["values"]["rate"].as_f64(),peak_memory_mi_b,oom_killed:state["State"]["OOMKilled"].as_bool(),exit_code:state["State"]["ExitCode"].as_i64().map(|x|x as i32),limits_verified,generator_healthy,error:sampling_error,evidence:"Experimental Docker CLI adapter; inspected HostConfig limits + State; k6 1.0.0 summary of scenario=measured submetrics only (setup/teardown and warmup excluded); Docker Engine stats stream for target and generator during the measured phase (about 1 sample/s; peak memory is the largest sampled working set). Host interference beyond these containers is unavailable.".into(),target_resources,generator_resources};
+    let result=Trial{variant,budget_id:b.id.clone(),repetition,requests,p95_ms:metrics["http_req_duration{scenario:measured}"]["values"]["p(95)"].as_f64(),error_rate:metrics["http_req_failed{scenario:measured}"]["values"]["rate"].as_f64(),peak_memory_mi_b,oom_killed,exit_code,limits_verified,generator_healthy,error:sampling_error,evidence:"Experimental Docker CLI adapter; inspected HostConfig limits + State; k6 1.0.0 summary of scenario=measured submetrics only (setup/teardown and warmup excluded); Docker Engine stats stream for target and generator during the measured phase (about 1 sample/s; peak memory is the largest sampled working set). Host interference beyond these containers is unavailable.".into(),target_resources,generator_resources};
     docker(&["rm", "-f", &gen_name, &name]).await?;
     Ok(result)
+}
+/// Summarizes measured-phase resource collections and enforces required observations.
+/// If a limit-verified target died during measurement (OOMKilled or nonzero exit) before the
+/// ~1 s Docker stats stream could emit a sample, target samples remain honestly unavailable
+/// (`samples == 0`, `peak_working_set_mi_b == None`) without converting the observed terminal
+/// target failure into a collection error. Stream errors and surviving targets without samples
+/// always remain sampling errors so missing evidence can never pass.
+fn finalize_sampling(
+    target_samples: anyhow::Result<crate::stats::Collection>,
+    generator_samples: anyhow::Result<crate::stats::Collection>,
+    cpu_quota: f64,
+    limits_verified: bool,
+    oom_killed: Option<bool>,
+    exit_code: Option<i32>,
+) -> (
+    Option<crate::model::ResourceSamples>,
+    Option<crate::model::ResourceSamples>,
+    Option<String>,
+) {
+    let target_failed =
+        limits_verified && (oom_killed == Some(true) || exit_code.is_some_and(|x| x != 0));
+    let mut sampling_errors = Vec::new();
+    let mut resources = |result: anyhow::Result<crate::stats::Collection>,
+                         label: &str,
+                         quota: Option<f64>,
+                         allow_empty: bool| match result {
+        Ok(collection) => {
+            if let Some(error) = collection.error {
+                sampling_errors.push(format!("{label} sampling: {error}"));
+            }
+            let resources = crate::stats::summarize(&collection.samples, quota);
+            let missing = resources.samples == 0
+                || (label == "Target" && resources.peak_working_set_mi_b.is_none());
+            if missing && !allow_empty {
+                sampling_errors.push(format!(
+                    "{label} sampling: required measured resource observations are unavailable"
+                ));
+            }
+            Some(resources)
+        }
+        Err(error) => {
+            sampling_errors.push(format!("{label} sampling: {error}"));
+            None
+        }
+    };
+    let target_resources = resources(target_samples, "Target", Some(cpu_quota), target_failed);
+    let generator_resources = resources(generator_samples, "Generator", None, false);
+    let sampling_error = (!sampling_errors.is_empty())
+        .then(|| diagnostic(&anyhow::anyhow!(sampling_errors.join("; "))));
+    (target_resources, generator_resources, sampling_error)
 }
 /// Generator saturation share above which load generation itself may have limited the result.
 pub const GENERATOR_CPU_MAX: f64 = 0.8;
@@ -1275,5 +1315,63 @@ mod tests {
                 .unwrap();
         p.request_path = Some("/quote\"path".into());
         assert!(script(&p, p.request_path.as_deref().unwrap(), 3, false).contains("quote\\\"path"));
+    }
+    #[test]
+    fn finalize_sampling_preserves_early_target_exit_without_hiding_missing_evidence() {
+        let gen_sample = crate::stats::Sample {
+            read: "2026-11-22T00:00:01Z".into(),
+            working_set_bytes: Some(32 * 1024 * 1024),
+            cpu_total_ns: Some(1_000_000),
+            system_cpu_ns: Some(10_000_000),
+            online_cpus: Some(2),
+            periods: None,
+            throttled_periods: None,
+            throttled_ns: None,
+        };
+        let ok_gen = || {
+            Ok(crate::stats::Collection {
+                samples: vec![gen_sample.clone()],
+                error: None,
+            })
+        };
+        let empty_target = || {
+            Ok(crate::stats::Collection {
+                samples: vec![],
+                error: None,
+            })
+        };
+        // Limit-verified target dies with exit 137 (not OOM) before first stats tick:
+        // samples stay honestly 0/None, but no collection error masks TargetFailed.
+        let (target, _, err) =
+            finalize_sampling(empty_target(), ok_gen(), 1.0, true, Some(false), Some(137));
+        assert_eq!(err, None);
+        assert_eq!(target.as_ref().map(|r| r.samples), Some(0));
+        assert_eq!(target.as_ref().and_then(|r| r.peak_working_set_mi_b), None);
+
+        // Limit-verified OOM kill before first stats tick: no collection error masks Oom.
+        let (_, _, err) =
+            finalize_sampling(empty_target(), ok_gen(), 1.0, true, Some(true), Some(137));
+        assert_eq!(err, None);
+
+        // Surviving target with 0 samples MUST remain an error (missing evidence never passes).
+        let (_, _, err) =
+            finalize_sampling(empty_target(), ok_gen(), 1.0, true, Some(false), Some(0));
+        assert!(err.as_deref().is_some_and(|e| {
+            e.contains("Target sampling: required measured resource observations are unavailable")
+        }));
+
+        // Unverified limits with 0 samples MUST remain an error even on nonzero exit.
+        let (_, _, err) =
+            finalize_sampling(empty_target(), ok_gen(), 1.0, false, Some(false), Some(137));
+        assert!(err.is_some());
+
+        // An actual stats stream error MUST remain an error even on nonzero exit.
+        let stream_err = Ok(crate::stats::Collection {
+            samples: vec![],
+            error: Some("stream reset".into()),
+        });
+        let (_, _, err) =
+            finalize_sampling(stream_err, ok_gen(), 1.0, true, Some(false), Some(137));
+        assert!(err.as_deref().is_some_and(|e| e.contains("stream reset")));
     }
 }

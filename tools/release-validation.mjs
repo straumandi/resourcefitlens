@@ -92,6 +92,10 @@ try {
     const out = path.join(dir, 'experiment.json');
     const run = cli(['run', config, '--output', out, '--trust']);
     assert.equal(owned(), '', `${name}: nothing owned remains`);
+    assert.ok(
+      existsSync(out),
+      `${name}: CLI exited ${run.status} without writing ${out}. stderr: ${run.stderr}`,
+    );
     const bundle = JSON.parse(await readFile(out, 'utf8'));
     assert.ok(validateExperiment(bundle), JSON.stringify(validateExperiment.errors));
     // Offline: the saved bundle is compared again without Docker, and exported with defaults.
@@ -139,13 +143,13 @@ try {
     baseline: images.node[0],
     candidate: images.node[1],
     requestPath: '/work',
-    // About 43 ms of CPU per candidate request (measured): 13/s needs just over the 0.5 CPU
-    // quota and stays well inside one core at 2 CPUs. More overload also saturates the generator.
+    // 25 ms of process CPU per candidate request: 11/s needs 0.275 cores, which exceeds 0.25 CPU
+    // without saturating the generator and fits inside 1 CPU (also valid on a 2-CPU Linux host).
     budgets: [
-      { id: 'small', memoryMiB: 256, cpu: 0.5 },
-      { id: 'large', memoryMiB: 256, cpu: 2 },
+      { id: 'small', memoryMiB: 256, cpu: 0.25 },
+      { id: 'large', memoryMiB: 256, cpu: 1 },
     ],
-    requestsPerSecond: 13,
+    requestsPerSecond: 11,
   });
   assert.equal(cell(cpu, 0).outcome, 'regression', JSON.stringify(cpu.result));
   assert.equal(cell(cpu, 1).outcome, 'stable', JSON.stringify(cpu.result));

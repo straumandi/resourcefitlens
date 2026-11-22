@@ -58,7 +58,19 @@ async function experiment(name, plan, files = {}) {
     });
     assert.equal(owned(), '', `${name}: no owned resources remain. ${run.stderr}`);
     cleanupConfirmed = true;
-    const bundle = JSON.parse(await readFile(out, 'utf8'));
+    assert.ok(
+      [0, 1, 2].includes(run.status),
+      `${name}: unexpected CLI exit ${run.status}. ${run.stderr}`,
+    );
+    let rawBundle;
+    try {
+      rawBundle = await readFile(out, 'utf8');
+    } catch (error) {
+      assert.fail(
+        `${name}: CLI exited ${run.status} without writing ${out} (${error.code}). stderr: ${run.stderr}`,
+      );
+    }
+    const bundle = JSON.parse(rawBundle);
     assert.ok(validateExperiment(bundle), JSON.stringify(validateExperiment.errors));
     const compared = spawnSync(bin, ['compare', out, '--json'], { encoding: 'utf8' });
     const report = JSON.parse(compared.stdout);
@@ -120,41 +132,42 @@ test('real engine: controlled services produce the intended evidence and verdict
       'fixtures/validation',
     );
   try {
-    await t.test('CPU quota: the candidate regresses at 0.5 CPU and passes at 2 CPUs', async () => {
+    await t.test('CPU quota: the candidate regresses at 0.25 CPU and passes at 1 CPU', async () => {
       const r = await experiment('cpu-quota', {
         baseline: image('stable'),
         candidate: image('cpu'),
         requestPath: '/work',
         budgets: [
-          { id: 'cpu-half', memoryMiB: 256, cpu: 0.5 },
-          { id: 'cpu-two', memoryMiB: 256, cpu: 2 },
+          { id: 'cpu-quarter', memoryMiB: 256, cpu: 0.25 },
+          { id: 'cpu-one', memoryMiB: 256, cpu: 1 },
         ],
         warmupSeconds: 1,
         durationSeconds: 4,
-        requestsPerSecond: 36,
+        requestsPerSecond: 11,
       });
-      // At 40/s the overload also saturated the generator (correctly inconclusive); at 30/s
-      // the 0.5 CPU quota was not reached. 36/s exceeds it without dropping work on this host.
+      // Candidate burns 25 ms of process CPU per request: 11/s needs 0.275 cores, which
+      // triggers CFS quota throttling at 0.25 CPU without saturating the generator and fits
+      // inside a 1 CPU budget (so preflight passes on a minimum 2-CPU host as well).
       record(
         'cpu-quota',
         r,
-        'About 15 ms of CPU per candidate request at 36 requests/s needs just over 0.5 cores.',
+        '25 ms of process CPU per candidate request at 11 requests/s exceeds 0.25 CPU and fits within 1 CPU.',
       );
       assert.equal(
-        cell(r.report, 'cpu-half').outcome,
+        cell(r.report, 'cpu-quarter').outcome,
         'regression',
         JSON.stringify(evidence.at(-1)),
       );
       assert.deepEqual(
-        outcomes(cell(r.report, 'cpu-half').candidate),
+        outcomes(cell(r.report, 'cpu-quarter').candidate),
         Array(3).fill('threshold_failed'),
       );
-      assert.equal(cell(r.report, 'cpu-two').outcome, 'stable', JSON.stringify(evidence.at(-1)));
-      const half = r.bundle.trials.filter(
-        (x) => x.variant === 'candidate' && x.budgetId === 'cpu-half',
+      assert.equal(cell(r.report, 'cpu-one').outcome, 'stable', JSON.stringify(evidence.at(-1)));
+      const quarter = r.bundle.trials.filter(
+        (x) => x.variant === 'candidate' && x.budgetId === 'cpu-quarter',
       );
       assert.ok(
-        half.every((x) => x.targetResources.throttledPeriods > 0),
+        quarter.every((x) => x.targetResources.throttledPeriods > 0),
         'quota throttling observed',
       );
       assert.equal(r.exit, 1);

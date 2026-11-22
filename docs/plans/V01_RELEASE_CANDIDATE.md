@@ -36,10 +36,13 @@ No rule, tolerance, retry or snapshot was disabled to pass this work. Live UI
 checks must run after rebuilding production assets; a stale-bundle failure was
 preserved separately and is not the corrected source result.
 
-## Release campaign blocker
+## Release campaign calibration and verification (22 November 2026)
 
-The new real packaged-browser journey passed completion in light mode and cancellation in dark mode against local Docker/k6 (two tests). It is distinct from the regular protocol suite (18 passed).
+On 15 November 2026 the two-language CLI campaign failed at `node-cpu-regression` on macOS arm64 (p95 1.1–62.3 ms vs 150 ms SLO because fixed `Math.sin` iteration counts were host-speed dependent), and the first native Linux `linux-release` CI run failed on two controlled scenarios (`cpu-two` exceeded `cpus - 1` on a 2-CPU `ubuntu-24.04` runner and reported bare `ENOENT`; `exit-codes` died before the first ~1 s `docker stats` tick and converted an observed exit-137 target failure into a target-sampling error).
 
-The broader two-language CLI campaign **failed** at `node-cpu-regression`: all three candidate trials passed at both 0.5 and 2 CPUs; observed p95 range was 1.1–62.3 ms against a 150 ms SLO. The expected small-budget regression was not reproduced. Unchanged Node/Python pairs passed before that assertion. Later Python regression/custom-workload/recovery scenarios were not reached. Failed evidence and recovery ledgers were retained outside the repository. No expectation, threshold or retry policy was changed. Fresh native Linux results and a documented host/fixture calibration decision are still needed for #11/#17. This PR advances verification, not a claim that those issues are complete.
+Resolved on this branch without weakening any SLO, assertion, or retry policy:
 
-Final ordinary browser result: 18 passed. Budget markup includes an explicit text separator between its memory/CPU spans, so its accessible label preserves the exact visible text. The inferred label and whitespace failures remain in local logs; no rules were disabled.
+- `fixtures/http/server.mjs` and `fixtures/validation/server.mjs` burn 25 ms of process CPU time (`process.cpuUsage()`) per candidate request, and the CPU-quota scenarios compare `0.25 CPU` vs `1 CPU` at 11 req/s (same 4x ratio, fits `cpu <= cpus - 1` on 2-CPU Linux runners and macOS). Both validation scripts now surface `run.status` and `run.stderr` if `experiment.json` is not written.
+- `runner::finalize_sampling` distinguishes an empty stats stream on a limit-verified target that exited abnormally (`OOMKilled=true` or `exitCode != 0`) from stream errors or surviving targets without observations (which remain `Invalid`), with unit tests for all cases.
+- Fresh macOS arm64 results (Docker Desktop 29.9.2, cgroup 2, 14 CPUs, Node 22.21.0, Rust 1.99.1): `pnpm check` passed; `pnpm test:validation` passed 8/8 scenarios; `LENS_RELEASE_CLEAN=1 pnpm package` + `pnpm smoke:package` passed 6/6; `pnpm validate:release` passed 8/8 scenarios (`node-cpu-regression` up to 554.4 ms at 0.25 CPU, stable at 1 CPU; `python-memory-regression` OOM at 128 MiB, stable at 512 MiB); `pnpm check:ui` passed 18/18; `CI=1 pnpm test:packaged-ui` passed 7/7; `CI=1 pnpm test:release-browser` passed 2/2.
+- Fresh native Linux CI (`check`, `security`, `engine`, `quality-gate`, and `linux-release`) runs on the pushed PR head. Controlled measurement hosts and owner publication steps remain open; the runner stays experimental.
