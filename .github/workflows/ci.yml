@@ -121,7 +121,9 @@ jobs:
   engine:
     needs: check
     if: needs.check.outputs.engine == 'true'
-    runs-on: sengi-basic-4-ubuntu-2404
+    # Keep real Docker/cgroup engine trials on GitHub-hosted ubuntu-24.04: Sengi's microVM
+    # Docker environment failed target container readiness during the pilot run.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
