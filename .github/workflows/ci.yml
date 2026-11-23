@@ -1,15 +1,16 @@
 name: Engineering quality
 on:
+  # Every change is checked on its pull request; a merge doesn't re-run CI on
+  # main. main only runs when a cache key changes, so pull requests keep
+  # restoring warm Rust, pnpm and Playwright caches (PR caches are only visible
+  # to their own PR).
   push:
     branches: [main]
-    paths-ignore:
-      - 'docs/**'
-      - 'README.md'
-      - 'CONTRIBUTING.md'
-      - 'SECURITY.md'
-      - 'SUPPORT.md'
-      - 'CODE_OF_CONDUCT.md'
-      - 'LICENSE'
+    paths:
+      - 'Cargo.lock'
+      - 'pnpm-lock.yaml'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/ci.yml'
   pull_request:
 permissions:
   contents: read
@@ -18,7 +19,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
-    runs-on: sengi-basic-4-ubuntu-2404
+    runs-on: sengi-basic-2-ubuntu-2404
     timeout-minutes: 30
     outputs:
       engine: ${{ steps.risk.outputs.engine }}
