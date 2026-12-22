@@ -4,7 +4,7 @@
 
 <p align="center"><a href="#get-started">Get started</a> · <a href="docs/STATUS.md">What works</a> · <a href="docs/RUNNER.md">Experimental runner</a> · <a href="docs/IMPLEMENTATION_PLAN.md">Full roadmap</a></p>
 
-> **Packaged preview; no published release yet.** Comparing evidence, exporting reports and the inspector work without Docker. The Docker/k6 runner detects real memory and CPU-limit regressions on macOS arm64 and Linux x64, and is labelled **experimental** because its own measurement overhead has not been quantified yet. [What is proven, and what is not](#experimental-dockerk6-runner). The bundled sample is illustrative.
+> **Version 0.1.0.** [Download](https://github.com/straumandi/resourcefitlens/releases/tag/v0.1.0) a self-contained archive for macOS on Apple Silicon or Linux x64. Comparing evidence, exporting reports and the inspector work without Docker. The Docker/k6 runner detects real memory and CPU-limit regressions on macOS arm64 and Linux x64, and is labelled **experimental** because its own measurement overhead has not been quantified yet. [What is proven, and what is not](#experimental-dockerk6-runner). The bundled sample is illustrative.
 
 ## One release question
 
@@ -22,23 +22,31 @@ Missing metrics, zero requests, unknown resource enforcement, or an unhealthy/un
 
 ## Get started
 
-### From a verified preview archive
+### From a release archive
 
-There is no public download to install as of 25 October 2026. Obtain all matching files from a reviewed CI artifact (repository access required), or build them with `pnpm package && pnpm smoke:package`. Do not use an invented release URL.
-
-Archives for **macOS on Apple Silicon** and **Linux x64** contain the binary, the browser UI and the examples, and need nothing else installed. Verify the checksum before extracting:
+Archives for **macOS on Apple Silicon** and **Linux x64** contain the binary, the browser UI and the examples, and need nothing else installed. Download, verify and extract:
 
 ```sh
-shasum -a 256 -c resourcefitlens-0.1.0-aarch64-apple-darwin.SHA256SUMS
-tar -xzf resourcefitlens-0.1.0-aarch64-apple-darwin.tar.gz
-./resourcefitlens-0.1.0-aarch64-apple-darwin/bin/resourcefitlens demo
+# macOS on Apple Silicon. On Linux x64 use resourcefitlens-0.1.0-x86_64-unknown-linux-gnu and sha256sum -c.
+name=resourcefitlens-0.1.0-aarch64-apple-darwin
+curl -fLO "https://github.com/straumandi/resourcefitlens/releases/download/v0.1.0/$name.{tar.gz,cdx.json,SHA256SUMS}"
+shasum -a 256 -c "$name.SHA256SUMS"
+tar -xzf "$name.tar.gz"
+cd "$name"
 ```
 
-After closing the demo session with Ctrl+C, use the archive's own examples from
-inside the extracted directory (no source tools or Docker needed):
+Open the illustrative demo in your browser:
 
 ```sh
-cd resourcefitlens-0.1.0-aarch64-apple-darwin
+bin/resourcefitlens demo
+```
+
+The archives are not signed or notarized by Apple. If you download with a browser instead of `curl`, macOS blocks the program with "Not Opened". After the checksum passes, run `xattr -d com.apple.quarantine resourcefitlens-0.1.0-aarch64-apple-darwin.tar.gz` and extract again.
+
+After closing the demo session with Ctrl+C, try the archive's own examples (no source
+tools or Docker needed):
+
+```sh
 ./bin/resourcefitlens --version
 ./bin/resourcefitlens compare share/resourcefitlens/examples/illustrative.json --json > comparison.json
 ./bin/resourcefitlens plan share/resourcefitlens/examples/resourcefitlens.plan.json
@@ -47,8 +55,7 @@ cd resourcefitlens-0.1.0-aarch64-apple-darwin
 
 Both compare examples return **1** because the illustrative input includes regressions;
 that expected status is not an installation failure. Plan returns 0 without Docker.
-Export refuses an existing file (exit 2); choose a fresh path. On Linux substitute
-the x86_64-unknown-linux-gnu archive and use sha256sum -c for verification.
+Export refuses an existing file (exit 2); choose a fresh path.
 
 Uninstall by deleting the extracted directory. See [releasing](docs/RELEASING.md) for the layout, inventory and verification details.
 
@@ -173,7 +180,7 @@ The server binds to `127.0.0.1`, requires a per-session bearer credential, valid
 
 ## Development
 
-Use the pinned toolchain and `pnpm install --frozen-lockfile`, then `pnpm check`, `pnpm check:ui` and `pnpm check:security`. See [contributor onboarding](CONTRIBUTING.md), [compatibility and troubleshooting](docs/COMPATIBILITY.md), [support](SUPPORT.md) and [security reporting status](SECURITY.md).
+Use the pinned toolchain and `pnpm install --frozen-lockfile`, then `pnpm check`, `pnpm check:ui` and `pnpm check:security`. See [contributor onboarding](CONTRIBUTING.md), [compatibility and troubleshooting](docs/COMPATIBILITY.md), [support](SUPPORT.md) and [security reporting](SECURITY.md).
 
 ```sh
 cargo fmt --all --check

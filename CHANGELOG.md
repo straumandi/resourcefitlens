@@ -4,6 +4,10 @@ All notable changes to ResourceFitLens are recorded here. Versions follow [Seman
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-22
+
+First public release. Summary: [release notes](docs/release-notes/v0.1.0.md).
+
 - The runner launches as **experimental**: README, runner docs and draft release notes now state what is proven on macOS arm64 and Linux x64 and why the label stays. Linux x64 real-engine evidence is recorded in docs/RELEASE_VALIDATION.md.
 - Packaged release validation (`pnpm validate:release`) on real Node and Python services with recorded macOS evidence; terminal `compare` output now lists OOM-killed and failed-exit trials; export overwrite refusals name the file. See docs/RELEASE_VALIDATION.md.
 - **Outcome semantics:** a trial whose target was OOM-killed or exited unsuccessfully is now `oom` / `target_failed` even when the load generator was unhealthy. Real-engine validation showed a crashing target leaves the generator with dropped work, which previously hid the crash as `inconclusive`. Generator health still gates every measurement-based outcome.

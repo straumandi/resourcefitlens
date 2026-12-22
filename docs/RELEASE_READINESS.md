@@ -12,6 +12,8 @@ Based on main `41337b3`; the PR records the final tested head and fresh CI. Laun
 - **22 November 2026 update:** merged `main` (`a10a65d`), calibrated the Node CPU-quota fixtures with `process.cpuUsage()` and `0.25` vs `1 CPU` budgets (compatible with 2-CPU Linux runners and macOS without relaxing SLOs), and fixed early-exit target-sampling classification in `runner.rs` with unit tests. All local macOS arm64 checks (`pnpm check`, `pnpm test:validation` 8/8, `pnpm validate:release` 8/8, `pnpm check:ui` 18/18, `pnpm test:packaged-ui` 7/7, `pnpm test:release-browser` 2/2) passed; native Linux `linux-release` CI runs on PR #71. Controlled measurement-host claims and owner publication steps remain open, and the runner remains experimental.
 - **21 December 2026 update:** the native Linux x64 `linux-release` job passed on `c518c1c` ([run 45037795880](https://github.com/straumandi/resourcefitlens/actions/runs/45037795880)): controlled corpus, packaged two-language campaign and packaged browser with real Docker and k6. Advisories published after 22 November then made `main` fail its own `security` gate; the [security update](plans/DEPENDENCY_REVIEW_20261221.md) must merge before the release. Earlier results describe the older dependency set, so the PR's fresh CI is the evidence for the updated one. Controlled measurement-host claims remain open and the runner remains experimental.
 - **22 December 2026 owner decision:** v0.1 launches with the runner labelled experimental. The remaining work in #11 (controlled hosts), #13 (in-browser plan authoring) and #17 no longer blocks v0.1 and stays open as follow-up. The README and [release notes draft](release-notes/v0.1.0.md) say what is proven and why the label stays. This does not approve merging, tagging, publishing or changing visibility.
+- **22 December 2026 owner decisions:** keep the existing repository and its full history, and leave the institutional author e-mail in old commits. This replaces the 3 November decision to rewrite authorship; no history is rewritten. Pinned Gitleaks 8.30.1 over mirror clones with every ref, including pull request refs, found no leaks in 188 commits on 22 December with `main` at `70ffa49`. Repeat it after this PR merges, right before the visibility change.
+- **0.1.0 release PR:** the documents and site in the tagged commit describe the published release. They are accurate once the repository is public, private vulnerability reporting is enabled and the draft release is published, so do those together, in the order below. The PR does not tag, publish or change visibility.
 
 ## Earlier preparation record
 
@@ -102,8 +104,7 @@ Each step needs Andi's explicit go-ahead. Stop at the first failure.
 1. **Finish the open launch issues** listed above, or record an explicit scope decision.
 2. **Prerequisites (owner decisions of 3 November 2026):** security route: GitHub
    private vulnerability reporting, enabled and verified in step 7; author e-mail:
-   rewrite authorship to `straumandi@gmail.com` before the visibility change, after every
-   open PR merges and with a force push only Andi starts (new commits already use it);
+   kept as is, no rewrite (22 December 2026);
    site: GitHub Pages, published only after the repository is public (step 9).
 3. **History scan** with `gitleaks git --redact`; rotate anything real.
 4. **Release PR** per [releasing](RELEASING.md#release-procedure-owner): version,

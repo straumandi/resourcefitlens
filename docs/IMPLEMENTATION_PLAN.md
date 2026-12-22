@@ -1,6 +1,6 @@
 # ResourceFitLens implementation plan
 
-Status: the initial evidence-comparison source preview is implemented; the Docker/k6 runner is experimental and awaits real-engine validation. See [STATUS.md](STATUS.md) for current scope and [RELEASE_CHECK_RECORD.md](RELEASE_CHECK_RECORD.md) for dated evidence. This is the target roadmap, not installed capability. This document preserves the broader target; unimplemented commands and endpoints remain proposed.
+Status: version 0.1.0 is implemented; the Docker/k6 runner is experimental ([what is validated](RELEASE_VALIDATION.md)). See [STATUS.md](STATUS.md) for current scope and [RELEASE_CHECK_RECORD.md](RELEASE_CHECK_RECORD.md) for dated evidence. This is the target roadmap, not installed capability. This document preserves the broader target; unimplemented commands and endpoints remain proposed.
 
 ## 1. Product contract
 
@@ -282,7 +282,7 @@ A useful first release runs reproducible declared experiments, handles lifecycle
 
 Revisit with the owner after the first paired trial: containerized versus native generator; initial policy defaults; supporting-service scope; operating-system priorities; CI integration; whether history warrants SQLite; and whether advanced regression statistics improve decisions enough to justify complexity.
 
-Keep the repository private during incubation. Completing a milestone does not authorize a visibility change. Cluster optimization, automatic production sizing, GPU workloads, cloud-cost estimates, and remote hosted orchestration remain later product decisions.
+Cluster optimization, automatic production sizing, GPU workloads, cloud-cost estimates, and remote hosted orchestration remain later product decisions.
 
 ## 13. Primary references
 

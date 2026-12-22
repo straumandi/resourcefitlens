@@ -1,6 +1,6 @@
 # Implementation status
 
-This is a main-based packaged preview, not a published release. Date and exact
+This describes version 0.1.0. Date and exact
 check evidence live in [the release record](RELEASE_CHECK_RECORD.md); that record
 must be refreshed for each final release commit rather than copying old test counts.
 
@@ -51,8 +51,8 @@ must be refreshed for each final release commit rather than copying old test cou
 - Self-contained macOS arm64/Linux x64 archive tooling, inventories/checksums,
   extracted-install smoke, manual draft-release workflow and manual-only Pages.
 - [Compatibility/troubleshooting](COMPATIBILITY.md), contributor/support/conduct
-  guidance and non-sensitive bug/feature forms. Private security intake is blocked
-  until the owner verifies a route; see [SECURITY.md](../SECURITY.md).
+  guidance and non-sensitive bug/feature forms. Vulnerabilities are
+  reported privately; see [SECURITY.md](../SECURITY.md).
 
 ## Evidence limits and pending work
 
@@ -67,11 +67,9 @@ measurement hosts, crash recovery and daemon restarts on Linux, in-browser plan 
 stateful-target resets and supporting services, and rootless or remote engines. It does not
 recommend production capacity or establish statistical significance.
 
-## Release gates
+## Distribution
 
-No release, npm/crates package or Pages publication was performed by this task.
-The repository remains private. Before public launch, verify both final platform
-artifacts, private security intake, complete real-engine evidence and distribution
-license/notice requirements, then obtain the owner's separate publication decision.
+There is no npm package or crate. Tagging, publishing, Pages and visibility are owner steps;
+see [release readiness](RELEASE_READINESS.md#owner-operated-sequence).
 The [implementation plan](IMPLEMENTATION_PLAN.md) is the broader roadmap; commands
 and endpoints there may be proposals. Use README/--help for current commands.

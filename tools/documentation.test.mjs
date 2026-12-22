@@ -50,9 +50,11 @@ test('issue forms are parseable YAML with required privacy and reproduction fiel
 });
 test('checked-in workflow and packaged preview documentation preserve release boundaries', () => {
   const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
-  assert.match(read('README.md'), /no published release yet/i);
-  assert.match(read('SECURITY.md'), /not yet verified/);
-  assert.match(read('SECURITY.md'), /HTTP 404/);
+  assert.match(read('README.md'), /releases\/download\/v0\.1\.0/);
+  assert.match(read('SECURITY.md'), /Report a vulnerability/);
+  assert.match(read('SECURITY.md'), /security\/advisories\/new/);
+  // macOS blocks unsigned browser downloads; the install steps must say how to proceed.
+  assert.match(read('README.md'), /xattr -d com\.apple\.quarantine/);
   assert.match(read('docs/RELEASE_CHECK_RECORD.md'), /Not performed/);
   assert.match(read('LICENSE'), /Copyright \(c\) 2026 Andreas Armanious/);
   assert.match(read('docs/THIRD_PARTY_NOTICES.md'), /0e55a8ef2db1913cb35f81ae09ffdb58b5422319/);
