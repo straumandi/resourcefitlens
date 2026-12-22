@@ -45,12 +45,31 @@ but the dying target left the generator with dropped work. That confirmed, in a 
 language, the outcome-precedence fix from #11 (terminal target state before generator health),
 which this validation includes.
 
+## Recorded on Linux x64, Docker Engine 28.0.4 (Ubuntu 24.04, cgroup 2, 2 CPUs)
+
+Recorded 21 December 2026 by the [`Release candidate validation` run](https://github.com/straumandi/resourcefitlens/actions/runs/50910067317) of PR #71 on a
+shared CI runner. Evidence: [evidence/release-validation-linux.json](evidence/release-validation-linux.json)
+and [evidence/validation-engine-linux.json](evidence/validation-engine-linux.json). The
+"shared developer host" note inside the second file is fixed text written by the test tool.
+
+| Scenario                           | Result with the packaged binary                                            |
+| ---------------------------------- | -------------------------------------------------------------------------- |
+| Node unchanged pair                | `stable`, p95 0.6–0.7 ms                                                   |
+| Python unchanged pair              | `stable`, p95 0.7–0.8 ms                                                   |
+| Node CPU regression, 11 req/s      | `regression` at 0.25 CPU (p95 up to 571.8 ms); `stable` at 1 CPU           |
+| Python memory regression, 20 req/s | `regression` at 128 MiB (every candidate trial `oom`); `stable` at 512 MiB |
+| User k6 script (`orders.js`)       | `stable`, p95 0.7–0.9 ms                                                   |
+| Image not present locally          | Refused, exit 2                                                            |
+| Ctrl+C while measuring             | Evidence saved as `cancelled`, ledger removed after cleanup                |
+| Run through `session --allow-runs` | Completed through every phase, evidence fetched                            |
+
+The same run passed all eight controlled scenarios and both packaged browser journeys
+(complete a run; reload and cancel another) with real Docker and k6.
+
 ## Not established
 
-- **Linux x64.** No Linux engine was available to this run. Repeat the commands above on a
-  Linux host with Docker Engine and attach the evidence before release.
-- **Controlled measurement hosts.** This was a shared developer machine. The ranges above are
-  observed noise on it, not benchmark quality, overhead guarantees or thresholds for other hosts.
+- **Controlled measurement hosts.** These were a shared developer machine and a shared CI runner. The
+  ranges above are observed noise on them, not benchmark quality, overhead guarantees or thresholds for other hosts.
 - **Rootless, remote and other architectures** stay unsupported (preflight refuses them); see
   [compatibility](COMPATIBILITY.md).
 
@@ -98,8 +117,8 @@ continue to use protocol doubles; they are not relabelled as engine evidence.
 
 A successful shared CI campaign establishes behavior on that recorded host, not
 controlled-host noise, measurement overhead or universal sizing thresholds.
-Keep the runner experimental and #11/#17 open until their full matrix and
-controlled-host acceptance evidence exists. A future workflow definition being
+Keep the runner experimental until controlled-host acceptance evidence exists; the
+owner accepted launching v0.1 with that label on 22 December 2026. A future workflow definition being
 present is not a passed run; link the actual candidate run and artifacts.
 
 ### 15 November 2026 local result
