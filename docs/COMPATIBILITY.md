@@ -1,8 +1,9 @@
 # Compatibility and troubleshooting
 
-This is the supported **preview surface**, not a production benchmark certification.
-No GitHub release is published as of 25 October 2026. Use a checksum-verified
-archive from a reviewed CI run or build one with the pinned checkout toolchain.
+This is the supported surface of version 0.1.0, not a production benchmark
+certification. Use a checksum-verified archive from the
+[release](https://github.com/straumandi/resourcefitlens/releases/tag/v0.1.0), or build one
+with the pinned checkout toolchain.
 
 | Surface                | Established scope                                                                                 | Boundary                                                                                                                  |
 | ---------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -23,6 +24,7 @@ runs establish and what they do not.
 | Symptom                                | Next step                                                                                                                                                       |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Archive checksum fails                 | Stop before extraction/execution; obtain the complete archive and its matching checksums from the same reviewed run                                             |
+| macOS says "Not Opened"                | The archives are not signed or notarized. Verify the checksum, run `xattr -d com.apple.quarantine` on the archive and extract again, or download with `curl`    |
 | Binary will not start on Linux         | Check x64/glibc 2.39+ and archive target; other libc/architectures are not supported                                                                            |
 | Browser assets missing                 | Keep bin/ and share/ together; reinstall/extract the full archive. In source use pnpm build:web. APP_ASSETS must point at a trusted share directory or checkout |
 | Local session is unauthorized          | Open the fresh link printed by that process; keep its fragment/sessionStorage credential private. A report contains no session credential                       |

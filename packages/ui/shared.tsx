@@ -227,8 +227,8 @@ export function Import<T>({
           </p>
           <pre role="region" aria-label="Commands" tabIndex={0}>
             {cache
-              ? 'cargo run -- compare before.json after.json --open'
-              : 'cargo run -- compare experiment.json --open'}
+              ? 'bin/rebuildlens compare before.json after.json --open'
+              : 'bin/resourcefitlens compare experiment.json --open'}
           </pre>
           <p>The bundled example remains available below.</p>
         </>

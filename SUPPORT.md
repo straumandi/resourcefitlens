@@ -1,10 +1,9 @@
 # Support
 
-ResourceFitLens is an independently maintained preview with no paid support,
+ResourceFitLens is an independently maintained project with no paid support,
 service-level agreement or guaranteed response time. Use [bug reports](https://github.com/straumandi/resourcefitlens/issues/new?template=bug_report.yml)
 for reproducible non-sensitive defects and [feature requests](https://github.com/straumandi/resourcefitlens/issues/new?template=feature_request.yml)
-for a concrete investigation that is currently unsupported. Repository access is
-required while it is private. Check existing issues and [compatibility](docs/COMPATIBILITY.md) first.
+for a concrete investigation that is currently unsupported. Check existing issues and [compatibility](docs/COMPATIBILITY.md) first.
 
 Security concerns follow [SECURITY.md](SECURITY.md), not a public issue. Include a
 version/commit, platform, command, expected/actual result and synthetic input.

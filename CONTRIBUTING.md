@@ -1,6 +1,6 @@
 # Contributing to ResourceFitLens
 
-Start with the source setup in the README. Keep the repository private during incubation. Do not enable Pages publication or add telemetry without the owner's decision.
+Start with the source setup in the README. Do not enable Pages publication or add telemetry without the owner's decision.
 
 Prefer fixtures with known ground truth and evidence-linked explanations. Never submit private source, credentials, or unreviewed build/benchmark reports. Preserve unknown and incomplete data; do not make missing evidence pass.
 

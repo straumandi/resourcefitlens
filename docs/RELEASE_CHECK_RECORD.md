@@ -1,5 +1,31 @@
 # Release/support check record
 
+## 0.1.0 release candidate (22 December 2026)
+
+Checked at `6893cc5`, the release PR's main commit; only this record was added afterwards. The
+tagged commit's own evidence is its _Release archives (manual)_ run. This record does not
+approve publication.
+
+| Item                        | Result                                                                                              |
+| --------------------------- | --------------------------------------------------------------------------------------------------- |
+| Environment                 | macOS arm64, Rust 1.99.1, Node 22.21.0, pnpm 11.25.0                                                |
+| `pnpm check`                | passed                                                                                              |
+| `pnpm check:ui`             | passed, 18 journeys                                                                                 |
+| `pnpm test:visual`          | baselines updated; only the two site images changed, both reviewed                                  |
+| Clean package and smoke     | passed, 6 checks, `sourceDirty: false`, 127 inventory components                                    |
+| `pnpm test:packaged-ui`     | passed, 7 journeys                                                                                  |
+| `pnpm audit`                | passed at level high                                                                                |
+| Secret scan of full history | passed, Gitleaks 8.30.1, 188 commits on all refs before this PR                                     |
+| `pnpm check:security`       | not run locally; see the PR's `security` job                                                        |
+| Linux x64                   | not run locally; see the PR's CI                                                                    |
+| macOS Gatekeeper            | browser-downloaded archives are blocked until the documented `xattr` step; `curl` downloads are not |
+| Private security reporting  | **not verified**; possible only after the repository is public                                      |
+| Publication                 | **Not performed**                                                                                   |
+
+Known limitations: archives are not signed or notarized. The Docker/k6 runner is experimental. Real-engine runs were not repeated for this documentation and site change; see [release validation](RELEASE_VALIDATION.md).
+
+## Earlier record (October 2026)
+
 Date: 25 October 2026. Base: origin/main at 16eeb0c. Issue #15 documentation PR;
 this is a check record, not approval to release, publish Pages or change visibility.
 

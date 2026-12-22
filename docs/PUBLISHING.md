@@ -1,6 +1,6 @@
 # Project site publication
 
-The repository remains private until the owner chooses otherwise. The matching site is implemented at `apps/site`; build with `pnpm build:site`. Output is `apps/site/dist`, with default base `/resourcefitlens/`. Set `PAGES_BASE` for other hosts.
+The matching site is implemented at `apps/site`; build with `pnpm build:site`. Output is `apps/site/dist`, with default base `/resourcefitlens/`. Set `PAGES_BASE` for other hosts.
 
 The Pages workflow is `workflow_dispatch` only, with `publish_site` defaulting to false. Neither ordinary pushes nor this implementation PR publish the site. Review the built site and account/organization Pages capabilities before enabling publication. A private repository does not itself guarantee a private Pages site; plan and organization settings affect availability and access.
 

@@ -165,7 +165,10 @@ test('project site uses only bundled illustrative data and states the release bo
   // No visitor upload, hosted experiment or local session: one origin and no API calls.
   expect(requests.filter((url) => new URL(url).origin !== 'http://127.0.0.1:5174')).toEqual([]);
   expect(requests.filter((url) => new URL(url).pathname.includes('/api/'))).toEqual([]);
-  await expect(page.getByText('No release is published yet.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Download 0.1.0' })).toHaveAttribute(
+    'href',
+    /\/releases\/tag\/v0\.1\.0$/,
+  );
   await expect(page.getByRole('region', { name: 'Setup commands' })).toContainText(
     'pnpm install --frozen-lockfile',
   );
