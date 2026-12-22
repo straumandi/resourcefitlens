@@ -8,7 +8,7 @@ const preview = (name: string) =>
   process.env.PREVIEW_DIR ? path.join(process.env.PREVIEW_DIR, name) : test.info().outputPath(name);
 async function audit(page: import('@playwright/test').Page) {
   const a = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
     .analyze();
   expect(a.violations).toEqual([]);
   await page.evaluate(() => {
@@ -31,9 +31,7 @@ test('matrix workflow, trial evidence, themes, export, and mobile', async ({ pag
   await page.getByRole('button', { name: 'Switch to light theme' }).click();
   await audit(page);
   await page.screenshot({ path: preview('app-light.png'), fullPage: true });
-  await page
-    .getByRole('button', { name: 'Inspect 512 MiB / 1 CPU: Both pass', exact: true })
-    .click();
+  await page.getByRole('button', { name: /512 MiB.*1 CPU.*Both pass/ }).click();
   await expect(
     page.getByRole('heading', { name: 'Both versions pass this tested budget.' }),
   ).toBeVisible();
@@ -104,7 +102,7 @@ test('live Rust session imports evidence and preserves inconclusive state @live'
     await expect(notice).toContainText('0 trials were recorded of 36 planned');
     await expect(notice).toContainText('resourcefitlens cleanup --ledger');
     const audit = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
       .analyze();
     expect(audit.violations).toEqual([]);
   } finally {

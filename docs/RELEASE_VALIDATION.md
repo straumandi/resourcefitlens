@@ -19,7 +19,7 @@ pnpm validate:release --out docs/evidence/release-validation-macos.json
 
 | Service                                                           | Candidate change                                   | Base image                                                  |
 | ----------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------- |
-| Node HTTP (`fixtures/http`)                                       | About 43 ms of extra CPU per request               | `node:24-alpine`                                            |
+| Node HTTP (`fixtures/http`)                                       | 25 ms of process CPU per request                   | `node:24-alpine`                                            |
 | Python orders (`fixtures/services/python`, standard library only) | Retains 2 MiB per request in a never-evicted cache | `python:3.13-alpine` (`sha256:bf12ecc0…0741` when recorded) |
 
 ## Recorded on macOS arm64, Docker Desktop 29.8.2 (cgroup 2, 14 CPUs)
@@ -79,3 +79,64 @@ Findings and resolution:
 | Event `sequence` numbers skip                                                                | Documented: they are run revisions, which also count non-event changes                                                            |
 | Plans with one repetition validate without a warning                                         | Not changed: the policy decides how many valid trials it needs; one-trial plans are allowed for quick checks                      |
 | Old protocol-double processes from test runs were still running on the machine               | Fixed separately: straumandi/resourcefitlens#54                                                                                   |
+
+## Fresh Linux and packaged-browser campaign
+
+The `Release candidate validation` workflow runs on a native Ubuntu x64 runner for PRs
+changing this campaign or its packaging boundary and can be run manually for
+future candidates. It builds and smoke-tests the archive, provisions the declared
+Node/Python fixtures and pinned k6 image, runs the controlled failure corpus and
+two-language campaign, then exercises the **packaged browser with real Docker**.
+Artifacts retain the scenarios/bundles and browser screenshots/traces.
+
+`pnpm test:release-browser` is opt-in: use an idle supported local engine and the
+provisioned `resourcefitlens-fixture:baseline`/k6 images after `pnpm package`.
+It requires keyboard consent, follows actual measured progress, completes a run,
+reloads/cancels another, inspects conservative evidence, checks both themes/axe
+and mobile layouts, and verifies cleanup. Existing ordinary `@live` browser tests
+continue to use protocol doubles; they are not relabelled as engine evidence.
+
+A successful shared CI campaign establishes behavior on that recorded host, not
+controlled-host noise, measurement overhead or universal sizing thresholds.
+Keep the runner experimental and #11/#17 open until their full matrix and
+controlled-host acceptance evidence exists. A future workflow definition being
+present is not a passed run; link the actual candidate run and artifacts.
+
+### 15 November 2026 local result
+
+Packaged browser completion/cancellation against real Docker/k6 passed (2 tests).
+The two-language CLI campaign failed its small-budget Node CPU regression
+expectation: all trials passed, p95 1.1–62.3 ms versus a 150 ms SLO. Node and
+Python unchanged pairs passed; subsequent scenarios were not reached. This was
+a host-sensitive fixture calibration defect (fixed loop iterations varied across
+hosts) combined with the 2-CPU budget exceeding `cpus - 1` on a 2-CPU Linux runner.
+
+### 22 November 2026 calibration and local result
+
+- **Host-independent CPU fixture and 2-CPU host compatibility:** `fixtures/http/server.mjs`
+  and `fixtures/validation/server.mjs` now measure 25 ms of process CPU time
+  (`process.cpuUsage()`) per candidate request instead of a host-dependent iteration
+  count, and both `tests/validation.test.mjs` and `tools/release-validation.mjs`
+  compare `0.25 CPU` against `1 CPU` at 11 req/s (preserving the 4x ratio and all
+  SLOs while fitting `cpu <= cpus - 1` on a 2-CPU Ubuntu runner as well as macOS).
+- **Early-exit target sampling:** when a limit-verified target dies during measurement
+  (`OOMKilled=true` or nonzero exit) before the ~1 s Docker stats stream emits a sample
+  and no stream error occurred, `targetResources` stays honestly unavailable
+  (`samples: 0`, `peakWorkingSetMiB: null`) instead of masking the observed terminal
+  target failure as a collection error. Surviving targets without samples and any
+  stats stream error remain `Invalid`.
+- **macOS arm64 (Docker Desktop 29.9.2, cgroup 2, 14 CPUs):**
+  - `pnpm test:validation`: all 8 controlled scenarios passed (`cpu-quota` regression at
+    0.25 CPU with p95 470–705 ms and 38–47 throttled periods, stable at 1 CPU;
+    `memory-limit`; `exit-codes` both-fail with `oomKilled=false`; `readiness`;
+    `saturation`; `zero-traffic`; `collection-failure`; `unchanged-pair`).
+  - `pnpm validate:release`: all 8 scenarios passed on the packaged binary (`node-unchanged`
+    p95 0.5–0.8 ms, `python-unchanged` p95 0.5–0.9 ms, `node-cpu-regression` regression
+    at 0.25 CPU up to 554.4 ms and stable at 1 CPU, `python-memory-regression` OOM at
+    128 MiB and stable at 512 MiB, `python-user-workload`, `missing-image`,
+    `cancel-and-recover`, `session-api-run`).
+  - `CI=1 pnpm test:release-browser`: both packaged real-engine browser journeys passed
+    (light completion, dark reload/cancellation).
+- Native Linux x64 CI (`Release candidate validation`) runs on the PR head; controlled
+  measurement hosts and owner acceptance remain separate gates and the runner stays
+  experimental.

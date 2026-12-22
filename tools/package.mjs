@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { releaseBuildEnv } from './release-helpers.mjs';
+import { releaseBuildEnv, sourceProvenance } from './release-helpers.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const product = {
@@ -149,7 +149,15 @@ function inventory(version, target, npm) {
         version,
         purl: purl('cargo', product.name, version),
       },
-      properties: [{ name: 'target', value: target }],
+      properties: [
+        { name: 'target', value: target },
+        ...Object.entries(
+          sourceProvenance(root, { requireClean: process.env.LENS_RELEASE_CLEAN === '1' }),
+        ).map(([key, value]) => ({
+          name: `source${key[0].toUpperCase()}${key.slice(1)}`,
+          value: String(value),
+        })),
+      ],
     },
     components: [...rustComponents(target), ...npm.map((p) => ({ ...p, eco: 'npm' }))]
       .sort(

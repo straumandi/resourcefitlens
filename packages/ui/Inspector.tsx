@@ -359,12 +359,12 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                     >
                       <th scope="row">
                         <button
+                          aria-label={`${c.budget.memoryMiB} MiB ${c.budget.cpu} CPU: ${labels[c.outcome]}`}
                           onClick={() => {
                             setSelected(c.budget.id);
                             setRepetition(1);
                           }}
                           aria-pressed={cell?.budget.id === c.budget.id}
-                          aria-label={`Inspect ${c.budget.memoryMiB} MiB / ${c.budget.cpu} CPU: ${labels[c.outcome]}`}
                         >
                           <span>
                             <MemoryStick size={16} />
@@ -372,7 +372,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                               {c.budget.memoryMiB}
                               <small> MiB</small>
                             </strong>
-                          </span>
+                          </span>{' '}
                           <span>
                             {c.budget.cpu} CPU
                             <ChevronRight size={14} />

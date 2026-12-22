@@ -27,6 +27,7 @@ const outFile = process.argv.includes('--out')
 const LABEL = 'dev.resourcefitlens.run';
 // Command failures are unavailable evidence, never an empty resource inventory.
 import { docker } from './validation-docker.mjs';
+import { verifyPackageChecksums, verifyEmbeddedInventory } from './release-helpers.mjs';
 const owned = () =>
   docker('ps', '-a', '--filter', `label=${LABEL}`, '--format', '{{.Names}}') +
   docker('network', 'ls', '--filter', `label=${LABEL}`, '--format', '{{.Name}}');
@@ -39,6 +40,7 @@ for (const image of Object.values(images).flat())
 const packages = path.join(root, 'target/package');
 const archive = (await readdir(packages)).find((f) => f.endsWith('.tar.gz'));
 assert.ok(archive, 'Run pnpm package first');
+const inventory = verifyPackageChecksums(path.join(packages, archive));
 
 const work = await mkdtemp(path.join(tmpdir(), 'resourcefitlens release '));
 const evidence = { scenarios: [] };
@@ -52,6 +54,12 @@ function privacy(text, what) {
 try {
   assert.equal(spawnSync('tar', ['-xzf', path.join(packages, archive), '-C', work]).status, 0);
   const install = path.join(work, archive.replace(/\.tar\.gz$/, ''));
+  verifyEmbeddedInventory(
+    install,
+    inventory,
+    'resourcefitlens',
+    JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).version,
+  );
   const bin = path.join(install, 'bin/resourcefitlens');
   const cli = (args, opts = {}) =>
     spawnSync(bin, args, { encoding: 'utf8', timeout: 900_000, cwd: work, ...opts });
@@ -84,6 +92,10 @@ try {
     const out = path.join(dir, 'experiment.json');
     const run = cli(['run', config, '--output', out, '--trust']);
     assert.equal(owned(), '', `${name}: nothing owned remains`);
+    assert.ok(
+      existsSync(out),
+      `${name}: CLI exited ${run.status} without writing ${out}. stderr: ${run.stderr}`,
+    );
     const bundle = JSON.parse(await readFile(out, 'utf8'));
     assert.ok(validateExperiment(bundle), JSON.stringify(validateExperiment.errors));
     // Offline: the saved bundle is compared again without Docker, and exported with defaults.
@@ -131,13 +143,13 @@ try {
     baseline: images.node[0],
     candidate: images.node[1],
     requestPath: '/work',
-    // About 43 ms of CPU per candidate request (measured): 13/s needs just over the 0.5 CPU
-    // quota and stays well inside one core at 2 CPUs. More overload also saturates the generator.
+    // 25 ms of process CPU per candidate request: 11/s needs 0.275 cores, which exceeds 0.25 CPU
+    // without saturating the generator and fits inside 1 CPU (also valid on a 2-CPU Linux host).
     budgets: [
-      { id: 'small', memoryMiB: 256, cpu: 0.5 },
-      { id: 'large', memoryMiB: 256, cpu: 2 },
+      { id: 'small', memoryMiB: 256, cpu: 0.25 },
+      { id: 'large', memoryMiB: 256, cpu: 1 },
     ],
-    requestsPerSecond: 13,
+    requestsPerSecond: 11,
   });
   assert.equal(cell(cpu, 0).outcome, 'regression', JSON.stringify(cpu.result));
   assert.equal(cell(cpu, 1).outcome, 'stable', JSON.stringify(cpu.result));

@@ -9,6 +9,18 @@ const spin = (rounds) => {
   for (let i = 0; i < rounds; i++) value = Math.sin(i) + value * 0.0001;
   return value;
 };
+// Measure process CPU time rather than a fixed loop count so CPU-quota enforcement behaves
+// reproducibly across Apple Silicon arm64 and x86_64 CI hosts.
+const burnCpuMs = (ms) => {
+  const targetUs = ms * 1000;
+  const start = process.cpuUsage();
+  let value = 0;
+  while (true) {
+    for (let i = 0; i < 5000; i++) value = Math.sin(i) + value * 0.0001;
+    const used = process.cpuUsage(start);
+    if (used.user + used.system >= targetUs) return value;
+  }
+};
 http
   .createServer((req, res) => {
     if (req.url === '/health') {
@@ -28,6 +40,6 @@ http
     };
     // Waits without using CPU, so a high request rate needs more concurrent generator VUs.
     if (mode === 'slow') setTimeout(() => reply(0), 1500);
-    else reply(spin(mode === 'cpu' ? 1_500_000 : 10_000));
+    else reply(mode === 'cpu' ? burnCpuMs(25) : spin(10_000));
   })
   .listen(3000, '0.0.0.0');
