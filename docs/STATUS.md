@@ -32,7 +32,7 @@ must be refreshed for each final release commit rather than copying old test cou
 - Controlled real-engine validation (#11, `pnpm test:validation`): CPU-quota and
   memory-limit regressions, OOMKilled versus exit 137 and crashes, readiness failure,
   generator saturation, zero traffic, collection failure and a stable pair, observed on
-  Docker Desktop arm64. See [runner](RUNNER.md#controlled-real-engine-validation-11).
+  Docker Desktop arm64 and Linux x64. See [runner](RUNNER.md#controlled-real-engine-validation-11).
 - Browser-startable experiments API (#12): `session --plan … --output-dir … --allow-runs`
   offers CLI-validated plans by ID, starts one only with consent for its digest,
   reports phase/trial progress without invented ETA, cancels through the runner's
@@ -56,20 +56,16 @@ must be refreshed for each final release commit rather than copying old test cou
 
 ## Evidence limits and pending work
 
-Main's successful Linux CI smoke and the limited Docker Desktop arm64
-preflight/identity smoke are limited real-engine evidence. Protocol-double checks
-validate calls/ownership, not performance or enforcement; illustrative values are
-not measurements. Sampled peak working set and CPU/throttling are stats-stream
-samples, not exact application peaks or proof of enforcement.
+The runner's limits and regression detection are proven with real Docker and k6 on macOS
+arm64 and Linux x64, in Node and Python services: see
+[release validation](RELEASE_VALIDATION.md). Protocol-double checks validate calls and
+ownership only, and illustrative values are not measurements. Sampled peak working set and
+CPU/throttling are stats-stream samples, not exact application peaks.
 
-Full host/generator utilization, stateful-target
-reset/support services, in-browser plan authoring, controlled-host noise and Linux runs of the
-[controlled validation](RUNNER.md#controlled-real-engine-validation-11),
-an automated daemon-restart drill, Linux real-engine recovery runs and a complete
-launch-platform matrix remain
-release work. Rootless/Desktop variants and other versions require real evidence.
-A configured quota is not proof of measurement-time enforcement. The runner stays
-experimental and does not recommend production capacity or statistical significance.
+The runner stays experimental in v0.1. Still open: overhead and noise on controlled
+measurement hosts, crash recovery and daemon restarts on Linux, in-browser plan authoring,
+stateful-target resets and supporting services, and rootless or remote engines. It does not
+recommend production capacity or establish statistical significance.
 
 ## Release gates
 

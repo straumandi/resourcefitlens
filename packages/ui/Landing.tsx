@@ -331,7 +331,7 @@ export function Landing({ children }: { children: ReactNode }) {
               ],
               [
                 'Can I run my own comparison?',
-                'The CLI analyzes versioned experiment bundles. An opt-in Docker/k6 HTTP runner is implemented and remains experimental. Real-engine enforcement, measurement quality, cancellation and recovery require their own validation; the source roadmap records the remaining release gates.',
+                'Yes. The opt-in Docker/k6 runner compares two local images of an HTTP service. With real Docker on macOS arm64 and Linux x64, it caught an out-of-memory regression and a CPU-limit regression. It is labelled experimental because its own measurement overhead is not quantified yet: trust OOM kills and clear threshold failures, not small latency differences.',
               ],
               [
                 'Does a passing cell mean a safe production limit?',

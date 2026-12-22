@@ -4,7 +4,7 @@
 
 <p align="center"><a href="#get-started">Get started</a> · <a href="docs/STATUS.md">What works</a> · <a href="docs/RUNNER.md">Experimental runner</a> · <a href="docs/IMPLEMENTATION_PLAN.md">Full roadmap</a></p>
 
-> **Packaged preview; no published release yet.** Self-contained macOS arm64 and Linux x64 archives can be built from this checkout or obtained from a reviewed CI run by a collaborator. Analysis/exports/inspector work without Docker; the opt-in Docker/k6 runner remains experimental, and only a limited Docker Desktop arm64 preflight/identity smoke is recorded. The sample is illustrative. [Current checks and release gates](docs/RELEASE_CHECK_RECORD.md) distinguish main from unverified capabilities. Publication and visibility remain owner decisions.
+> **Packaged preview; no published release yet.** Comparing evidence, exporting reports and the inspector work without Docker. The Docker/k6 runner detects real memory and CPU-limit regressions on macOS arm64 and Linux x64, and is labelled **experimental** because its own measurement overhead has not been quantified yet. [What is proven, and what is not](#experimental-dockerk6-runner). The bundled sample is illustrative.
 
 ## One release question
 
@@ -99,6 +99,26 @@ A resource-budget table leads to per-version repetitions, measured fields, valid
 
 ## Experimental Docker/k6 runner
 
+**What works today.** Tested with real Docker and k6 on macOS arm64 (Docker Desktop) and Linux x64 (Docker Engine), using the packaged binary:
+
+| A candidate that…                     | Under the small budget                            | Under the larger budget |
+| ------------------------------------- | ------------------------------------------------- | ----------------------- |
+| keeps 2 MiB per request (Python)      | 128 MiB: every trial OOM-killed, **regression**   | 512 MiB: stable         |
+| burns 25 ms of CPU per request (Node) | 0.25 CPU: throttled, p95 over SLO, **regression** | 1 CPU: stable           |
+| is identical to the baseline          | not run                                           | stable                  |
+
+The same runs cover custom k6 scripts, cancellation with cleanup, and starting, following and cancelling a run from the browser. Each trial records sampled memory, CPU use and throttling. Failed readiness, an overloaded load generator and missing traffic come out as inconclusive, never as a pass.
+
+**Why it is still experimental:**
+
+- **Timing precision is not established.** The runner's own overhead and noise have not been measured on dedicated benchmark hosts. Trust an OOM kill or a clear threshold failure; do not read meaning into small latency differences, and do not make it your only release gate.
+- **The scope is narrow.** One HTTP service per trial, on a local Docker engine. No databases or other supporting services, no remote or rootless engines.
+- **Plans are files.** The browser reviews and runs a plan; it cannot create one yet.
+
+The label covers the runner only, not the comparison engine, exports or inspector. Full evidence: [release validation](docs/RELEASE_VALIDATION.md) and [runner](docs/RUNNER.md).
+
+### How a run works
+
 The opt-in runner accepts two **already local** images and either a bounded built-in HTTP workload or your own k6 script under an explicit [workload contract](docs/WORKLOADS.md) (k6 built-in imports only, target injected as `__ENV.TARGET`, runner-owned rate/duration/summary, measured-only counters; preview its SHA-256 and risks with `plan`). It resolves images to immutable IDs, alternates baseline/candidate order, creates a labeled private network, enforces/inspects target limits, checks readiness, runs separate warmup and measured invocations, captures k6 summaries and final target state, and cleans only resources whose names and ownership labels match its ledger.
 
 ```sh
@@ -125,13 +145,13 @@ Ctrl+C or SIGTERM cancels a run: the in-flight target's final state is recorded,
 
 See [RUNNER.md](docs/RUNNER.md) for the fixture build commands, exact limitations, cancellation, and evidence policy. No global prune, privileged mode, host mounts, production endpoint, or automatic image pull is used. Docker socket access remains powerful; target images execute code.
 
-A limited real Docker Desktop arm64 smoke and [preflight/identity evidence](docs/DOCKER_PREFLIGHT.md) are recorded, but there is no complete controlled launch-platform validation matrix. Protocol-double tests additionally validate unsupported capabilities, pinned endpoints/IDs, replacement-daemon refusal, partial failures, cancellation, crash recovery, tampered ledgers, and plan side-effect boundaries. `pnpm test:engine` repeats the cancellation and crash cases on a real engine with before/after inventories ([last recording](docs/evidence/recovery-engine.json)). They **do not prove enforcement, workload accuracy, OOM capture, or performance validity**. Real-engine M0 validation remains a release gate.
+Recovery after a killed process is tested on a real engine on macOS arm64 only ([last recording](docs/evidence/recovery-engine.json), repeat with `pnpm test:engine`). Refusal of unsupported engines, replaced daemons and tampered ledgers is tested with a Docker protocol double.
 
 ## Evidence boundaries
 
 Reports apply to the stated workload, host, images, and tested limits. They do not recommend production capacity or establish statistical significance. Imported bundles contain producer assertions about past enforcement and generator health; the analyzer cannot independently verify those assertions.
 
-The initial runner does not collect peak memory, CPU throttling, host interference, or full generator utilization. It uses request completion and dropped-work signals as a limited generator health screen. Supporting services, resets, user-supplied k6 scripts and advanced statistics remain future work. An OOM before readiness is a setup failure in this runner, not a completed load trial.
+Peak memory, CPU use and throttling are samples from Docker's stats stream, not exact application peaks ([details](docs/RESOURCE_EVIDENCE.md)). Interference from other work on the host is not measured. Supporting services, state resets between trials and advanced statistics are not implemented. An OOM before readiness is a setup failure in this runner, not a completed load trial.
 
 ## Architecture
 

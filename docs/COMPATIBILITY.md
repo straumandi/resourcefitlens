@@ -11,13 +11,12 @@ archive from a reviewed CI run or build one with the pinned checkout toolchain.
 | Analysis prerequisites | Extracted binary/UI/examples only                                                                 | No Node, Rust, pnpm or Docker needed                                                                                      |
 | Contributor toolchain  | Rust 1.99.1, pnpm 11.25.0, Node >=22.16; actual check versions in release record                  | Lockfiles are authoritative; use frozen installs                                                                          |
 | Experimental workload  | built-in HTTP GET or one user k6 script ([contract](WORKLOADS.md)), one isolated target, k6 1.0.0 | No script bundles/remote imports/data files, support services, stateful-target resets, full host or generator utilization |
-| Docker                 | locally available images; inspected configured memory/CPU and final target state                  | Protocol doubles do not prove enforcement; rootless/Desktop/Linux variants need their real gates                          |
-| Browser                | pinned Playwright 1.64.1 Chromium/axe journeys, both themes/mobile/keyboard                       | Browser runs inspect evidence; they cannot schedule experiments                                                           |
+| Docker                 | locally available images; inspected configured memory/CPU and final target state                  | Tested on Docker Desktop (macOS arm64) and Docker Engine (Linux x64); rootless and remote engines are refused             |
+| Browser                | pinned Playwright 1.64.1 Chromium/axe journeys, both themes/mobile/keyboard                       | With `session --allow-runs` the browser can start and cancel a reviewed plan; it cannot create one                        |
 
-The pending context/identity/capability PR (#34) has a limited Docker Desktop arm64
-smoke and a stricter k6 digest contract. It is **not part of this main-based docs
-branch**. Likewise #16 outcome work remains separate. Read the exact checked-out
-runner documentation; do not assume an open PR is already installed.
+The runner is experimental. It is tested with real Docker Desktop on macOS arm64 and
+Docker Engine on Linux x64; [release validation](RELEASE_VALIDATION.md) lists what those
+runs establish and what they do not.
 
 ## Symptoms and next steps
 

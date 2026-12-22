@@ -1,6 +1,8 @@
 # Experimental Docker/k6 adapter
 
-This is an opt-in prototype behind `resourcefitlens run ... --trust`. **Full release validation is outstanding.** Main has a limited Linux CI smoke and a limited Docker Desktop arm64 preflight/identity smoke recorded in [DOCKER_PREFLIGHT.md](DOCKER_PREFLIGHT.md); the complete controlled release matrix remains outstanding. The automated protocol double checks orchestration behavior, not real enforcement or benchmark quality. Do not use this preview as a production release gate without validating it on your host.
+The runner is opt-in, behind `resourcefitlens run ... --trust`. It enforces the declared limits and detects memory and CPU-quota regressions with real Docker and k6 on macOS arm64 and Linux x64; see [controlled validation](#controlled-real-engine-validation-11) and [packaged release validation](RELEASE_VALIDATION.md).
+
+It is **experimental** because its overhead and noise have not been measured on dedicated benchmark hosts, its scope is one HTTP target on a local engine, and plans are written as files. Rely on OOM kills and clear threshold failures, not on small latency differences, and do not use it as your only release gate.
 
 ## Supported preview path
 
@@ -89,10 +91,12 @@ A target OOM before readiness is a setup failure, not a completed measured trial
 
 Two findings changed the product. Node as a container's PID 1 ignores a self-sent SIGKILL (the kernel protects a namespace's init), so the fixture runs the server under a shell. And a crashing target left the generator with dropped work, which read as `inconclusive` because generator health was checked first; the target's terminal state now comes first ([outcome semantics](OUTCOMES.md)).
 
-Limits of this evidence: one shared macOS host, not a controlled measurement host, so latencies show that limits act, not benchmark quality or thresholds for other machines. Linux engines, rootless setups and daemon restarts are not covered. Malformed or missing k6 summaries are covered by the protocol double (`tests/integration.test.mjs`), not here. The suite is opt-in and not part of CI.
+The same eight scenarios pass on Linux x64 ([evidence/validation-engine-linux.json](evidence/validation-engine-linux.json), [CI run](https://github.com/straumandi/resourcefitlens/actions/runs/50910067317); Ubuntu 24.04, Engine 28.0.4, cgroup 2, 2 CPUs), with the current fixture: 25 ms of CPU per request at 11/s, `regression` at 0.25 CPU and `stable` at 1 CPU.
+
+Limits of this evidence: shared hosts (a developer Mac and a CI runner), not controlled measurement hosts, so latencies show that limits act, not benchmark quality or thresholds for other machines. Rootless setups and daemon restarts are not covered. Malformed or missing k6 summaries are covered by the protocol double (`tests/integration.test.mjs`), not here. Locally the suite is opt-in; in CI it runs in the `Release candidate validation` workflow, not on every PR.
 
 ## Release gates
 
-Validate actual CPU/memory enforcement, Docker Desktop/rootless behavior, warmup separation, OOM/manual-kill distinction, concurrent-host noise, saturation, cancellation, daemon loss, and recovery on controlled Linux runners. Do not promote the runner from experimental until those observations reproduce the intended fixture behavior. Reset contracts for stateful targets, supporting services, stronger resource ledgers, and portable packaging remain later milestones.
+Enforcement, OOM versus manual kill, saturation and cancellation are reproduced on Docker Desktop and Linux. Before the experimental label can go, the runner still needs measured overhead and concurrent-host noise on controlled hosts, and recovery and daemon-loss runs on Linux. Reset contracts for stateful targets, supporting services, stronger resource ledgers, and portable packaging remain later milestones.
 
 Resource sampling during the measured phase, its units and validity rules are described in [RESOURCE_EVIDENCE.md](RESOURCE_EVIDENCE.md).

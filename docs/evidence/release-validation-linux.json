@@ -1,0 +1,182 @@
+{
+  "scenarios": [
+    {
+      "scenario": "node-unchanged",
+      "runExit": 0,
+      "verdict": "pass",
+      "cells": [
+        {
+          "budget": "512 MiB / 1 CPU",
+          "outcome": "stable",
+          "baseline": ["pass", "pass", "pass"],
+          "candidate": ["pass", "pass", "pass"]
+        }
+      ],
+      "p95MsRange": [0.6, 0.7],
+      "workload": {
+        "kind": "builtin",
+        "name": "GET /work",
+        "sha256": null,
+        "bytes": null,
+        "generator": "sha256:5f4ce38d0f255612e349585cc23fb25f94be405fdcc547ff284227ab6b4b8a14",
+        "k6Version": "1.0.0",
+        "iterationsPerSecond": 20,
+        "measuredSeconds": 5,
+        "warmupSeconds": 1,
+        "phases": "Readiness uses a built-in single-request probe. Warmup and measurement are separate k6 runs against the same target; only the measured run's scenario-tagged counters are recorded, so setup()/teardown() traffic and warmup are excluded."
+      }
+    },
+    {
+      "scenario": "python-unchanged",
+      "runExit": 0,
+      "verdict": "pass",
+      "cells": [
+        {
+          "budget": "512 MiB / 1 CPU",
+          "outcome": "stable",
+          "baseline": ["pass", "pass", "pass"],
+          "candidate": ["pass", "pass", "pass"]
+        }
+      ],
+      "p95MsRange": [0.7, 0.8],
+      "workload": {
+        "kind": "builtin",
+        "name": "GET /orders",
+        "sha256": null,
+        "bytes": null,
+        "generator": "sha256:5f4ce38d0f255612e349585cc23fb25f94be405fdcc547ff284227ab6b4b8a14",
+        "k6Version": "1.0.0",
+        "iterationsPerSecond": 20,
+        "measuredSeconds": 5,
+        "warmupSeconds": 1,
+        "phases": "Readiness uses a built-in single-request probe. Warmup and measurement are separate k6 runs against the same target; only the measured run's scenario-tagged counters are recorded, so setup()/teardown() traffic and warmup are excluded."
+      }
+    },
+    {
+      "scenario": "node-cpu-regression",
+      "runExit": 1,
+      "verdict": "regression",
+      "cells": [
+        {
+          "budget": "256 MiB / 0.25 CPU",
+          "outcome": "regression",
+          "baseline": ["pass", "pass", "pass"],
+          "candidate": ["threshold_failed", "threshold_failed", "threshold_failed"]
+        },
+        {
+          "budget": "256 MiB / 1 CPU",
+          "outcome": "stable",
+          "baseline": ["pass", "pass", "pass"],
+          "candidate": ["pass", "pass", "pass"]
+        }
+      ],
+      "p95MsRange": [0.6, 571.8],
+      "workload": {
+        "kind": "builtin",
+        "name": "GET /work",
+        "sha256": null,
+        "bytes": null,
+        "generator": "sha256:5f4ce38d0f255612e349585cc23fb25f94be405fdcc547ff284227ab6b4b8a14",
+        "k6Version": "1.0.0",
+        "iterationsPerSecond": 11,
+        "measuredSeconds": 5,
+        "warmupSeconds": 1,
+        "phases": "Readiness uses a built-in single-request probe. Warmup and measurement are separate k6 runs against the same target; only the measured run's scenario-tagged counters are recorded, so setup()/teardown() traffic and warmup are excluded."
+      }
+    },
+    {
+      "scenario": "python-memory-regression",
+      "runExit": 1,
+      "verdict": "regression",
+      "cells": [
+        {
+          "budget": "128 MiB / 1 CPU",
+          "outcome": "regression",
+          "baseline": ["pass", "pass", "pass"],
+          "candidate": ["oom", "oom", "oom"]
+        },
+        {
+          "budget": "512 MiB / 1 CPU",
+          "outcome": "stable",
+          "baseline": ["pass", "pass", "pass"],
+          "candidate": ["pass", "pass", "pass"]
+        }
+      ],
+      "p95MsRange": [0.6, 1.9],
+      "workload": {
+        "kind": "builtin",
+        "name": "GET /orders",
+        "sha256": null,
+        "bytes": null,
+        "generator": "sha256:5f4ce38d0f255612e349585cc23fb25f94be405fdcc547ff284227ab6b4b8a14",
+        "k6Version": "1.0.0",
+        "iterationsPerSecond": 20,
+        "measuredSeconds": 5,
+        "warmupSeconds": 1,
+        "phases": "Readiness uses a built-in single-request probe. Warmup and measurement are separate k6 runs against the same target; only the measured run's scenario-tagged counters are recorded, so setup()/teardown() traffic and warmup are excluded."
+      }
+    },
+    {
+      "scenario": "python-user-workload",
+      "runExit": 0,
+      "verdict": "pass",
+      "cells": [
+        {
+          "budget": "512 MiB / 1 CPU",
+          "outcome": "stable",
+          "baseline": ["pass", "pass", "pass"],
+          "candidate": ["pass", "pass", "pass"]
+        }
+      ],
+      "p95MsRange": [0.7, 0.9],
+      "workload": {
+        "kind": "script",
+        "name": "orders.js",
+        "sha256": "a4b6092fb45d73ce396da3c2080b182cfc2b62c187785719178ad4a77ddf0464",
+        "bytes": 467,
+        "generator": "sha256:5f4ce38d0f255612e349585cc23fb25f94be405fdcc547ff284227ab6b4b8a14",
+        "k6Version": "1.0.0",
+        "iterationsPerSecond": 10,
+        "measuredSeconds": 5,
+        "warmupSeconds": 1,
+        "phases": "Readiness uses a built-in single-request probe. Warmup and measurement are separate k6 runs against the same target; only the measured run's scenario-tagged counters are recorded, so setup()/teardown() traffic and warmup are excluded."
+      }
+    },
+    {
+      "scenario": "missing-image",
+      "runExit": 2,
+      "error": "Local image resourcefitlens-absent:baseline unavailable; provision it explicitly before running (no automatic pull): Docker command failed (exit 1): Error response from daemon: No such image: resourcefitlens-absent:baseline"
+    },
+    {
+      "scenario": "cancel-and-recover",
+      "runExit": 2,
+      "completion": "cancelled",
+      "ledgerKept": false,
+      "cleanupAfterCancelExit": 2
+    },
+    {
+      "scenario": "session-api-run",
+      "phase": "complete",
+      "phases": ["preparing", "readiness", "measuring", "collecting", "cleanup", "complete"],
+      "verdict": "pass"
+    }
+  ],
+  "archive": "resourcefitlens-0.1.0-x86_64-unknown-linux-gnu.tar.gz",
+  "version": "resourcefitlens 0.1.0",
+  "engine": {
+    "version": "28.0.4",
+    "os": "Ubuntu 24.04.5 LTS",
+    "arch": "x86_64",
+    "cgroup": "2",
+    "cpus": 2,
+    "memoryBytes": 8317906944
+  },
+  "images": {
+    "resourcefitlens-fixture:baseline": "sha256:b2b9b3a48020b7205d741af265ff72962ac74d337faaf9a2c68b4abedf7dc012",
+    "resourcefitlens-fixture:candidate": "sha256:4f6be4d0bf9b357a90e431d1e9af50c4b34e6ce53f8a044a58e9ff8361141cc1",
+    "resourcefitlens-python:baseline": "sha256:1bd0a797479ce97be56ec4a61bedc7b8b80830cb892b482c568629fbd8a36c16",
+    "resourcefitlens-python:candidate": "sha256:e9f4bf1ae68aad1a6178c82c8ddd60b965c0aba20196db7a513ab7bdcade5930"
+  },
+  "recordedAt": "2026-12-21T22:18:18.809Z",
+  "note": "Shared developer machine, not a controlled measurement host. p95 ranges are observed noise on this host only."
+}
