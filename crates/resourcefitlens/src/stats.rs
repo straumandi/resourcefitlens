@@ -222,9 +222,8 @@ fn spawn(endpoint: &Option<String>) -> Result<Child> {
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
-        .kill_on_drop(true)
-        .spawn()
-        .context("Docker CLI unavailable for stats")
+        .kill_on_drop(true);
+    crate::process::spawn(&mut command).context("Docker CLI unavailable for stats")
 }
 
 /// Samples are preserved even if collection failed; only an owner-stopped stream
