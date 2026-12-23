@@ -17,6 +17,8 @@ resourcefitlens --version
 
 If it is missing, tell the user and point to the install steps: https://github.com/straumandi/resourcefitlens#get-started. Verify the published checksum before you run a download. There is no npm package or crate; do not install one with a similar name.
 
+If your client offers the ResourceFitLens MCP server, use its `check_plan` tool in step 2 and `compare_releases` in step 4. Running the plan stays a shell command.
+
 ## 2. Write a plan
 
 ```json
@@ -70,6 +72,12 @@ Trials run one after another. `plan` prints the number of trials and seconds; al
 ```sh
 resourcefitlens compare experiment.json --json > report.json
 jq '{verdict, warnings, cells: [.cells[] | {budget, outcome, title, baseline: .baseline.outcome, candidate: .candidate.outcome, reason: .candidate.reason}]}' report.json
+```
+
+Versions after 0.1.0 print a short answer directly. `--budget 128-1` adds the trials of one budget. In 0.1.0 these are unknown options.
+
+```sh
+resourcefitlens compare experiment.json --brief
 ```
 
 | Exit code | `verdict.outcome`                                                               |

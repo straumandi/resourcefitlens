@@ -92,9 +92,18 @@ Evidence bundles record `plannedRepetitions` and `completion` (`complete`, `canc
 
 ## Use with AI agents
 
-Coding agents can run ResourceFitLens themselves. The commands take no interactive input, `--json` prints a versioned report on stdout and diagnostics go to stderr. `resourcefitlens schema` prints its JSON Schema, and the exit code is the verdict.
+**As MCP tools** (in versions after 0.1.0). `resourcefitlens mcp` lets an agent check a plan while it writes one and read the evidence of a finished run. It never contacts Docker and cannot run a plan. Register it from the project folder:
 
-[`skills/resourcefitlens/SKILL.md`](https://github.com/straumandi/resourcefitlens/blob/main/skills/resourcefitlens/SKILL.md) tells an agent which command to run, how to read the result and what it must not conclude. Copy the folder into your agent's skills directory (for Claude Code, `.claude/skills/`), or use the third-party [`skills`](https://github.com/vercel-labs/skills) installer, which also supports Codex, Cursor and others:
+```sh
+claude mcp add resourcefitlens -- resourcefitlens mcp      # Claude Code
+codex mcp add resourcefitlens -- resourcefitlens mcp       # Codex
+```
+
+Other clients and the exact limits are in [the MCP guide](docs/MCP.md).
+
+**As commands.** The commands take no interactive input. `compare --brief` prints a short JSON answer, `--json` the full versioned report, and diagnostics go to stderr. `resourcefitlens schema` prints the JSON Schemas, and the exit code is the verdict.
+
+**As a skill.** [`skills/resourcefitlens/SKILL.md`](https://github.com/straumandi/resourcefitlens/blob/main/skills/resourcefitlens/SKILL.md) tells an agent which command to run, how to read the result and what it must not conclude. Copy the folder into your agent's skills directory (for Claude Code, `.claude/skills/`), or use the third-party [`skills`](https://github.com/vercel-labs/skills) installer, which also supports Codex, Cursor and others:
 
 ```sh
 npx skills add straumandi/resourcefitlens

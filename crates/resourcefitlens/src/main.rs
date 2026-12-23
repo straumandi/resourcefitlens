@@ -1,5 +1,7 @@
 mod api;
 mod assets;
+mod brief;
+mod mcp;
 mod model;
 mod preflight;
 mod privacy;
@@ -31,6 +33,13 @@ enum Commands {
         /// Print the report as JSON on stdout (schema: `resourcefitlens schema`)
         #[arg(long)]
         json: bool,
+        /// Print a short JSON answer without single trials (schema: `resourcefitlens schema
+        /// --contract brief`)
+        #[arg(long, conflicts_with_all = ["json", "open"])]
+        brief: bool,
+        /// With --brief, show only this budget, together with its trials
+        #[arg(long, requires = "brief", value_name = "ID")]
+        budget: Option<String>,
         /// Then serve the report in the local inspector
         #[arg(long)]
         open: bool,
@@ -96,11 +105,20 @@ enum Commands {
         #[arg(long)]
         ledger: PathBuf,
     },
+    /// Serve read-only tools to a coding agent over MCP (stdin and stdout)
+    #[command(
+        after_help = "Example:\n  claude mcp add resourcefitlens -- resourcefitlens mcp\n  codex mcp add resourcefitlens -- resourcefitlens mcp\n\nThe tools check plans and compare saved evidence inside the project folder. They never contact Docker and cannot run a plan."
+    )]
+    Mcp {
+        /// Project folder. Files outside it are never read
+        #[arg(long, default_value = ".")]
+        root: PathBuf,
+    },
     /// Emit a JSON Schema for frontend and tooling contracts
     Schema {
         /// `report` is the portable report format; `api` covers local API payloads;
-        /// `plan` is the input of `plan`, `run` and `session`
-        #[arg(long, default_value = "report", value_parser = ["report", "api", "plan"])]
+        /// `plan` is the input of `plan`, `run` and `session`; `brief` is `compare --brief`
+        #[arg(long, default_value = "report", value_parser = ["report", "api", "plan", "brief"])]
         contract: String,
     },
 }
@@ -122,10 +140,20 @@ async fn run(cli: Cli) -> Result<u8> {
         Commands::Schema { contract } => {
             let schema = match contract.as_str() {
                 "api" => schemars::schema_for!(api::ApiContract),
+                "brief" => {
+                    let mut schema = schemars::schema_for!(brief::Brief).to_value();
+                    brief::standard_formats(&mut schema);
+                    println!("{}", serde_json::to_string_pretty(&schema)?);
+                    return Ok(0);
+                }
                 "plan" => schemars::schema_for!(runner::Plan),
                 _ => schemars::schema_for!(model::Report),
             };
             println!("{}", serde_json::to_string_pretty(&schema)?);
+            Ok(0)
+        }
+        Commands::Mcp { root } => {
+            mcp::serve(&root).await?;
             Ok(0)
         }
         Commands::Demo { no_browser, port } => {
@@ -149,6 +177,8 @@ async fn run(cli: Cli) -> Result<u8> {
         Commands::Compare {
             input,
             json,
+            brief: short,
+            budget,
             open,
             output,
             html,
@@ -156,6 +186,10 @@ async fn run(cli: Cli) -> Result<u8> {
             port,
         } => {
             let report = model::analyze(read(&input)?)?;
+            // Before anything is saved: an unknown budget must not leave a report behind.
+            let short = short
+                .then(|| brief::brief(&report, budget.as_deref()))
+                .transpose()?;
             if let Some(path) = output {
                 let shown = safe(&path.display().to_string());
                 write_report(&report, &path, html).map_err(|e| {
@@ -172,7 +206,9 @@ async fn run(cli: Cli) -> Result<u8> {
                 // stdout stays free for the comparison or its JSON.
                 eprintln!("  Report saved to {shown}");
             }
-            if json {
+            if let Some(short) = short {
+                println!("{}", serde_json::to_string_pretty(&short)?)
+            } else if json {
                 println!("{}", serde_json::to_string_pretty(&report)?)
             } else {
                 render(&report);

@@ -17,6 +17,7 @@ import {
   verifyEmbeddedInventory,
   auditPackagePaths,
 } from './release-helpers.mjs';
+import { connect } from '../tests/support/mcp.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const name = 'resourcefitlens';
@@ -142,6 +143,15 @@ try {
   assert.equal(run.status, 2);
   assert.match(run.stderr, /Docker CLI unavailable/);
   step('compare (JSON and HTML export), plan validation, and an actionable missing-Docker run');
+
+  const agent = connect(bin, ['--root', examples], { cwd, env });
+  await agent.initialize();
+  const checked = await agent.call('check_plan', { path: 'resourcefitlens.plan.json' });
+  assert.equal(checked.structuredContent?.trials, 6, JSON.stringify(checked));
+  const read = await agent.call('compare_releases', { path: 'illustrative.json' });
+  assert.equal(read.structuredContent?.verdict, 'regression', JSON.stringify(read));
+  assert.equal((await agent.close()).code, 0);
+  step('MCP server answers an agent without Docker or Node on PATH');
 
   await new Promise((resolve, reject) => {
     const child = spawn(bin, ['demo', '--no-browser'], {

@@ -13,7 +13,7 @@
     "test:e2e": "playwright test",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
-    "test:integration": "node --test --test-concurrency=1 tests/integration.test.mjs tests/trust.test.mjs tests/outcomes.test.mjs tests/recovery.test.mjs tests/workloads.test.mjs tests/runs.test.mjs",
+    "test:integration": "node --test --test-concurrency=1 tests/integration.test.mjs tests/trust.test.mjs tests/outcomes.test.mjs tests/recovery.test.mjs tests/workloads.test.mjs tests/runs.test.mjs tests/mcp.test.mjs",
     "test:engine": "node --test tests/engine.test.mjs",
     "test:validation": "node --test tests/validation.test.mjs",
     "test:contracts": "node --test tests/contracts.test.mjs",
