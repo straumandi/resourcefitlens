@@ -90,6 +90,18 @@ CLI exit codes: **0** no newly observed regression under the policy, **1** at le
 
 Evidence bundles record `plannedRepetitions` and `completion` (`complete`, `cancelled` or `failed`), so a partial run cannot pass. See [outcome semantics](docs/OUTCOMES.md) for the full decision tables and [CI usage](docs/CI.md) for a minimal workflow.
 
+## Use with AI agents
+
+Coding agents can run ResourceFitLens themselves. The commands take no interactive input, `--json` prints a versioned report on stdout and diagnostics go to stderr. `resourcefitlens schema` prints its JSON Schema, and the exit code is the verdict.
+
+[`skills/resourcefitlens/SKILL.md`](https://github.com/straumandi/resourcefitlens/blob/main/skills/resourcefitlens/SKILL.md) tells an agent which command to run, how to read the result and what it must not conclude. Copy the folder into your agent's skills directory (for Claude Code, `.claude/skills/`), or use the third-party [`skills`](https://github.com/vercel-labs/skills) installer, which also supports Codex, Cursor and others:
+
+```sh
+npx skills add straumandi/resourcefitlens
+```
+
+The skill does not install the program itself. `compare` and `plan` start nothing. `run` starts containers from your images, so it needs `--trust`; let the agent add it only after you reviewed the plan.
+
 ## Inspector
 
 Run `cargo run -- demo` for the interactive source preview, or `pnpm dev:site` for its matching site. The app and site share a glacier-blue fitted-frame identity with coordinated light and dark themes. The original vector mark is in [assets/logo.svg](assets/logo.svg).
@@ -138,7 +150,14 @@ cargo run -- run fixtures/resourcefitlens.plan.json --output experiment.json --t
 cargo run -- cleanup --ledger experiment.owned.json
 ```
 
-From an archive, use `bin/resourcefitlens` in place of `cargo run --` with your own plan file.
+From an archive, use `bin/resourcefitlens` in place of `cargo run --`. Copy `share/resourcefitlens/examples/resourcefitlens.plan.json`, set `baseline` and `candidate` to two images you have locally, set `port`, `healthPath` and `requestPath` for your service, and pull the load generator once:
+
+```sh
+docker pull grafana/k6@sha256:f21270290d702cbf0a7d6ba5d7ed100b63bcb233b558b885ed787547b3488279
+bin/resourcefitlens plan my.plan.json                                # check it; starts nothing
+bin/resourcefitlens run my.plan.json --output experiment.json --trust
+bin/resourcefitlens compare experiment.json --open
+```
 
 ### Runs from the browser
 
