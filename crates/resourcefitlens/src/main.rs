@@ -5,6 +5,7 @@ mod mcp;
 mod model;
 mod preflight;
 mod privacy;
+mod process;
 mod runner;
 mod runs;
 mod server;

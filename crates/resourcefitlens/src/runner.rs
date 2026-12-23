@@ -268,7 +268,7 @@ async fn command(args: &[String], stdin: Option<String>, seconds: u64) -> Result
             builder.env_remove(name);
         }
     }
-    let mut child = builder
+    builder
         .args(args)
         .stdin(if stdin.is_some() {
             Stdio::piped()
@@ -277,8 +277,8 @@ async fn command(args: &[String], stdin: Option<String>, seconds: u64) -> Result
         })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .kill_on_drop(true)
-        .spawn()
+        .kill_on_drop(true);
+    let mut child = crate::process::spawn(&mut builder)
         .context("Docker CLI unavailable; install Docker and start an engine")?;
     let mut input = child.stdin.take();
     let stdout = child.stdout.take().unwrap();
