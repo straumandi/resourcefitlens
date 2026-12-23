@@ -27,9 +27,13 @@ use std::{
 #[serde(deny_unknown_fields)]
 struct CheckPlan {
     /// Plan file, relative to the project. Give this or `plan`.
+    #[serde(default)]
+    #[schemars(with = "String")]
     path: Option<String>,
     /// A plan that is not saved yet. One with a `workload` script must be saved beside the
     /// script and checked with `path`.
+    #[serde(default)]
+    #[schemars(with = "runner::Plan")]
     plan: Option<runner::Plan>,
 }
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -38,6 +42,8 @@ struct CompareReleases {
     /// Evidence file saved by `resourcefitlens run --output`, relative to the project.
     path: String,
     /// Show one budget with each of its trials, for example `128-1`.
+    #[serde(default)]
+    #[schemars(with = "String")]
     budget: Option<String>,
 }
 

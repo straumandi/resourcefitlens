@@ -1,14 +1,20 @@
 // A small MCP client: newline-delimited JSON-RPC over a real process, on the current protocol
 // revision (`current`) or on the previous one that uses `initialize`.
 import { spawn } from 'node:child_process';
+import { afterEach } from 'node:test';
 
 export const CURRENT = '2026-07-28';
+// A failed test must not leave its server running: the suite would hang instead of failing.
+const running = new Set();
+afterEach(() => running.forEach((child) => child.kill('SIGKILL')));
 export function connect(binary, args, { current = false, env = {}, cwd } = {}) {
   const child = spawn(binary, ['mcp', ...args], {
     cwd,
     stdio: ['pipe', 'pipe', 'pipe'],
     env: { ...process.env, ...env },
   });
+  running.add(child);
+  child.once('exit', () => running.delete(child));
   const waiting = new Map();
   const stray = [];
   let buffer = '';

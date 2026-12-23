@@ -27,12 +27,43 @@ pub fn standard_formats(schema: &mut Value) {
             if map.get("format").is_some_and(Value::is_string) {
                 map.remove("format");
             }
+            // An optional argument is left out; `null` is not a value of its type.
+            if map.get("default").is_some_and(Value::is_null) {
+                map.remove("default");
+            }
+            split_nullable(map);
             map.values_mut().for_each(standard_formats);
         }
         Value::Array(items) => items.iter_mut().for_each(standard_formats),
         _ => {}
     }
 }
+/// Rewrites `"type": ["string", "null"]` as two branches with one type each: some clients
+/// cannot read a list of types.
+fn split_nullable(schema: &mut serde_json::Map<String, Value>) {
+    let Some(types) = schema.get("type").and_then(Value::as_array) else {
+        return;
+    };
+    let [kind, null] = types.as_slice() else {
+        return;
+    };
+    if null != "null" {
+        return;
+    }
+    let mut value = serde_json::Map::from_iter([("type".to_owned(), kind.clone())]);
+    schema.remove("type");
+    // Limits such as `minimum` belong to the branch that has the type.
+    for key in schema.keys().cloned().collect::<Vec<_>>() {
+        if !matches!(key.as_str(), "description" | "title" | "default") {
+            value.extend(schema.remove(&key).map(|limit| (key, limit)));
+        }
+    }
+    schema.insert(
+        "anyOf".to_owned(),
+        serde_json::json!([value, { "type": "null" }]),
+    );
+}
+
 /// Display-safe text with a length limit; a shortened value ends in `…`.
 pub fn clip(text: &str) -> String {
     let text = crate::safe(text);

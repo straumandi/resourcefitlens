@@ -48,6 +48,8 @@ test('an agent checks a plan and reads the evidence on both protocol revisions',
         assert.match(info.instructions, /never add it without their agreement/);
       }
       const { tools } = (await client.request('tools/list')).result;
+      // Some clients cannot read a list of types, such as ["string", "null"].
+      assert.doesNotMatch(JSON.stringify(tools), /"type":\[|"default":null/);
       const named = Object.fromEntries(tools.map((t) => [t.name, t]));
       assert.deepEqual(Object.keys(named).sort(), ['check_plan', 'compare_releases']);
       for (const tool of tools) {
