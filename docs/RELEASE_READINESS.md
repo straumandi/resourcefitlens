@@ -1,5 +1,15 @@
 # v0.1 release readiness and owner publication sequence (#18)
 
+## Launch record - 0.1.0
+
+ResourceFitLens 0.1.0 is public. Everything below this section is the dated preparation record, kept for history; statements there about a private repository, a blocked security route or pending steps are superseded.
+
+- **Tag and builds:** `v0.1.0` points to `3a0b853`. The [dry run](https://github.com/straumandi/resourcefitlens/actions/runs/51077304602) and the [release run](https://github.com/straumandi/resourcefitlens/actions/runs/51078204051) passed the package smoke tests on macOS arm64 and Linux x64. The extracted release archives were identical to the inspected dry-run archives.
+- **Secret scan:** pinned Gitleaks 8.30.1 found no leaks in 191 commits across every ref, including merge commits and pull request refs, after tagging. The release archives and CI logs were clean. In issue and pull request text it flagged only commit hashes in Dependabot changelog links.
+- **Visibility:** public since 23 December 2026. Private vulnerability reporting is enabled and the CI of all external contributors needs approval. No test report from a second account was sent.
+- **Release and site:** published on 23 December 2026: [release](https://github.com/straumandi/resourcefitlens/releases/tag/v0.1.0), [site](https://straumandi.github.io/resourcefitlens/) ([Pages run](https://github.com/straumandi/resourcefitlens/actions/runs/51220413548)).
+- **Public smoke:** signed-out downloads of both archives matched their checksums and the inspected files. `--version` ran on macOS arm64 and in an Ubuntu 24.04 x64 container; `demo` served the inspector on macOS. The live site loaded without failed requests and its links resolved. Phone width and both themes were not rechecked on the live site.
+
 ## Current candidate preparation - 15 November 2026
 
 Based on main `41337b3`; the PR records the final tested head and fresh CI. Launch acceptance #11, #13, #14 and #17 remains open alongside #18/#20. Existing merged implementations and smoke results do not close the real-engine, packaged-browser and controlled-host acceptance gaps.
