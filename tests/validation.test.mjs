@@ -29,6 +29,10 @@ const owned = () =>
   docker('network', 'ls', '--filter', `label=${LABEL}`, '--format', '{{.Name}}');
 const evidence = [];
 
+// Docker emits about one stats sample per second and a trial needs two generator samples to
+// count. The default three seconds can yield only one on a slow host, which the tool correctly
+// reports as inconclusive. Scenarios that expect a pass measure long enough to rule that out.
+const PASSING_SECONDS = 6;
 const policy = { minValidTrials: 3, allowedFailures: 0, p95MaxMs: 100, errorRateMax: 0.01 };
 async function experiment(name, plan, files = {}) {
   const dir = await mkdtemp(path.join(tmpdir(), `resourcefitlens-validation-${name}-`));
@@ -142,7 +146,7 @@ test('real engine: controlled services produce the intended evidence and verdict
           { id: 'cpu-one', memoryMiB: 256, cpu: 1 },
         ],
         warmupSeconds: 1,
-        durationSeconds: 4,
+        durationSeconds: PASSING_SECONDS,
         requestsPerSecond: 11,
       });
       // Candidate burns 25 ms of process CPU per request: 11/s needs 0.275 cores, which
@@ -184,11 +188,12 @@ test('real engine: controlled services produce the intended evidence and verdict
             { id: 'mem-128', memoryMiB: 128, cpu: 1 },
             { id: 'mem-512', memoryMiB: 512, cpu: 1 },
           ],
+          durationSeconds: PASSING_SECONDS,
         });
         record(
           'memory-limit',
           r,
-          'The candidate retains 4 MiB per request: about 120 MiB after 30 requests.',
+          'The candidate retains 4 MiB per request: about 240 MiB after 60 requests.',
         );
         const small = cell(r.report, 'mem-128');
         assert.equal(small.outcome, 'regression', JSON.stringify(evidence.at(-1)));
@@ -331,6 +336,7 @@ test('real engine: controlled services produce the intended evidence and verdict
           candidate: image('stable'),
           requestPath: '/work',
           budgets: [{ id: 'same', memoryMiB: 256, cpu: 1 }],
+          durationSeconds: PASSING_SECONDS,
         });
         const p95 = r.bundle.trials.map((x) => x.p95Ms);
         record(
