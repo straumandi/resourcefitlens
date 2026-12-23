@@ -1,0 +1,40 @@
+# MCP server for coding agents
+
+`resourcefitlens mcp` lets a coding agent check experiment plans and read saved evidence, over the [Model Context Protocol](https://modelcontextprotocol.io) on stdin and stdout. The agent's client starts it; there is no account, network port or background process. It is available in versions after 0.1.0.
+
+## Set up
+
+Install the `resourcefitlens` program first. Then register it, from the project folder:
+
+```sh
+claude mcp add resourcefitlens -- resourcefitlens mcp      # Claude Code
+codex mcp add resourcefitlens -- resourcefitlens mcp       # Codex
+```
+
+Clients that use a JSON file, such as a shared `.mcp.json` for Claude Code, take the same command:
+
+```json
+{ "mcpServers": { "resourcefitlens": { "command": "resourcefitlens", "args": ["mcp"] } } }
+```
+
+The project is the folder in which the client starts the server. To choose another one, add `--root /path/to/project`.
+
+## Tools
+
+| Tool               | Input                                                     | Answer                                                                                                                                                |
+| ------------------ | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check_plan`       | `path` of a plan file, or a draft in `plan`               | Number of trials, load time, the checked workload script, and advice about settings that would make the result useless                                |
+| `compare_releases` | `path` of a file from `run --output`, `budget` (optional) | The verdict and, for each memory and CPU budget, what the baseline and the candidate did: OOM kills, failed exits, latency, errors and sampled memory |
+
+The input schema of `check_plan` describes every field of a plan, so an agent can draft one and correct it before anything is saved. With `budget`, `compare_releases` also lists each trial of that budget. Answers are structured and come with a JSON Schema.
+
+The same comparison is available in a terminal: `resourcefitlens compare experiment.json --brief`.
+
+## What it cannot do
+
+- **It cannot run a plan**, contact Docker or start any other program. `resourcefitlens run` needs `--trust`, which states that a person reviewed the plan. The agent has to show you the plan and run that command in the shell, where your client can ask you.
+- It writes no file.
+- It reads only inside the project folder. Paths and links that lead outside are refused.
+- Names, image references, host descriptions and error messages in the evidence do reach the agent and therefore its model provider.
+
+Protocol revisions: 2026-07-28 and the earlier ones that start with `initialize`. Tests: `tests/mcp.test.mjs`.
