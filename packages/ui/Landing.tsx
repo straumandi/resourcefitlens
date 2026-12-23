@@ -288,8 +288,8 @@ export function Landing({ children }: { children: ReactNode }) {
               Archives for macOS (Apple Silicon) and Linux x64 need no Node, Rust or Docker for
               analysis. Building from source requires Rust 1.99.1, Node 22.16+ and pnpm 11.25.0.
             </p>
-            <a className="text-link" href={`${repository}/releases/tag/v0.1.0`}>
-              Download 0.1.0 <ArrowUpRight size={16} />
+            <a className="text-link" href={`${repository}/releases/latest`}>
+              Download the latest release <ArrowUpRight size={16} />
             </a>{' '}
             <a className="text-link" href={`${repository}/blob/main/README.md`}>
               Read the setup guide <ArrowUpRight size={16} />

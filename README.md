@@ -4,7 +4,7 @@
 
 <p align="center"><a href="#get-started">Get started</a> · <a href="docs/STATUS.md">What works</a> · <a href="docs/RUNNER.md">Experimental runner</a> · <a href="docs/IMPLEMENTATION_PLAN.md">Full roadmap</a></p>
 
-> **Version 0.1.0.** [Download](https://github.com/straumandi/resourcefitlens/releases/tag/v0.1.0) a self-contained archive for macOS on Apple Silicon or Linux x64. Comparing evidence, exporting reports and the inspector work without Docker. The Docker/k6 runner detects real memory and CPU-limit regressions on macOS arm64 and Linux x64, and is labelled **experimental** because its own measurement overhead has not been quantified yet. [What is proven, and what is not](#experimental-dockerk6-runner). The bundled sample is illustrative.
+> **Version 0.1.1.** [Download](https://github.com/straumandi/resourcefitlens/releases/tag/v0.1.1) a self-contained archive for macOS on Apple Silicon or Linux x64. Comparing evidence, exporting reports and the inspector work without Docker. The Docker/k6 runner detects real memory and CPU-limit regressions on macOS arm64 and Linux x64, and is labelled **experimental** because its own measurement overhead has not been quantified yet. [What is proven, and what is not](#experimental-dockerk6-runner). The bundled sample is illustrative.
 
 ## One release question
 
@@ -27,9 +27,9 @@ Missing metrics, zero requests, unknown resource enforcement, or an unhealthy/un
 Archives for **macOS on Apple Silicon** and **Linux x64** contain the binary, the browser UI and the examples, and need nothing else installed. Download, verify and extract:
 
 ```sh
-# macOS on Apple Silicon. On Linux x64 use resourcefitlens-0.1.0-x86_64-unknown-linux-gnu and sha256sum -c.
-name=resourcefitlens-0.1.0-aarch64-apple-darwin
-curl -fLO "https://github.com/straumandi/resourcefitlens/releases/download/v0.1.0/$name.{tar.gz,cdx.json,SHA256SUMS}"
+# macOS on Apple Silicon. On Linux x64 use resourcefitlens-0.1.1-x86_64-unknown-linux-gnu and sha256sum -c.
+name=resourcefitlens-0.1.1-aarch64-apple-darwin
+curl -fLO "https://github.com/straumandi/resourcefitlens/releases/download/v0.1.1/$name.{tar.gz,cdx.json,SHA256SUMS}"
 shasum -a 256 -c "$name.SHA256SUMS"
 tar -xzf "$name.tar.gz"
 cd "$name"
@@ -41,7 +41,7 @@ Open the illustrative demo in your browser:
 bin/resourcefitlens demo
 ```
 
-The archives are not signed or notarized by Apple. If you download with a browser instead of `curl`, macOS blocks the program with "Not Opened". After the checksum passes, run `xattr -d com.apple.quarantine resourcefitlens-0.1.0-aarch64-apple-darwin.tar.gz` and extract again.
+The archives are not signed or notarized by Apple. If you download with a browser instead of `curl`, macOS blocks the program with "Not Opened". After the checksum passes, run `xattr -d com.apple.quarantine resourcefitlens-0.1.1-aarch64-apple-darwin.tar.gz` and extract again.
 
 After closing the demo session with Ctrl+C, try the archive's own examples (no source
 tools or Docker needed):
@@ -55,7 +55,7 @@ tools or Docker needed):
 
 Both compare examples return **1** because the illustrative input includes regressions;
 that expected status is not an installation failure. Plan returns 0 without Docker.
-In versions after 0.1.0, `resourcefitlens schema --contract plan` prints the JSON Schema of a plan file.
+Since 0.1.1, `resourcefitlens schema --contract plan` prints the JSON Schema of a plan file.
 Export refuses an existing file (exit 2); choose a fresh path.
 
 Uninstall by deleting the extracted directory. See [releasing](docs/RELEASING.md) for the layout, inventory and verification details.
@@ -92,7 +92,7 @@ Evidence bundles record `plannedRepetitions` and `completion` (`complete`, `canc
 
 ## Use with AI agents
 
-**As MCP tools** (in versions after 0.1.0). `resourcefitlens mcp` lets an agent check a plan while it writes one and read the evidence of a finished run. It never contacts Docker and cannot run a plan. Register it from the project folder:
+**As MCP tools** (since 0.1.1). `resourcefitlens mcp` lets an agent check a plan while it writes one and read the evidence of a finished run. It never contacts Docker and cannot run a plan. Register it from the project folder:
 
 ```sh
 claude mcp add resourcefitlens -- resourcefitlens mcp      # Claude Code

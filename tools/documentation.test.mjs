@@ -17,7 +17,7 @@ const docs = [
   'docs/RELEASE_READINESS.md',
   'docs/RELEASE_VALIDATION.md',
   'docs/RUNNER.md',
-  'docs/release-notes/v0.1.0.md',
+  'docs/release-notes/v0.1.1.md',
 ];
 test('documentation links resolve locally and images retain meaningful alt text', () => {
   let links = 0;
@@ -50,7 +50,8 @@ test('issue forms are parseable YAML with required privacy and reproduction fiel
 });
 test('checked-in workflow and packaged preview documentation preserve release boundaries', () => {
   const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
-  assert.match(read('README.md'), /releases\/download\/v0\.1\.0/);
+  const { version } = JSON.parse(read('package.json'));
+  assert.ok(read('README.md').includes(`releases/download/v${version}/`));
   assert.match(read('SECURITY.md'), /Report a vulnerability/);
   assert.match(read('SECURITY.md'), /security\/advisories\/new/);
   // macOS blocks unsigned browser downloads; the install steps must say how to proceed.
@@ -59,7 +60,7 @@ test('checked-in workflow and packaged preview documentation preserve release bo
   assert.match(read('LICENSE'), /Copyright \(c\) 2026 Andreas Armanious/);
   assert.match(read('docs/THIRD_PARTY_NOTICES.md'), /0e55a8ef2db1913cb35f81ae09ffdb58b5422319/);
   // The runner's label must always come with its reason, its evidence and its limits.
-  for (const name of ['README.md', 'docs/RUNNER.md', 'docs/release-notes/v0.1.0.md']) {
+  for (const name of ['README.md', 'docs/RUNNER.md', 'docs/release-notes/v0.1.1.md']) {
     const text = read(name).replace(/\s+/g, ' ');
     assert.match(text, /experimental/i, name);
     assert.match(text, /not been (measured|quantified)[^.]*(benchmark hosts|yet)/, name);

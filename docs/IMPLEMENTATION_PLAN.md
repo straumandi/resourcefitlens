@@ -1,6 +1,6 @@
 # ResourceFitLens implementation plan
 
-Status: version 0.1.0 is implemented; the Docker/k6 runner is experimental ([what is validated](RELEASE_VALIDATION.md)). See [STATUS.md](STATUS.md) for current scope and [RELEASE_CHECK_RECORD.md](RELEASE_CHECK_RECORD.md) for dated evidence. This is the target roadmap, not installed capability. This document preserves the broader target; unimplemented commands and endpoints remain proposed.
+Status: version 0.1.1 is implemented; the Docker/k6 runner is experimental ([what is validated](RELEASE_VALIDATION.md)). See [STATUS.md](STATUS.md) for current scope and [RELEASE_CHECK_RECORD.md](RELEASE_CHECK_RECORD.md) for dated evidence. This is the target roadmap, not installed capability. This document preserves the broader target; unimplemented commands and endpoints remain proposed.
 
 ## 1. Product contract
 
