@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
+import Ajv2020 from 'ajv/dist/2020.js';
 import { validateExperiment, validateReport } from '../packages/contracts/generated/validators.js';
 
 const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -15,6 +16,77 @@ const experiment = read('fixtures/illustrative.json');
 test('bundled example and illustrative evidence satisfy the generated contract', () => {
   assert.ok(validateReport(demo), JSON.stringify(validateReport.errors));
   assert.ok(validateExperiment(experiment), JSON.stringify(validateExperiment.errors));
+});
+
+test('the plan schema and the plan command agree on which files are valid', () => {
+  const emitted = spawnSync(bin, ['schema', '--contract', 'plan'], { encoding: 'utf8' });
+  assert.equal(emitted.status, 0, emitted.stderr);
+  assert.deepEqual(
+    read('packages/contracts/plan.schema.json'),
+    JSON.parse(emitted.stdout),
+    'Stale: run `target/debug/resourcefitlens schema --contract plan > packages/contracts/plan.schema.json`, then `pnpm format`',
+  );
+  const ajv = new Ajv2020({ strict: false, unicode: false, validateFormats: false });
+  const accepts = ajv.compile(JSON.parse(emitted.stdout));
+  const dir = fs.mkdtempSync(path.join(tmpdir(), 'resourcefitlens-plan-'));
+  const file = path.join(dir, 'plan.json');
+  const plan = read('fixtures/resourcefitlens.plan.json');
+  const { requestPath: _, ...scripted } = plan;
+  fs.writeFileSync(
+    path.join(dir, 'load.js'),
+    fs.readFileSync('fixtures/workloads/checkout.js', 'utf8'),
+  );
+  const budget = plan.budgets[0];
+  const cases = [
+    ['fixture', plan, true],
+    ['largest values', { ...plan, repetitions: 10, durationSeconds: 120, warmupSeconds: 30 }, true],
+    ['script workload', { ...scripted, workload: { script: 'load.js' } }, true],
+    ['both workloads', { ...plan, workload: { script: 'load.js' } }, false],
+    ['no workload', scripted, false],
+    ['other version', { ...plan, schemaVersion: 2 }, false],
+    ['unknown field', { ...plan, memory: 1 }, false],
+    ['empty name', { ...plan, name: '' }, false],
+    ['option as image', { ...plan, baseline: '--privileged' }, false],
+    ['image with a space', { ...plan, candidate: 'app latest' }, false],
+    ['port 0', { ...plan, port: 0 }, false],
+    ['absolute URL', { ...plan, healthPath: 'http://example.invalid/' }, false],
+    ['protocol-relative path', { ...plan, requestPath: '//example.invalid' }, false],
+    ['no budgets', { ...plan, budgets: [] }, false],
+    ['tiny budget', { ...plan, budgets: [{ ...budget, memoryMiB: 8 }] }, false],
+    ['too many repetitions', { ...plan, repetitions: 11 }, false],
+    ['too long', { ...plan, durationSeconds: 121 }, false],
+    ['too fast', { ...plan, requestsPerSecond: 201 }, false],
+  ];
+  try {
+    for (const [label, value, valid] of cases) {
+      fs.writeFileSync(file, JSON.stringify(value));
+      const result = spawnSync(bin, ['plan', file], { encoding: 'utf8', timeout: 30_000 });
+      assert.equal(result.status, valid ? 0 : 2, `${label}: ${result.stderr}`);
+      assert.equal(accepts(value), valid, `${label}: ${JSON.stringify(accepts.errors)}`);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('input errors name the file and a saved report is confirmed', () => {
+  const dir = fs.mkdtempSync(path.join(tmpdir(), 'resourcefitlens-files-'));
+  const run = (...args) => spawnSync(bin, args, { encoding: 'utf8', timeout: 30_000 });
+  try {
+    const missing = run('compare', path.join(dir, 'missing.json'));
+    assert.equal(missing.status, 2);
+    assert.match(missing.stderr, /missing\.json could not be opened: No such file/);
+    const text = run('plan', 'README.md');
+    assert.equal(text.status, 2);
+    assert.match(text.stderr, /README\.md is not JSON/);
+    const target = path.join(dir, 'saved.json');
+    const saved = run('compare', 'fixtures/illustrative.json', '--json', '--output', target);
+    assert.equal(saved.status, 1, saved.stderr);
+    assert.match(saved.stderr, /Report saved to .*saved\.json/);
+    assert.deepEqual(JSON.parse(saved.stdout), read(target));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('real CLI report crosses the Rust/JavaScript boundary', () => {

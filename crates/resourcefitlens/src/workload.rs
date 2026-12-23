@@ -23,10 +23,11 @@ pub const MODULES: &[&str] = &[
 /// Exports the runner provides itself; a script that defines them is refused.
 const RUNNER_OWNED: &[&str] = &["options", "handleSummary"];
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct WorkloadSpec {
     /// Path to the k6 script, relative to the plan file.
+    #[schemars(length(min = 1))]
     pub script: String,
 }
 

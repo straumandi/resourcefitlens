@@ -55,6 +55,7 @@ tools or Docker needed):
 
 Both compare examples return **1** because the illustrative input includes regressions;
 that expected status is not an installation failure. Plan returns 0 without Docker.
+In versions after 0.1.0, `resourcefitlens schema --contract plan` prints the JSON Schema of a plan file.
 Export refuses an existing file (exit 2); choose a fresh path.
 
 Uninstall by deleting the extracted directory. See [releasing](docs/RELEASING.md) for the layout, inventory and verification details.
