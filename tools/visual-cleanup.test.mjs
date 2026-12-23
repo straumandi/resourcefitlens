@@ -6,7 +6,7 @@ import path from 'node:path';
 import { tmpdir } from 'node:os';
 
 const script = path.resolve('tools/visual.mjs');
-async function run(mode, minutes = '1', version = '1.65.0') {
+async function run(mode, minutes = '1', version = '1.66.1') {
   const dir = await mkdtemp(path.join(tmpdir(), 'visual-cleanup-'));
   try {
     await writeFile(

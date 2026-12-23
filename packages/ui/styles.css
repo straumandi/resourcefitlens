@@ -1467,7 +1467,7 @@ pre {
 .explorer-section {
   background: var(--bg);
   border-block: 1px solid var(--line);
-  padding: 64px max(28px, calc((100vw - 1460px)/2));
+  padding: 64px max(28px, calc((100vw - 1460px) / 2));
 }
 .section-heading {
   display: flex;
