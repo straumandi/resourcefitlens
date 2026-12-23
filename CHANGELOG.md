@@ -4,6 +4,10 @@ All notable changes to ResourceFitLens are recorded here. Versions follow [Seman
 
 ## Unreleased
 
+## 0.1.1 - 2026-12-23
+
+Summary: [release notes](docs/release-notes/v0.1.1.md).
+
 - Fixed: on macOS, a run could hang in the measured phase and end with "Docker operation timed out", although both releases were fine. A stats stream could inherit a pipe of the load generator and keep it open. Docker commands now start one after the other.
 - `resourcefitlens mcp` serves read-only tools for coding agents: `check_plan` and `compare_releases`. It reads only inside the project folder and cannot run a plan. See docs/MCP.md.
 - `compare --brief` prints a short JSON answer, and `--budget` shows the trials of one budget. `schema --contract brief` describes it.

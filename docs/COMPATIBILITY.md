@@ -1,8 +1,8 @@
 # Compatibility and troubleshooting
 
-This is the supported surface of version 0.1.0, not a production benchmark
+This is the supported surface of version 0.1.1, not a production benchmark
 certification. Use a checksum-verified archive from the
-[release](https://github.com/straumandi/resourcefitlens/releases/tag/v0.1.0), or build one
+[release](https://github.com/straumandi/resourcefitlens/releases/tag/v0.1.1), or build one
 with the pinned checkout toolchain.
 
 | Surface                | Established scope                                                                                 | Boundary                                                                                                                  |
