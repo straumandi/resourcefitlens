@@ -65,7 +65,14 @@ pnpm smoke:package    # verify the archive as a user receives it
 | release-plz                                           | Automates versioning, changelogs and crates.io publishing from conventional commits. No crates.io release is planned and versions are owner-chosen; it does not build binaries.                                                                                                                                                                                                                                                              |
 | GoReleaser                                            | Mature archive/checksum/SBOM pipeline, but Rust support goes through cargo-zigbuild and adds a Go-ecosystem tool and its configuration for two targets.                                                                                                                                                                                                                                                                                      |
 
-Provenance: 0.1.0 was built while the repository was private, where GitHub artifact attestations were not available, so it relies on SHA256 checksums plus the CycloneDX inventory. The repository is now public; adding `actions/attest-build-provenance` to the package job is follow-up work for a later release.
+Provenance: 0.1.0 was built while the repository was private, where GitHub artifact attestations were not available, so it relies on SHA256 checksums plus the CycloneDX inventory. Later releases also carry a signed GitHub build attestation for every asset. It proves which repository, workflow and commit built the file, which a checksum from the same page cannot. Check a downloaded archive with the GitHub CLI:
+
+```sh
+gh attestation verify resourcefitlens-<version>-<target>.tar.gz --repo straumandi/resourcefitlens \
+  --signer-workflow straumandi/resourcefitlens/.github/workflows/release.yml
+```
+
+The draft-release job creates the attestations after it verifies the checksums, and stops before creating a draft if signing fails. The package job has no signing permission, because it installs dependencies and runs build scripts. The attestations are public and permanent, also for a draft that is later deleted.
 
 ## npm launcher (documented approach, not yet published)
 
@@ -80,7 +87,7 @@ Name availability (checked 23 October 2026): `resourcefitlens` on npm and crates
 3. Tag the merge commit `v<version>` and push the tag.
 4. Run **Release archives (manual)** on the tag with `publish` unchecked first: inspect both artifacts' contents, inventories and smoke logs.
 5. Run it again with `publish` checked. The workflow re-verifies checksums and creates a **draft** release with all assets.
-6. Review the draft (assets, checksums, notes), then publish it.
+6. Review the draft (assets, checksums, notes) and run `gh attestation verify` on both archives, then publish it.
 
 ### Rollback
 
