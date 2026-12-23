@@ -65,7 +65,7 @@ pnpm smoke:package    # verify the archive as a user receives it
 | release-plz                                           | Automates versioning, changelogs and crates.io publishing from conventional commits. No crates.io release is planned and versions are owner-chosen; it does not build binaries.                                                                                                                                                                                                                                                              |
 | GoReleaser                                            | Mature archive/checksum/SBOM pipeline, but Rust support goes through cargo-zigbuild and adds a Go-ecosystem tool and its configuration for two targets.                                                                                                                                                                                                                                                                                      |
 
-Provenance: GitHub artifact attestations are not available for private repositories on the current plan, so releases rely on SHA256 checksums plus the CycloneDX inventory. Add `actions/attest-build-provenance` to the package job once the repository is public or the plan supports it.
+Provenance: 0.1.0 was built while the repository was private, where GitHub artifact attestations were not available, so it relies on SHA256 checksums plus the CycloneDX inventory. The repository is now public; adding `actions/attest-build-provenance` to the package job is follow-up work for a later release.
 
 ## npm launcher (documented approach, not yet published)
 
