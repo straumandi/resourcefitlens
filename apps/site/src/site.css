@@ -1,0 +1,177 @@
+/* ResourceFitLens project site. Two sets of limits carry the page; everything around them stays
+   quiet. Layout and controls are the same in all three Lens repositories (kit.css). */
+.site {
+  --s-page: var(--surface);
+  --s-tint: var(--bg);
+  --s-code: var(--panel);
+  --s-ink: var(--ink);
+  --s-muted: var(--muted);
+  --s-line: var(--line);
+  --s-accent: var(--accent);
+}
+.site .s-tint {
+  --s-code: var(--surface);
+}
+
+/* Every box is one combination of limits: wider is more memory, taller is more CPU. */
+.fit-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 56px;
+  border-top: 2px solid var(--s-ink);
+  padding-top: 20px;
+}
+.site .limits h2 {
+  margin-bottom: 18px;
+  font-size: 1.0625rem;
+  font-weight: 620;
+  letter-spacing: -0.015em;
+}
+.site .limits h2 code {
+  color: var(--s-muted);
+  font-size: 0.9em;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.limits-grid {
+  --axis: 58px;
+  display: grid;
+  gap: 6px;
+}
+.limits-memory,
+.limits-row ul {
+  display: grid;
+  grid-template-columns: 1.1fr 2fr 3.6fr;
+  gap: 6px;
+}
+.limits-memory {
+  margin-left: var(--axis);
+}
+.limits-memory span,
+.limits-row > span {
+  color: var(--s-muted);
+  font-size: var(--text-caption);
+}
+.limits-row {
+  display: grid;
+  grid-template-columns: var(--axis) minmax(0, 1fr);
+  min-height: calc(44px + var(--cpu) * 84px);
+}
+.limits-row > span {
+  padding-top: 10px;
+}
+.limit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 10px;
+  border: 1px solid;
+  border-radius: 6px;
+  color: var(--s-muted);
+  font-size: var(--text-meta);
+  line-height: 1.4;
+}
+.limit strong {
+  font-weight: 620;
+}
+.limit.is-pass {
+  border-color: color-mix(in srgb, var(--good) 34%, transparent);
+  background: var(--good-bg);
+  color: var(--good);
+}
+.limit.is-fail {
+  border: 2px solid var(--bad);
+  padding: 8px 9px;
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+.fit figcaption {
+  max-width: 44rem;
+  margin-top: 20px;
+  color: var(--s-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+/* Measured results */
+.caught {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 2px solid var(--s-ink);
+  text-align: left;
+}
+.caught :is(th, td) {
+  width: 27%;
+  padding: 18px 24px 18px 0;
+  border-bottom: 1px solid var(--s-line);
+  color: var(--s-muted);
+  font-size: var(--text-base);
+  font-weight: 400;
+  line-height: 1.5;
+  vertical-align: top;
+}
+.caught thead th {
+  padding-block: 12px;
+  font-size: var(--text-meta);
+}
+.caught :is(thead, tbody) th:first-child {
+  width: auto;
+}
+.caught tbody th {
+  color: var(--s-ink);
+}
+.caught strong {
+  display: block;
+  color: var(--good);
+  font-weight: 620;
+}
+.caught strong.is-bad {
+  color: var(--bad);
+}
+.site .caught-note {
+  max-width: 44rem;
+  margin-top: 20px;
+  color: var(--s-muted);
+  font-size: var(--text-base);
+  line-height: 1.65;
+}
+@media (max-width: 900px) {
+  .fit-pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+}
+@media (max-width: 600px) {
+  .limits-grid {
+    --axis: 50px;
+    gap: 5px;
+  }
+  .limits-memory,
+  .limits-row ul {
+    grid-template-columns: 1.15fr 1.4fr 2fr;
+    gap: 5px;
+  }
+  .limits-row {
+    min-height: calc(44px + var(--cpu) * 44px);
+  }
+  /* One block per change; the header words move next to the values. */
+  .caught thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .caught tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+    padding-block: 16px;
+    border-bottom: 1px solid var(--s-line);
+  }
+  .caught tbody :is(th, td) {
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+  .caught tbody th {
+    grid-column: 1 / -1;
+  }
+}

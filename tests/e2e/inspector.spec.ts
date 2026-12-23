@@ -158,7 +158,7 @@ test('project site uses only bundled illustrative data and states the release bo
   const requests: string[] = [];
   page.on('request', (request) => requests.push(request.url()));
   await page.goto('http://127.0.0.1:5174/resourcefitlens/');
-  await page.getByRole('link', { name: 'Explore the matrix' }).click();
+  await page.getByRole('link', { name: 'Try it in the browser' }).click();
   await expect(
     page.getByRole('heading', { name: 'The candidate fails this tested budget.' }),
   ).toBeVisible();
@@ -168,9 +168,6 @@ test('project site uses only bundled illustrative data and states the release bo
   await expect(page.getByRole('link', { name: 'Download the latest release' })).toHaveAttribute(
     'href',
     /\/releases\/latest$/,
-  );
-  await expect(page.getByRole('region', { name: 'Setup commands' })).toContainText(
-    'pnpm install --frozen-lockfile',
   );
 });
 test('site explorer, accessibility and mobile', async ({ page }) => {
@@ -189,13 +186,35 @@ test('site explorer, accessibility and mobile', async ({ page }) => {
   await page.getByRole('button', { name: 'Switch to light theme' }).first().click();
   await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toHaveCount(2);
   await audit(page);
-  await page.getByRole('link', { name: 'Explore the matrix' }).click();
+  await page.getByRole('link', { name: 'Try it in the browser' }).click();
   await expect(
     page.getByRole('heading', { name: 'The candidate fails this tested budget.' }),
   ).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: preview('site-mobile.png'), fullPage: true });
+});
+test('install commands and agent setup work with the keyboard', async ({ page }) => {
+  await page.goto('http://127.0.0.1:5174/resourcefitlens/');
+  const install = page.getByRole('region', { name: 'Install commands' });
+  await page.getByRole('tab', { name: 'macOS' }).click();
+  await expect(install).toContainText('/resourcefitlens/releases/download/v');
+  await expect(install).toContainText('aarch64-apple-darwin');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Linux' })).toBeFocused();
+  await expect(install).toContainText('x86_64-unknown-linux-gnu');
+  await page.keyboard.press('End');
+  await expect(page.getByRole('tab', { name: 'From source' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(install).toContainText('pnpm install --frozen-lockfile');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'macOS' })).toBeFocused();
+  const agents = page.getByRole('region', { name: 'Agent setup' });
+  await expect(agents).toContainText('claude mcp add resourcefitlens -- resourcefitlens mcp');
+  await page.getByRole('tab', { name: 'Codex' }).click();
+  await expect(agents).toContainText('codex mcp add resourcefitlens -- resourcefitlens mcp');
 });
 async function smallestVisibleFontSize(page: import('@playwright/test').Page) {
   return page.evaluate(() => {
@@ -344,7 +363,7 @@ test('experiment console stays readable and scrollable across layouts', async ({
           fullPage: true,
         });
         if (width === 1280 && url.includes('5174')) {
-          const hero = await page.locator('.hero').boundingBox();
+          const hero = await page.locator('.s-hero').boundingBox();
           if (!hero) throw new Error('Expected visible hero');
           await page.screenshot({
             path: preview(`hero-${colorScheme}.png`),
