@@ -26,34 +26,49 @@ struct Cli {
 enum Commands {
     /// Analyze a versioned evidence bundle without running its contents
     Compare {
+        /// Experiment evidence, for example the file `run --output` saved
         input: PathBuf,
+        /// Print the report as JSON on stdout (schema: `resourcefitlens schema`)
         #[arg(long)]
         json: bool,
+        /// Then serve the report in the local inspector
         #[arg(long)]
         open: bool,
+        /// Also save the report to this new file; existing files are never replaced
         #[arg(long)]
         output: Option<PathBuf>,
+        /// Save --output as a self-contained HTML document instead of JSON
         #[arg(long)]
         html: bool,
+        /// With --open, print the session link instead of opening a browser
         #[arg(long)]
         no_browser: bool,
+        /// With --open, the local port (0 picks a free one)
         #[arg(long, default_value_t = 0)]
         port: u16,
     },
     /// Open clearly labeled illustrative data
     Demo {
+        /// Print the session link instead of opening a browser
         #[arg(long)]
         no_browser: bool,
+        /// The local port (0 picks a free one)
         #[arg(long, default_value_t = 0)]
         port: u16,
     },
     /// Validate a Docker/k6 plan without starting anything
-    Plan { config: PathBuf },
+    Plan {
+        /// Plan file (schema: `resourcefitlens schema --contract plan`)
+        config: PathBuf,
+    },
     /// Experimental: execute a trusted plan against a local Docker engine
     Run {
+        /// Plan file; check it first with `resourcefitlens plan`
         config: PathBuf,
+        /// New file for the experiment evidence; read it with `resourcefitlens compare`
         #[arg(long)]
         output: PathBuf,
+        /// Confirm that you reviewed the plan: its images and workload will run
         #[arg(long)]
         trust: bool,
     },
@@ -68,20 +83,24 @@ enum Commands {
         /// Let the browser start these plans after per-plan consent (runs local images)
         #[arg(long)]
         allow_runs: bool,
+        /// Print the session link instead of opening a browser
         #[arg(long)]
         no_browser: bool,
+        /// The local port (0 picks a free one)
         #[arg(long, default_value_t = 0)]
         port: u16,
     },
     /// Recover only resources with matching names and ownership labels
     Cleanup {
+        /// The <output>.owned.json file an interrupted run left behind
         #[arg(long)]
         ledger: PathBuf,
     },
     /// Emit a JSON Schema for frontend and tooling contracts
     Schema {
-        /// `report` is the portable report format; `api` covers local API payloads
-        #[arg(long, default_value = "report", value_parser = ["report", "api"])]
+        /// `report` is the portable report format; `api` covers local API payloads;
+        /// `plan` is the input of `plan`, `run` and `session`
+        #[arg(long, default_value = "report", value_parser = ["report", "api", "plan"])]
         contract: String,
     },
 }
@@ -101,10 +120,10 @@ async fn main() -> std::process::ExitCode {
 async fn run(cli: Cli) -> Result<u8> {
     match cli.command {
         Commands::Schema { contract } => {
-            let schema = if contract == "api" {
-                schemars::schema_for!(api::ApiContract)
-            } else {
-                schemars::schema_for!(model::Report)
+            let schema = match contract.as_str() {
+                "api" => schemars::schema_for!(api::ApiContract),
+                "plan" => schemars::schema_for!(runner::Plan),
+                _ => schemars::schema_for!(model::Report),
             };
             println!("{}", serde_json::to_string_pretty(&schema)?);
             Ok(0)
@@ -150,6 +169,8 @@ async fn run(cli: Cli) -> Result<u8> {
                         e.context(format!("The report could not be saved to {shown}"))
                     }
                 })?;
+                // stdout stays free for the comparison or its JSON.
+                eprintln!("  Report saved to {shown}");
             }
             if json {
                 println!("{}", serde_json::to_string_pretty(&report)?)

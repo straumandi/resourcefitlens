@@ -4,6 +4,9 @@ All notable changes to ResourceFitLens are recorded here. Versions follow [Seman
 
 ## Unreleased
 
+- `resourcefitlens schema --contract plan` prints a JSON Schema for plan files, also committed as `packages/contracts/plan.schema.json`. Every option has help text.
+- Input errors name the file that could not be opened or parsed, and `compare --output` confirms on stderr where the report was saved.
+
 ## 0.1.0 - 2026-12-22
 
 First public release. Summary: [release notes](docs/release-notes/v0.1.0.md).

@@ -12,26 +12,57 @@ use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     process::Command,
 };
-#[derive(Clone, Serialize, Deserialize)]
+/// An experiment for `resourcefitlens run`. `resourcefitlens plan <file>` applies further
+/// rules without contacting Docker: budget IDs are unique and use letters, numbers and
+/// hyphens; repetitions is at least policy.minValidTrials; policy.allowedFailures is lower
+/// than policy.minValidTrials; budgets × repetitions × 2 is at most 120 trials, with at most
+/// 3600 seconds of warmup and measurement in total.
+#[derive(Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schemars(extend("oneOf" = [{"required": ["requestPath"]}, {"required": ["workload"]}]))]
 pub struct Plan {
+    #[schemars(extend("const" = 1))]
     pub schema_version: u32,
+    #[schemars(length(min = 1, max = crate::model::TEXT_MAX))]
     pub name: String,
+    /// Local Docker image of the current release. It is never pulled.
+    #[schemars(length(min = 1, max = 255), regex(pattern = r"^[^\s-]\S*$"))]
     pub baseline: String,
+    /// Local Docker image of the release under test. It is never pulled.
+    #[schemars(length(min = 1, max = 255), regex(pattern = r"^[^\s-]\S*$"))]
     pub candidate: String,
+    /// Port the service listens on inside its container.
+    #[schemars(range(min = 1))]
     pub port: u16,
+    /// Path that answers successfully once the service is ready.
+    #[schemars(length(max = 1023), regex(pattern = r"^/(?!/)[^\r\n#]*$"))]
     pub health_path: String,
     /// Path the built-in GET workload requests. Exactly one of this or `workload` is set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        with = "String",
+        length(max = 1023),
+        regex(pattern = r"^/(?!/)[^\r\n#]*$")
+    )]
     pub request_path: Option<String>,
     /// A user-supplied k6 script; see docs/WORKLOADS.md.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "crate::workload::WorkloadSpec")]
     pub workload: Option<crate::workload::WorkloadSpec>,
+    /// Memory and CPU limits to test both releases under.
+    #[schemars(length(min = 1, max = 24))]
     pub budgets: Vec<Budget>,
     pub policy: Policy,
+    /// Trials per release and budget.
+    #[schemars(range(min = 1, max = 10))]
     pub repetitions: usize,
+    #[schemars(range(max = 30))]
     pub warmup_seconds: u64,
+    /// Measured seconds per trial.
+    #[schemars(range(min = 1, max = 120))]
     pub duration_seconds: u64,
+    /// Requests per second, or script iterations per second with `workload`.
+    #[schemars(range(min = 1, max = 200))]
     pub requests_per_second: u32,
     /// The validated script, read by `load_workload` before any Docker operation.
     #[serde(skip)]

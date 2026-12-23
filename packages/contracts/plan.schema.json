@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Plan",
+  "description": "An experiment for `resourcefitlens run`. `resourcefitlens plan <file>` applies further\nrules without contacting Docker: budget IDs are unique and use letters, numbers and\nhyphens; repetitions is at least policy.minValidTrials; policy.allowedFailures is lower\nthan policy.minValidTrials; budgets × repetitions × 2 is at most 120 trials, with at most\n3600 seconds of warmup and measurement in total.",
+  "type": "object",
+  "properties": {
+    "baseline": {
+      "description": "Local Docker image of the current release. It is never pulled.",
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 1,
+      "pattern": "^[^\\s-]\\S*$"
+    },
+    "budgets": {
+      "description": "Memory and CPU limits to test both releases under.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Budget"
+      },
+      "maxItems": 24,
+      "minItems": 1
+    },
+    "candidate": {
+      "description": "Local Docker image of the release under test. It is never pulled.",
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 1,
+      "pattern": "^[^\\s-]\\S*$"
+    },
+    "durationSeconds": {
+      "description": "Measured seconds per trial.",
+      "type": "integer",
+      "format": "uint64",
+      "maximum": 120,
+      "minimum": 1
+    },
+    "healthPath": {
+      "description": "Path that answers successfully once the service is ready.",
+      "type": "string",
+      "maxLength": 1023,
+      "pattern": "^/(?!/)[^\\r\\n#]*$"
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 1024,
+      "minLength": 1
+    },
+    "policy": {
+      "$ref": "#/$defs/Policy"
+    },
+    "port": {
+      "description": "Port the service listens on inside its container.",
+      "type": "integer",
+      "format": "uint16",
+      "maximum": 65535,
+      "minimum": 1
+    },
+    "repetitions": {
+      "description": "Trials per release and budget.",
+      "type": "integer",
+      "format": "uint",
+      "maximum": 10,
+      "minimum": 1
+    },
+    "requestPath": {
+      "description": "Path the built-in GET workload requests. Exactly one of this or `workload` is set.",
+      "type": "string",
+      "maxLength": 1023,
+      "pattern": "^/(?!/)[^\\r\\n#]*$"
+    },
+    "requestsPerSecond": {
+      "description": "Requests per second, or script iterations per second with `workload`.",
+      "type": "integer",
+      "format": "uint32",
+      "maximum": 200,
+      "minimum": 1
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "format": "uint32",
+      "const": 1,
+      "minimum": 0
+    },
+    "warmupSeconds": {
+      "type": "integer",
+      "format": "uint64",
+      "maximum": 30,
+      "minimum": 0
+    },
+    "workload": {
+      "description": "A user-supplied k6 script; see docs/WORKLOADS.md.",
+      "$ref": "#/$defs/WorkloadSpec"
+    }
+  },
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": ["requestPath"]
+    },
+    {
+      "required": ["workload"]
+    }
+  ],
+  "required": [
+    "schemaVersion",
+    "name",
+    "baseline",
+    "candidate",
+    "port",
+    "healthPath",
+    "budgets",
+    "policy",
+    "repetitions",
+    "warmupSeconds",
+    "durationSeconds",
+    "requestsPerSecond"
+  ],
+  "$defs": {
+    "Budget": {
+      "type": "object",
+      "properties": {
+        "cpu": {
+          "type": "number",
+          "format": "double",
+          "maximum": 64,
+          "minimum": 0.1
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 99,
+          "minLength": 1
+        },
+        "memoryMiB": {
+          "type": "integer",
+          "format": "uint64",
+          "maximum": 1048576,
+          "minimum": 16
+        }
+      },
+      "additionalProperties": false,
+      "required": ["id", "memoryMiB", "cpu"]
+    },
+    "Policy": {
+      "type": "object",
+      "properties": {
+        "allowedFailures": {
+          "type": "integer",
+          "format": "uint",
+          "maximum": 29,
+          "minimum": 0
+        },
+        "errorRateMax": {
+          "type": "number",
+          "format": "double",
+          "maximum": 1,
+          "minimum": 0
+        },
+        "minValidTrials": {
+          "type": "integer",
+          "format": "uint",
+          "maximum": 30,
+          "minimum": 1
+        },
+        "p95MaxMs": {
+          "type": "number",
+          "format": "double",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["minValidTrials", "allowedFailures", "p95MaxMs", "errorRateMax"]
+    },
+    "WorkloadSpec": {
+      "type": "object",
+      "properties": {
+        "script": {
+          "description": "Path to the k6 script, relative to the plan file.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": ["script"]
+    }
+  }
+}
