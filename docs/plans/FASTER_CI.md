@@ -35,16 +35,16 @@ Sengi runners with 2 CPUs, engine on GitHub-hosted `ubuntu-24.04`, 24 December 2
 
 | Job               | Before               | After                      |
 | ----------------- | -------------------- | -------------------------- |
-| baseline: `check` | 255 s (one job)      | 98 s                       |
-| `browser`         | in `check`           | 103 s                      |
-| `visual`          | in `check`           | 88 s                       |
-| `engine`          | 212 s, after `check` | 127 s, after `scope` (8 s) |
-| `security`        | 38 s                 | 29 s                       |
-| Whole run         | 516 s                | PENDING s                  |
+| baseline: `check` | 255 s (one job)      | 77 s                       |
+| `browser`         | in `check`           | 94 s                       |
+| `visual`          | in `check`           | 63 s                       |
+| `engine`          | 212 s, after `check` | 119 s, after `scope` (7 s) |
+| `security`        | 38 s                 | 24 s                       |
+| Whole run         | 516 s                | 144 s                      |
 
-With empty caches, the first run took 195 s for its slowest job.
+With empty caches, the slowest job took 195 s.
 
-The jobs together use about as much machine time as before. The gain is the shorter wait.
+All jobs together: 508 s of machine time, before 514 s. The gain is the shorter wait.
 
 ## Risks
 
