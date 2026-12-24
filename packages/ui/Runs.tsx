@@ -442,7 +442,7 @@ function RunProgress({
         </p>
       )}
       {run.phase === 'cleanupFailed' && (
-        <div className="incomplete-notice" role="alert">
+        <div className="notice error-text" role="alert">
           <CircleAlert size={17} aria-hidden="true" />
           <span>
             <strong>Owned resources may remain.</strong> {run.error}

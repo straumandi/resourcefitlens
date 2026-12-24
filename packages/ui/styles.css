@@ -375,10 +375,12 @@ pre {
   font-size: 1.375rem;
 }
 .modal p {
+  margin-bottom: 12px;
   font-size: var(--text-sm);
 }
 .export-code {
   max-height: 300px;
+  margin: 0 0 16px;
 }
 .file-label {
   display: grid;
