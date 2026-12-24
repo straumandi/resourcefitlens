@@ -4,6 +4,10 @@ All notable changes to ResourceFitLens are recorded here. Versions follow [Seman
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-24
+
+Summary: [release notes](docs/release-notes/v0.3.0.md).
+
 - New: `resourcefitlens run --progress json` reports every trial and every step as one JSON object per line on stderr, so a coding agent can see where a long run is. `schema --contract progress` describes a line. Without the option, the output is the same as before. See [the runner guide](docs/RUNNER.md#progress-for-programs).
 - New: a Claude Code plugin sets up the MCP server and the skill together. The program itself must be installed first. See [the MCP guide](docs/MCP.md#claude-code-plugin).
 - The footer of the inspector is a page area of its own for screen readers.

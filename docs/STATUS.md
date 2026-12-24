@@ -1,6 +1,6 @@
 # Implementation status
 
-This describes version 0.2.0. Date and exact
+This describes version 0.3.0. Date and exact
 check evidence live in [the release record](RELEASE_CHECK_RECORD.md); that record
 must be refreshed for each final release commit rather than copying old test counts.
 
@@ -17,6 +17,8 @@ must be refreshed for each final release commit rather than copying old test cou
 - Inspector with the result in one sentence, a grouped list of limits, one answer per
   limit and the evidence of every run; illustrative sample, honest median-of-trial-p95,
   keyboard, search, export, both themes and mobile layouts.
+- `run --progress json`: one JSON object per line for every trial and step. See
+  [progress for programs](RUNNER.md#progress-for-programs).
 - Experimental trusted Docker/k6 built-in HTTP runner: local images, target IDs,
   readiness, separate warmup/measurement, inspected configured limits/final state,
   partial output and owned-resource ledger cleanup.
@@ -63,7 +65,7 @@ arm64 and Linux x64, in Node and Python services: see
 ownership only, and illustrative values are not measurements. Sampled peak working set and
 CPU/throttling are stats-stream samples, not exact application peaks.
 
-The runner stays experimental in v0.1. Still open: overhead and noise on controlled
+The runner stays experimental. Still open: overhead and noise on controlled
 measurement hosts, crash recovery and daemon restarts on Linux, in-browser plan authoring,
 stateful-target resets and supporting services, and rootless or remote engines. It does not
 recommend production capacity or establish statistical significance.
