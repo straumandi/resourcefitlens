@@ -20,7 +20,7 @@ A local run takes about 6 minutes on an Apple silicon Mac (15 views in 5.8 minut
 
 ## Covered views
 
-App: illustrative sample (light, dark, phone), measured evidence with a run plan to review, preview-only session, run in progress, run cancelling after a lost connection, run whose cleanup failed, cancelled capture, local service unavailable, long identifiers, empty search, export review dialog. Site: full page (light, dark).
+App: illustrative sample (light, dark, phone list, phone answer), measured evidence with a run plan to review, preview-only session, run in progress, run cancelling after a lost connection, run whose cleanup failed, cancelled capture, local service unavailable, long identifiers, empty search, export review dialog. Site: full page (light, dark).
 
 ## Updating baselines
 

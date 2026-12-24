@@ -137,7 +137,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`recorded sample (${theme})`, async ({ page }) => {
     await open(page, app, theme);
     await expect(
-      page.getByRole('heading', { name: 'What does the next release need?' }),
+      page.getByRole('heading', { name: '1.9.0 fails at 4 of 6 limits that 1.8.2 passed.' }),
     ).toBeVisible();
     await shot(page, `app-sample-${theme}`);
   });
@@ -154,9 +154,18 @@ test('phone layout (dark)', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, app, 'dark');
   await expect(
-    page.getByRole('heading', { name: 'What does the next release need?' }),
+    page.getByRole('heading', { name: '1.9.0 fails at 4 of 6 limits that 1.8.2 passed.' }),
   ).toBeVisible();
   await shot(page, 'app-phone-dark');
+});
+
+test('one limit on a phone (dark)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, app, 'dark');
+  await page.getByRole('option', { name: /^128 MiB, 0.5 CPU/ }).click();
+  await page.getByRole('button', { name: 'Run 1 of 1.9.0' }).click();
+  await page.evaluate(() => scrollTo(0, 0));
+  await shot(page, 'app-phone-detail-dark');
 });
 
 test('measured evidence with a run plan to review (light)', async ({ page }) => {
@@ -249,8 +258,8 @@ test('long identifiers wrap (dark)', async ({ page }) => {
 
 test('empty search offers a way back (light)', async ({ page }) => {
   await open(page, app, 'light');
-  await page.getByPlaceholder('Budget…').fill('9999');
-  await expect(page.getByRole('heading', { name: 'No matching budgets' })).toBeVisible();
+  await page.getByPlaceholder('Find a limit').fill('9999');
+  await expect(page.getByRole('heading', { name: 'Nothing matches' })).toBeVisible();
   await shot(page, 'empty-search-light');
 });
 

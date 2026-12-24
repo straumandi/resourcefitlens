@@ -4,6 +4,7 @@ All notable changes to ResourceFitLens are recorded here. Versions follow [Seman
 
 ## Unreleased
 
+- New inspector layout. The first line says the whole result in one sentence, the list gives every memory and CPU limit its reason, and the selected limit shows the answer, every run and the next step without tabs. On phones the list and the answer take turns. Reports and command-line output are unchanged.
 - The inspector shows code in the system's code font on macOS instead of the browser's fallback.
 
 ## 0.1.1 - 2026-12-23

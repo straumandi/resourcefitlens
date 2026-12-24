@@ -17,7 +17,8 @@ import {
   type RunStatus,
   type SessionInfo,
 } from '../contracts';
-import { Badge, Heading, plural } from './shared';
+import { Heading, plural } from './shared';
+import { Tag, type Tone } from './workbench';
 
 const STAGES: RunPhase[] = [
   'preparing',
@@ -215,15 +216,26 @@ export function RunPanel({
     }
   };
   const h = (n: number) => headingLevel + n;
+  const review = plan && plan.summary.id === planId && (!run || terminal(run.phase)) && (
+    <PlanReview
+      plan={plan}
+      level={h(1)}
+      experiments={experiments}
+      consent={consent}
+      setConsent={setConsent}
+      busy={busy}
+      start={start}
+    />
+  );
   return (
     <section className="run-panel" aria-labelledby="run-panel-title">
       <div className="run-panel-head">
         <Heading level={h(0)} className="run-title">
           <span id="run-panel-title">Run an experiment</span>
         </Heading>
-        <Badge tone={experiments ? 'accent' : 'warn'}>
+        <Tag tone={experiments ? 'good' : 'warn'}>
           {experiments ? 'Runs enabled' : 'Preview only'}
-        </Badge>
+        </Tag>
       </div>
       <p className="run-reason">{info.capabilityReason}</p>
       <p role="status" className="sr-only">
@@ -253,17 +265,6 @@ export function RunPanel({
           </select>
         </label>
       )}
-      {plan && plan.summary.id === planId && (!run || terminal(run.phase)) && (
-        <PlanReview
-          plan={plan}
-          level={h(1)}
-          experiments={experiments}
-          consent={consent}
-          setConsent={setConsent}
-          busy={busy}
-          start={start}
-        />
-      )}
       {run && (
         <RunProgress
           run={run}
@@ -273,6 +274,17 @@ export function RunPanel({
           inspect={inspect}
         />
       )}
+      {review &&
+        (run ? (
+          <details className="run-again">
+            <summary>
+              {experiments ? 'Review the plan and run it again' : 'Review the plan'}
+            </summary>
+            {review}
+          </details>
+        ) : (
+          review
+        ))}
     </section>
   );
 }
@@ -328,9 +340,10 @@ function PlanReview({
         </dd>
         <dt>Policy</dt>
         <dd>
-          ≥{plan.policy.minValidTrials} valid trials, ≤{plan.policy.allowedFailures} failures, p95 ≤
-          {plan.policy.p95MaxMs} ms, error rate ≤
-          {Number((plan.policy.errorRateMax * 100).toFixed(4))}%
+          At least {plural(plan.policy.minValidTrials, 'valid trial', 'valid trials')} and at most{' '}
+          {plural(plan.policy.allowedFailures, 'failure', 'failures')}. In each, 95% of the answers
+          take {plan.policy.p95MaxMs} ms or less and at most{' '}
+          {Number((plan.policy.errorRateMax * 100).toFixed(4))}% of the requests fail.
         </dd>
         <dt>Plan digest</dt>
         <dd>
@@ -381,19 +394,19 @@ function RunProgress({
 }) {
   const done = terminal(run.phase);
   const current = STAGES.indexOf(run.phase);
-  const tone =
+  const tone: Tone =
     run.phase === 'complete'
       ? 'good'
       : run.phase === 'cancelled'
         ? 'neutral'
         : done
           ? 'bad'
-          : 'accent';
+          : 'neutral';
   return (
     <div className="run-progress" aria-label="Run progress" role="group">
       <div className="run-progress-head">
         <Heading level={level}>{done ? 'Last run' : 'Run in progress'}</Heading>
-        <Badge tone={tone}>{PHASE_LABEL[run.phase]}</Badge>
+        <Tag tone={tone}>{PHASE_LABEL[run.phase]}</Tag>
       </div>
       {connection === 'lost' && (
         <p role="alert" className="notice error-text">
@@ -429,7 +442,7 @@ function RunProgress({
         </p>
       )}
       {run.phase === 'cleanupFailed' && (
-        <div className="incomplete-notice" role="alert">
+        <div className="notice error-text" role="alert">
           <CircleAlert size={17} aria-hidden="true" />
           <span>
             <strong>Owned resources may remain.</strong> {run.error}

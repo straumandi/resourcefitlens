@@ -8,9 +8,11 @@ An experiment console built around one question: at which tested memory/CPU budg
 
 ## Inspector
 
-Read the experiment in this order: release identities → workload and host → outcome counts → budget matrix → finding and repetition evidence. The semantic comparison table retains explicit baseline/candidate columns, median-of-trial-p95 labels, and transparent policy. Selection uses an inset marker, tint and pressed state. The evidence panel keeps each version, repetition, validity reason, metric and container state inspectable. Inconclusive outcomes use a neutral finding instead of a failure-colored panel.
+The first line says the whole result in one sentence, next to the two releases and the verdict with its exit code. Below it, a grouped list of memory and CPU limits stands beside the answer for the selected limit. The answer reads from top to bottom: both outcomes, what happened, why, every run, the next step, how the result was decided, and where the evidence comes from. No tabs, no counters without a sentence. Each run opens in place and shows its validity reason, metrics and container state. Inconclusive results stay neutral and never read as a pass. Selection uses a marker and `aria-selected` in addition to color. Example data is labelled above the result.
 
-Keep meaningful type sizes. On phones and narrow workspaces, the table scrolls inside a named keyboard-focusable region with a sticky budget column. A scroll hint and explicit link to selected-budget evidence support the narrower layout. On wide screens, matrix and detail sit side by side; intermediate embedded layouts keep the finding beside the trial inspector. Long identifiers, workload descriptions and diagnostics wrap within their own containers.
+On narrow screens the list comes first; choosing a limit shows its answer with a way back. The table of runs keeps its columns and wraps inside them, so nothing scrolls sideways. Long identifiers, workload descriptions and diagnostics wrap within their own containers.
+
+The layout comes from `packages/ui/workbench.tsx` and `workbench.css`, which are identical in the three Lens repositories; change them in all three. The sentences come from `packages/ui/wording.ts`. Change a sentence there, not in a component, and extend `tests/e2e/wording.spec.ts`. An exit code alone is never called an out-of-memory stop, and a result holds for the tested load only.
 
 ## Project site
 
@@ -20,6 +22,6 @@ Write for someone who has never seen the tool: say what it does and what the rea
 
 ## Interaction and verification
 
-Use rem tokens with a 12px floor, readable contrast, visible focus, semantic headings/table, Ctrl/Cmd+K search, arrow-key tabs, Radix dialogs and reduced-motion support. Themes follow the system until the visitor chooses. Preserve the full creator credit and saturated red heart in both themes.
+Use rem tokens with a 12px floor, readable contrast, visible focus, semantic headings/table, Ctrl/Cmd+K search, arrow keys in the list and tabs, Radix dialogs and reduced-motion support. Themes follow the system until the visitor chooses. Preserve the full creator credit and saturated red heart in both themes.
 
-Review actual app/site browser captures at phone, tablet and desktop sizes in both themes. Keep search/filter, import/export, budget selection and repetition navigation working. Test table scrolling without page overflow and neutral presentation of incomplete imported evidence. Current-head CI remains required; owner action is still necessary to merge, publish or change repository visibility.
+Review actual app/site browser captures at phone, tablet and desktop sizes in both themes. Keep search/filter, import/export, limit selection and the evidence of every run working. Test narrow layouts without sideways scrolling and neutral presentation of incomplete imported evidence. Current-head CI remains required; owner action is still necessary to merge, publish or change repository visibility.

@@ -16,4 +16,8 @@ Performed by an agent driving the browser through Playwright, not by a person us
 | Long identifiers    | 200-character image references wrap without horizontal page scroll                                                                                           | Visual baseline `long-identifiers-dark`                                                |
 | Contrast and themes | Both themes pass axe colour-contrast on every audited view, switched through the app's own toggle                                                            | Automated                                                                              |
 
+## Update — 24 December 2026, inspector redesign
+
+The limits are now one list with one tab stop, arrow keys, Home and End. There are no trial tabs; a button in each row of the run table shows that run's evidence. On narrow screens the list and the answer take turns; focus moves to the answer and back to the chosen limit. The browser tests cover this, and axe passes on every audited view in both themes. The rows on the matrix and trial tabs above describe the earlier layout.
+
 **Not done:** a pass with VoiceOver, NVDA or JAWS, and Windows High Contrast / forced-colours mode. Screen-reader output was inferred from roles and names, not heard. A person should do both before release.

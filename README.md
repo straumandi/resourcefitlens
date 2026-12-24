@@ -8,7 +8,7 @@
 
 ## One release question
 
-A candidate can pass functional tests yet fail a deployment budget that worked before. ResourceFitLens compares paired trials under declared memory/CPU budgets, with a transparent threshold and repetition policy. Select a cell to inspect every trial behind its outcome.
+A candidate can pass functional tests yet fail a deployment budget that worked before. ResourceFitLens compares paired trials under declared memory/CPU budgets, with a transparent threshold and repetition policy. Select a limit to inspect every trial behind its outcome.
 
 | Baseline                 | Candidate | Interpretation                                              |
 | ------------------------ | --------- | ----------------------------------------------------------- |
@@ -115,9 +115,9 @@ The skill does not install the program itself. `compare` and `plan` start nothin
 
 Run `cargo run -- demo` for the interactive source preview, or `pnpm dev:site` for its matching site. The app and site share a glacier-blue fitted-frame identity with coordinated light and dark themes. The original vector mark is in [assets/logo.svg](assets/logo.svg).
 
-A resource-budget table leads to per-version repetitions, measured fields, validity reasons, termination state, and the policy behind each result. The experiment console leads from a readable comparison matrix to a focused finding and individual trial evidence. A sticky budget column and bounded table scrolling preserve the comparison on small screens. Passing, failing and inconclusive findings remain visually distinct. Both themes, keyboard search/tabs, visible focus and reviewed export are supported.
+The first line says what happened in one sentence. Below it, every memory and CPU limit has its result; choose one to see why it failed, every run of both releases, and what to do next. Results without enough evidence stay visibly undecided. Search with Ctrl/Cmd+K, open your own evidence, and review an export before you share it. It works with the keyboard and on a phone.
 
-![ResourceFitLens experiment console in dark mode, with a budget matrix and selected trial evidence](assets/inspector-preview.webp)
+![ResourceFitLens inspector: the result in one sentence, the list of limits, and every run at the selected limit](assets/inspector-preview.webp)
 
 <details>
 <summary>See the matching project site</summary>
@@ -198,7 +198,7 @@ flowchart TD
   Runner --> Evidence
   Engine --> CLI["CLI and portable exports"]
   Engine --> API["Authenticated evidence-only local API"]
-  API --> UI["React budget and trial inspector"]
+  API --> UI["React inspector"]
 ```
 
 Rust/Tokio handle analysis, CLI, supervised Docker commands, cancellation, and a local Axum service. React/TypeScript, Vite, Tailwind, Radix dialogs, and TanStack Query power the app and static site. The shared report JSON Schema is generated from Rust. Files and an owned-resource ledger keep persistence explicit; no database or cloud service is required.
