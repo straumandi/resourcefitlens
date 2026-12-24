@@ -10,7 +10,7 @@ An experiment console built around one question: at which tested memory/CPU budg
 
 The first line says the whole result in one sentence, next to the two releases and the verdict with its exit code. Below it, a grouped list of memory and CPU limits stands beside the answer for the selected limit. The answer reads from top to bottom: both outcomes, what happened, why, every run, the next step, how the result was decided, and where the evidence comes from. No tabs, no counters without a sentence. Each run opens in place and shows its validity reason, metrics and container state. Inconclusive results stay neutral and never read as a pass. Selection uses a marker and `aria-selected` in addition to color. Example data is labelled above the result.
 
-On narrow screens the list comes first; choosing a limit shows its answer with a way back. The table of runs folds into lines, so nothing scrolls sideways. Long identifiers, workload descriptions and diagnostics wrap within their own containers.
+On narrow screens the list comes first; choosing a limit shows its answer with a way back. The table of runs keeps its columns and wraps inside them, so nothing scrolls sideways. Long identifiers, workload descriptions and diagnostics wrap within their own containers.
 
 The layout comes from `packages/ui/workbench.tsx` and `workbench.css`, which are identical in the three Lens repositories; change them in all three. The sentences come from `packages/ui/wording.ts`. Change a sentence there, not in a component, and extend `tests/e2e/wording.spec.ts`. An exit code alone is never called an out-of-memory stop, and a result holds for the tested load only.
 
