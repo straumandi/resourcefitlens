@@ -10,6 +10,7 @@
   "repository": "https://github.com/straumandi/resourcefitlens",
   "license": "MIT",
   "keywords": ["docker", "k6", "memory", "performance", "containers"],
+  "skills": "./",
   "mcpServers": {
     "resourcefitlens": {
       "command": "resourcefitlens",

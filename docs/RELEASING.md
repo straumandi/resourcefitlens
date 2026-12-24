@@ -82,7 +82,7 @@ Name availability (checked 23 October 2026): `resourcefitlens` on npm and crates
 
 ## Release procedure (owner)
 
-1. Choose the version. Update `version` in `package.json`, `crates/resourcefitlens/Cargo.toml` and `.claude-plugin/plugin.json` (they must match; packaging or `pnpm check` fails otherwise), run `cargo build` to refresh `Cargo.lock`, and move the `Unreleased` notes in `CHANGELOG.md` under the version.
+1. Choose the version. Update `version` in `package.json`, `crates/resourcefitlens/Cargo.toml` and `skills/.claude-plugin/plugin.json` (they must match; packaging or `pnpm check` fails otherwise), run `cargo build` to refresh `Cargo.lock`, and move the `Unreleased` notes in `CHANGELOG.md` under the version.
 2. Merge that change through the normal PR gate.
 3. Run **Release candidate validation** on main and wait for it to pass. Pull requests start it only when release tools change, so nothing else checks the packaged inspector with real Docker.
 4. Tag the merge commit `v<version>` and push the tag.
