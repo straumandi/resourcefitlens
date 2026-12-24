@@ -1,0 +1,14 @@
+{
+  "name": "resourcefitlens",
+  "description": "Tests whether a new release of a service still fits its memory and CPU limits. Adds read-only tools that check plans and read results, and a skill for the workflow. Needs the resourcefitlens program.",
+  "owner": {
+    "name": "Andreas Armanious",
+    "url": "https://github.com/straumandi"
+  },
+  "plugins": [
+    {
+      "name": "resourcefitlens",
+      "source": "./"
+    }
+  ]
+}
