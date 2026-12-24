@@ -1,0 +1,66 @@
+name: Warm caches
+# A pull request can restore caches from main but not from another pull request. When a cache
+# key changes on main, this builds the caches again. It runs no checks: ci.yml did that.
+on:
+  push:
+    branches: [main]
+    paths:
+      - Cargo.lock
+      - Cargo.toml
+      - crates/*/Cargo.toml
+      - pnpm-lock.yaml
+      - rust-toolchain.toml
+      - tools/security-tools.json
+      - .github/actions/setup/action.yml
+      - .github/workflows/warm-caches.yml
+permissions:
+  contents: read
+concurrency:
+  group: warm-caches
+  cancel-in-progress: true
+jobs:
+  rust:
+    strategy:
+      matrix:
+        include:
+          - cache: debug
+            # The same builds as tools/check.mjs.
+            build: cargo clippy --locked --all-targets --all-features && cargo build --locked --all-targets --all-features
+          - cache: release
+            build: cargo build --release --locked
+    runs-on: sengi-basic-2-ubuntu-2404
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust-cache: ${{ matrix.cache }}
+      - run: ${{ matrix.build }}
+  security-tools:
+    runs-on: sengi-basic-2-ubuntu-2404
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: tools
+        with:
+          path: .tools/bin
+          key: security-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/security-tools.json') }}
+      - if: steps.tools.outputs.cache-hit != 'true'
+        run: node tools/install-security.mjs
+  # GitHub-hosted runners have their own cache.
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: engine
+      - run: cargo build --locked

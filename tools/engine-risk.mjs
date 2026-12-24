@@ -7,8 +7,8 @@ export function requiresEngine(files) {
   return files.some(
     (file) =>
       !(
-        /^(docs\/|apps\/|packages\/ui\/|tests\/e2e\/)/.test(file) ||
-        /^(README\.md|AGENTS\.md|LICENSE|CONTRIBUTING\.md)$/.test(file)
+        /^(docs\/|apps\/|packages\/ui\/|tests\/e2e\/|tests\/visual\/)/.test(file) ||
+        /^(README|AGENTS|CHANGELOG|CONTRIBUTING|SECURITY|SUPPORT)\.md$|^LICENSE$/.test(file)
       ),
   );
 }

@@ -1,0 +1,23 @@
+name: Set up the project
+description: Installs the pinned Node, pnpm and Rust versions and the locked packages, from caches.
+inputs:
+  rust-cache:
+    description: Which Cargo build cache to use, debug or release.
+    required: true
+runs:
+  using: composite
+  steps:
+    # Reads the pnpm version from package.json.
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      with:
+        node-version: 24
+        cache: pnpm
+    # Reads the version and components from rust-toolchain.toml.
+    - run: rustup toolchain install --no-self-update
+      shell: bash
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        shared-key: ${{ inputs.rust-cache }}
+    - run: pnpm install --frozen-lockfile
+      shell: bash

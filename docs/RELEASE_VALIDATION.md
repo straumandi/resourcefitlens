@@ -112,7 +112,7 @@ Artifacts retain the scenarios/bundles and browser screenshots/traces.
 provisioned `resourcefitlens-fixture:baseline`/k6 images after `pnpm package`.
 It requires keyboard consent, follows actual measured progress, completes a run,
 reloads/cancels another, inspects conservative evidence, checks both themes/axe
-and mobile layouts, and verifies cleanup. Existing ordinary `@live` browser tests
+and mobile layouts, and verifies cleanup. The ordinary browser journeys
 continue to use protocol doubles; they are not relabelled as engine evidence.
 
 A successful shared CI campaign establishes behavior on that recorded host, not

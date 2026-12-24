@@ -1,5 +1,5 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "mergeAuthority": "owner",
   "verification": "risk-based",
   "toolVersions": {
@@ -10,7 +10,7 @@
     "ajv": "8.20.0"
   },
   "sharedFiles": {
-    ".engineering/AGENTS.common.md": "2882dd38501a1c0f837226b57bc0e671a6ac3900dc1c9a5dd86dac2493ac9709",
+    ".engineering/AGENTS.common.md": "e9e203be32264f0dab36a771579c4bc616549bf1f8e3083be897f03f48423bc2",
     ".oxlintrc.json": "380eef4c677e9417522b2ad3afb09253dced25cdb36d8662128037e92d7ed489",
     ".oxfmtrc.json": "9009a6abdd3427cbb123de9bbc6df81c74ad084e78dddfd32522e26d5301bd68",
     "rust-toolchain.toml": "d13306be0ecda81ce779baa290ffb417380d525928477f16200884b5169cca33",
@@ -18,11 +18,11 @@
     "tools/check-policy.mjs": "988428ddfa9a8028c30df31414ca213517a592342c745be97dc9bd2ed23baf55",
     "tools/check-policy.test.mjs": "32cf03c68ed3723878ad12a94ea2c6e296198f554c58ea1369c3d886fba1e5de",
     "tools/check-contracts.mjs": "ced34bf849c6a932a468c76ec684fd9b19d052c61618dd0683ad71c2bb7cf8ed",
-    "tools/check-security.mjs": "776e64c675445c9269e7a54343cc400020561cb9edcf6963b5531672dc069e01",
+    "tools/check-security.mjs": "04f17188af98120fdc80cd215ffe65bf232452dc291e9e0e19a62daa4236feb6",
     "tools/install-security.mjs": "1c509611d86af61715b01ef61d9e9973ee1db4086c8246789e37e1e5caff6f64",
-    "tools/quality-gate.mjs": "3d4e0a8d5dee99fe08cfdc4ec708e89c3e118fd7e8e3442b23e6e9023572d264",
-    "tools/quality-gate.test.mjs": "2f3a55622e63415a1de6841e17f575bd892f0410d498e836599269f4992cdf68",
-    "docs/engineering/STANDARD.md": "fba682f2ba22a5de4b9faed7a6f39c0c3d181cb01784bcbda741ce8ef9c7eb8e",
+    "tools/quality-gate.mjs": "35171a0a11bfc9a8fb43e0cd977915721b6422221a1bfdeb272fbe1865e573e7",
+    "tools/quality-gate.test.mjs": "10c76aa8abca88660f30882710917dc982798dbb1ffe1a1de83d1576927111cb",
+    "docs/engineering/STANDARD.md": "d1a91ab1f739980e87af8bbae77b211261eefcfc07d651379f057411eb0079ee",
     "docs/engineering/TOOLING.md": "9970e0b509cc8fd4cbcd13f56766d75009cb3154c226e51f1ad7be23fb7f2740"
   }
 }

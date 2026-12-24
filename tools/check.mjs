@@ -10,8 +10,9 @@ const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
 for (const script of ['check:policy', 'format:check', 'lint', 'typecheck']) run(pnpm, [script]);
 run('cargo', ['fmt', '--all', '--check']);
 run('cargo', ['clippy', '--locked', '--all-targets', '--all-features', '--', '-D', 'warnings']);
+// One build for the program and its tests: the next steps need both.
+run('cargo', ['build', '--locked', '--all-targets', '--all-features']);
 run('cargo', ['test', '--locked', '--all-features']);
-run('cargo', ['build', '--locked']);
 run(pnpm, ['check:contracts']);
 run(pnpm, ['test:contracts']);
 run(pnpm, ['build']);

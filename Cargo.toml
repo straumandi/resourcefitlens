@@ -1,3 +1,7 @@
 [workspace]
 members = ["crates/resourcefitlens"]
 resolver = "2"
+
+# Panics still name the source line; builds are smaller and faster.
+[profile.dev]
+debug = "line-tables-only"
