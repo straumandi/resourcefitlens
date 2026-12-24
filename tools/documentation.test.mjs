@@ -17,7 +17,7 @@ const docs = [
   'docs/RELEASE_READINESS.md',
   'docs/RELEASE_VALIDATION.md',
   'docs/RUNNER.md',
-  'docs/release-notes/v0.1.2.md',
+  'docs/release-notes/v0.2.0.md',
 ];
 test('documentation links resolve locally and images retain meaningful alt text', () => {
   let links = 0;
@@ -60,7 +60,7 @@ test('checked-in workflow and packaged preview documentation preserve release bo
   assert.match(read('LICENSE'), /Copyright \(c\) 2026 Andreas Armanious/);
   assert.match(read('docs/THIRD_PARTY_NOTICES.md'), /0e55a8ef2db1913cb35f81ae09ffdb58b5422319/);
   // The runner's label must always come with its reason, its evidence and its limits.
-  for (const name of ['README.md', 'docs/RUNNER.md', 'docs/release-notes/v0.1.2.md']) {
+  for (const name of ['README.md', 'docs/RUNNER.md', 'docs/release-notes/v0.2.0.md']) {
     const text = read(name).replace(/\s+/g, ' ');
     assert.match(text, /experimental/i, name);
     assert.match(text, /not been (measured|quantified)[^.]*(benchmark hosts|yet)/, name);
