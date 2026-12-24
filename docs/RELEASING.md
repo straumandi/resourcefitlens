@@ -84,9 +84,10 @@ Name availability (checked 23 October 2026): `resourcefitlens` on npm and crates
 
 1. Choose the version. Update `version` in `package.json` and `crates/resourcefitlens/Cargo.toml` (they must match; packaging fails otherwise), run `cargo build` to refresh `Cargo.lock`, and move the `Unreleased` notes in `CHANGELOG.md` under the version.
 2. Merge that change through the normal PR gate.
-3. Tag the merge commit `v<version>` and push the tag.
-4. Run **Release archives (manual)** on the tag with `publish` checked. It builds and smoke-tests both archives, verifies the checksums again and then creates a **draft** release with all assets. Any failure means no draft. Leave `publish` unchecked to try the build without a draft.
-5. Review the draft (assets, checksums, notes) and run `gh attestation verify` on both archives, then publish it.
+3. Run **Release candidate validation** on main and wait for it to pass. Pull requests start it only when release tools change, so nothing else checks the packaged inspector with real Docker.
+4. Tag the merge commit `v<version>` and push the tag.
+5. Run **Release archives (manual)** on the tag with `publish` checked. It builds and smoke-tests both archives, verifies the checksums again and then creates a **draft** release with all assets. Any failure means no draft. Leave `publish` unchecked to try the build without a draft.
+6. Review the draft (assets, checksums, notes) and run `gh attestation verify` on both archives, then publish it.
 
 ### Rollback
 

@@ -253,6 +253,7 @@ test('accessibility baseline: text floor and keyboard list', async ({ page }) =>
     page.getByRole('heading', { name: '1.9.0 runs out of memory at this limit. 1.8.2 passes.' }),
   ).toBeVisible();
   expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
+  await expect(page.getByRole('contentinfo')).toContainText('No telemetry.');
   // The list is one tab stop; the arrow keys choose within it, Home and End jump.
   const options = page.getByRole('option');
   await options.first().focus();

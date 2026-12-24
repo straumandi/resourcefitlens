@@ -55,6 +55,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
   // Embedded in the site, the page owns h1 and the section h2; the inspector starts at h3.
   const level = (n: number) => (embedded ? n + 2 : n);
   const Workspace = embedded ? 'section' : 'main';
+  const Footer = embedded ? 'div' : 'footer';
   const show = (next: Report, label: string) => {
     setRunLabel(label);
     setReport(next);
@@ -122,11 +123,11 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
           <Comparison key={shown} report={report} level={level} />
         </div>
       </Workspace>
-      <div className="app-footer">
+      <Footer className="app-footer">
         <span>Runs on your computer. No telemetry.</span>
         <span>A tested limit is not a production recommendation.</span>
         {!embedded && <CreatorCredit />}
-      </div>
+      </Footer>
     </div>
   );
 }

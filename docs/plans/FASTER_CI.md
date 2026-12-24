@@ -25,6 +25,8 @@ Acceptance: a pull request gets the same guarantees in clearly less time, no che
 
 ## Tests
 
+- `pnpm test:release-browser` (packaged inspector, real Docker) had expected old texts since the redesign in #104. This pull request started it again, because it changes release tools, and it failed. The test now matches the inspector. It then found that the footer was not a landmark, which is fixed. The release procedure now runs this workflow before the tag.
+
 No assertion was dropped.
 
 - The layout matrix is two tests, one per theme, so that two workers can share it.

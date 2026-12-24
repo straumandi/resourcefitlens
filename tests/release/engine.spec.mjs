@@ -68,9 +68,9 @@ for (const theme of ['light', 'dark']) {
         await expect(progress).toContainText('2 of 2 trials recorded');
       }
       await page.getByRole('button', { name: 'Inspect evidence' }).click();
-      await expect(page.getByText('Measured run', { exact: true })).toBeVisible();
+      await expect(page.getByText('Measured run · this session')).toBeVisible();
       await expect(page.getByRole('group', { name: 'Report verdict' })).toContainText(
-        theme === 'dark' ? 'INCONCLUSIVE' : 'PASS · CLI EXIT 0',
+        theme === 'dark' ? 'inconclusive CLI exit code 2' : 'pass CLI exit code 0',
       );
       const audit = await new AxeBuilder({ page }).analyze();
       expect(audit.violations).toEqual([]);
