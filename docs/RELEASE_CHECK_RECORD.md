@@ -1,5 +1,28 @@
 # Release/support check record
 
+## 0.3.0 release candidate (24 December 2026)
+
+Checked at `b266a51`; only this record and the two site images were added afterwards. The tagged
+commit's own evidence is its _Release archives (manual)_ run. This record does not approve publication.
+
+| Item                    | Result                                                                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Environment             | macOS arm64, Rust 1.99.1, Node 26.15.1, pnpm 11.25.0, Docker Desktop with Engine 29.9.2                                                                 |
+| `pnpm check`            | passed                                                                                                                                                  |
+| `pnpm check:ui`         | passed, 26 journeys                                                                                                                                     |
+| `pnpm test:visual`      | 14 views unchanged; the two site images changed only in the version of the download commands, both reviewed                                             |
+| `pnpm test:engine`      | passed                                                                                                                                                  |
+| `pnpm validate:release` | passed with the packaged program and real Docker                                                                                                        |
+| Clean package and smoke | passed, 7 checks, `sourceDirty: false`, 149 inventory components                                                                                        |
+| `pnpm test:packaged-ui` | passed, 26 journeys                                                                                                                                     |
+| Compatibility           | the sample evidence of the published 0.1.0, 0.1.1, 0.1.2 and 0.2.0 archives gives the same report in 0.3.0, and so does evidence from a real Docker run |
+| `pnpm audit`            | passed at level high                                                                                                                                    |
+| `pnpm check:security`   | not run locally; see the PR's `security` job                                                                                                            |
+| Linux x64               | not run locally; see the PR's CI                                                                                                                        |
+| Publication             | **Not performed**                                                                                                                                       |
+
+Known limitations: archives are not signed or notarized. The Docker/k6 runner is experimental.
+
 ## 0.2.0 release candidate (24 December 2026)
 
 Checked at `34cbea9`; only this record and the two site images were added afterwards. The tagged
