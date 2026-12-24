@@ -67,6 +67,17 @@ resourcefitlens run plan.json --output experiment.json --trust
 
 Trials run one after another. `plan` prints the number of trials and seconds; allow extra time for starting and removing containers. The run removes its own containers and network. If it was killed, use `resourcefitlens cleanup --ledger experiment.owned.json`. Do not use `docker prune`.
 
+A run can take many minutes. Versions after 0.2.0 can report every step as one JSON object per line on stderr, so start the run in the background and read the last line when you want to know where it is:
+
+```sh
+resourcefitlens run plan.json --output experiment.json --trust --progress json 2> progress.jsonl
+tail -n 1 progress.jsonl
+```
+
+- A `step` line names the step that is active now and its trial; `trialStarted` has the planned `totalTrials`. There is no percentage and no estimated end. Do not invent one.
+- `warmup` and `measuring` last as long as the plan says, and the run stops itself 30 seconds after that. A step that is quiet for that long is not stuck.
+- The last line is always `finished`, with the exit code and, if it failed, the `error`. If the process is gone without this line, it was killed: use `cleanup`.
+
 ## 4. Read the result
 
 ```sh

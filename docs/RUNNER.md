@@ -31,6 +31,31 @@ Readiness uses bounded single-request probes. Optional warmup runs separately fr
 
 Commands are invoked as argument arrays, not shell strings, with deadlines and bounded output.
 
+### Progress for programs
+
+By default `run` prints the Docker context and one line per trial on stderr, for people. `run --progress json` prints one JSON object per line on stderr instead, and nothing else. Stdout has the same summary in both cases.
+
+```json
+{"elapsedMs":0,"event":"started","schemaVersion":1,"totalTrials":4}
+{"elapsedMs":0,"event":"step","step":"preparing"}
+{"elapsedMs":1563,"event":"trialStarted","trial":1,"totalTrials":4,"budget":{"id":"128-1","memoryMiB":128,"cpu":1.0},"variant":"baseline","repetition":1}
+{"elapsedMs":4176,"event":"step","step":"measuring","trial":1}
+{"elapsedMs":10714,"event":"trialFinished","trial":1,"outcome":"pass"}
+{"elapsedMs":43002,"event":"step","step":"cleanup"}
+{"elapsedMs":44308,"event":"cleanupFinished","complete":true,"residual":[]}
+{"elapsedMs":44319,"event":"finished","exitCode":1,"completion":"complete"}
+```
+
+These are lines from a real run, with most of the steps left out. `resourcefitlens schema --contract progress` prints the JSON Schema of a line.
+
+- Steps are `preparing`, `readiness`, `warmup`, `measuring`, `collecting` and `cleanup`. A `step` line is written when the step begins, so the last line says what is happening now.
+- `elapsedMs` is measured. There is no percentage and no estimated end.
+- `trialFinished` has the outcome of the report. A trial that was cancelled or could not be set up is `invalid`.
+- `finished` is the last line, also when the plan is refused or `--trust` is missing. It has the exit code of the command and the error. A process that ended without it was killed; see [crash and daemon loss](#crash-and-daemon-loss). Wrong command-line options are still reported as plain text.
+- Secrets from the environment and the home directory are redacted, as in the evidence. Docker context, engine and image identities are in `<output>.preflight.json`.
+- If the reader closes the pipe, the run continues and still cleans up.
+- `schemaVersion` changes when a reader would break. New fields and events can appear without that; ignore what you do not know.
+
 ### Durable recovery information
 
 - **Ledger** (`<output>.owned.json`): run ID, pinned endpoint and daemon ID, and every container/network name, each recorded _before_ the resource is created. It is replaced atomically and durably (unique temporary file, `fsync`, rename, directory `fsync`), so a crash at any instant leaves either the previous or the new ledger, never a partial one or a stale temporary that blocks the next write.

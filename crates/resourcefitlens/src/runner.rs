@@ -136,6 +136,12 @@ pub struct Ledger {
     #[serde(default)]
     pub checkpoint: Option<String>,
 }
+impl Plan {
+    /// Budgets × repetitions × 2 versions.
+    pub fn total_trials(&self) -> usize {
+        self.budgets.len() * self.repetitions * 2
+    }
+}
 pub fn validate(p: &Plan) -> Result<()> {
     ensure!(p.schema_version == 1, "Unsupported plan schema");
     validate_budgets(&p.budgets)?;
@@ -189,7 +195,7 @@ pub fn validate(p: &Plan) -> Result<()> {
         );
     }
     ensure!(
-        p.budgets.len() * p.repetitions * 2 <= 120,
+        p.total_trials() <= 120,
         "Preview supports at most 120 total trials"
     );
     ensure!(
@@ -1216,6 +1222,7 @@ async fn run_checked(
         });
         // A failed evidence write must never bypass owned-resource cleanup or the final save.
         checkpoint_error = checkpoint(&checkpoint_path, &experiment).err();
+        progress(Event::Evidence(Box::new(experiment.clone())));
     }
     progress(Event::Stage(Stage::Cleanup));
     let cleaned = cleanup(&ledger).await;
