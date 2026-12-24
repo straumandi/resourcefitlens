@@ -148,7 +148,7 @@ impl Server {
     #[tool(
         name = "compare_releases",
         title = "Compare two releases under their limits",
-        description = "Read the evidence that `resourcefitlens run` saved and compare the baseline and candidate release at every memory and CPU budget: verdict, OOM kills, failed exits, latency, errors and sampled memory. Runs nothing. The result holds for the recorded workload, host and limits only; inconclusive is not a pass.",
+        description = "Read the evidence that `resourcefitlens run` saved and compare the baseline and candidate release at every memory and CPU budget: verdict, OOM kills, failed exits, latency, errors and sampled memory. A budget where every trial passed is shortened to its limits and p95; pass `budget` for its details. Runs nothing. The result holds for the recorded workload, host and limits only; inconclusive is not a pass.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,

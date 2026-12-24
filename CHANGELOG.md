@@ -4,6 +4,8 @@ All notable changes to ResourceFitLens are recorded here. Versions follow [Seman
 
 ## Unreleased
 
+- **Changed format:** in `compare --brief` and the MCP tool `compare_releases`, a `stable` budget where every trial passed has only its limits and the median p95 of both releases (`baselineP95Ms`, `candidateP95Ms`), without `title`, `baseline` and `candidate`. `--budget` still shows everything. Every budget is still listed, and the full report (`compare --json`) is unchanged.
+
 ## 0.1.2 - 2026-12-24
 
 Summary: [release notes](docs/release-notes/v0.1.2.md).

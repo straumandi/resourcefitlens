@@ -28,6 +28,8 @@ The project is the folder in which the client starts the server. To choose anoth
 
 The input schema of `check_plan` describes every field of a plan, so an agent can draft one and correct it before anything is saved. With `budget`, `compare_releases` also lists each trial of that budget. Answers are structured and come with a JSON Schema.
 
+`compare_releases` always lists every tested budget. When a budget is `stable` and every trial of both releases passed, its entry has only the limits and the median p95 of both releases (`baselineP95Ms`, `candidateP95Ms`). Every other budget, and a budget requested with `budget`, is described in full.
+
 The same comparison is available in a terminal: `resourcefitlens compare experiment.json --brief`.
 
 ## What it cannot do

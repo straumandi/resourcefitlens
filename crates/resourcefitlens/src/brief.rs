@@ -2,7 +2,7 @@
 //! computed from the same report as every other output and never decide anything themselves.
 use crate::{
     model::{
-        CellOutcome, Completion, Group, GroupOutcome, Policy, Report, TrialOutcome, Variant,
+        Cell, CellOutcome, Completion, Group, GroupOutcome, Policy, Report, TrialOutcome, Variant,
         VerdictOutcome,
     },
     runner::{self, Plan},
@@ -99,9 +99,25 @@ pub struct BudgetResult {
     pub memory_mi_b: u64,
     pub cpu: f64,
     pub outcome: CellOutcome,
-    pub title: String,
-    pub baseline: Release,
-    pub candidate: Release,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "String")]
+    pub title: Option<String>,
+    /// Left out, like `candidate`, when the outcome is stable and every trial of both releases
+    /// passed. Request the budget to see it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Release")]
+    pub baseline: Option<Release>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Release")]
+    pub candidate: Option<Release>,
+    /// Median p95 of the baseline, only without `baseline`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "f64")]
+    pub baseline_p95_ms: Option<f64>,
+    /// Median p95 of the candidate, only without `candidate`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "f64")]
+    pub candidate_p95_ms: Option<f64>,
 }
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -134,7 +150,7 @@ pub struct Brief {
     pub workload: String,
     pub host: String,
     pub policy: Policy,
-    /// Regressions first.
+    /// Every tested budget, regressions first.
     pub budgets: Vec<BudgetResult>,
     /// Single trials, only for a requested budget.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -160,6 +176,12 @@ fn release(group: &Group) -> Release {
         max_error_rate: largest(&mut trials().filter_map(|t| t.error_rate)),
         peak_memory_mi_b: largest(&mut trials().filter_map(|t| t.peak_memory_mi_b)),
     }
+}
+/// A stable budget can still contain failed, killed or unusable trials if the policy allows
+/// them. Only one without any is safe to shorten.
+fn nothing_to_explain(cell: &Cell) -> bool {
+    let clean = |g: &Group| g.trials.iter().all(|t| t.outcome == TrialOutcome::Pass);
+    cell.outcome == CellOutcome::Stable && clean(&cell.baseline) && clean(&cell.candidate)
 }
 /// Shortens a report. With `budget`, only that budget is shown, together with its trials.
 pub fn brief(report: &Report, budget: Option<&str>) -> Result<Brief> {
@@ -216,14 +238,20 @@ pub fn brief(report: &Report, budget: Option<&str>) -> Result<Brief> {
         policy: e.policy.clone(),
         budgets: cells
             .into_iter()
-            .map(|c| BudgetResult {
-                budget: clip(&c.budget.id),
-                memory_mi_b: c.budget.memory_mi_b,
-                cpu: c.budget.cpu,
-                outcome: c.outcome,
-                title: c.title.clone(),
-                baseline: release(&c.baseline),
-                candidate: release(&c.candidate),
+            .map(|c| {
+                let short = budget.is_none() && nothing_to_explain(c);
+                let p95 = |g: &Group| g.median_trial_p95_ms.filter(|_| short);
+                BudgetResult {
+                    budget: clip(&c.budget.id),
+                    memory_mi_b: c.budget.memory_mi_b,
+                    cpu: c.budget.cpu,
+                    outcome: c.outcome,
+                    title: (!short).then(|| c.title.clone()),
+                    baseline: (!short).then(|| release(&c.baseline)),
+                    candidate: (!short).then(|| release(&c.candidate)),
+                    baseline_p95_ms: p95(&c.baseline),
+                    candidate_p95_ms: p95(&c.candidate),
+                }
             })
             .collect(),
         trials,
@@ -324,10 +352,48 @@ mod tests {
                 .find(|c| c.budget.id == shown.budget)
                 .unwrap();
             assert_eq!(shown.outcome, cell.outcome);
-            assert_eq!(shown.candidate.outcome, cell.candidate.outcome);
+            assert_eq!(
+                shown.baseline.is_none(),
+                cell.outcome == CellOutcome::Stable
+            );
+            assert_eq!(
+                shown.candidate.is_none(),
+                cell.outcome == CellOutcome::Stable
+            );
+            if let Some(candidate) = &shown.candidate {
+                assert_eq!(candidate.outcome, cell.candidate.outcome);
+                assert_eq!(shown.candidate_p95_ms, None);
+            } else {
+                assert_eq!(shown.candidate_p95_ms, cell.candidate.median_trial_p95_ms);
+                assert_eq!(shown.baseline_p95_ms, cell.baseline.median_trial_p95_ms);
+            }
         }
         let short = serde_json::to_string(&brief).unwrap().len();
         assert!(short * 3 < serde_json::to_string(&report).unwrap().len());
+    }
+    #[test]
+    fn a_stable_budget_is_short_only_when_no_trial_failed() {
+        let stable = |value: Value, budget: Option<&str>| {
+            let report = crate::model::analyze(value).unwrap();
+            let shown = brief(&report, budget).unwrap().budgets;
+            let mut stable = shown.into_iter().filter(|b| b.budget == "512-1.0");
+            stable.next().unwrap()
+        };
+        assert!(stable(evidence(), None).candidate.is_none());
+        assert!(stable(evidence(), Some("512-1.0")).candidate.is_some());
+
+        let mut value = evidence();
+        value["policy"]["allowedFailures"] = json!(1);
+        let trials = value["trials"].as_array_mut().unwrap();
+        let killed = trials
+            .iter_mut()
+            .find(|t| t["budgetId"] == "512-1.0" && t["variant"] == "candidate")
+            .unwrap();
+        killed["oomKilled"] = json!(true);
+        let shown = stable(value, None);
+        assert_eq!(shown.outcome, CellOutcome::Stable);
+        assert_eq!(shown.candidate.unwrap().oom_kills, 1);
+        assert!(shown.baseline.is_some());
     }
     #[test]
     fn one_budget_shows_its_trials_and_an_unknown_one_names_the_choices() {
