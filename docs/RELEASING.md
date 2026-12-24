@@ -6,10 +6,10 @@ Issue #6. Nothing here publishes on its own: the Release workflow creates at mos
 
 One archive per required platform, built natively on that platform:
 
-| Platform (owner decision, 18 October 2026) | Target triple              | Built and smoke-tested on                            |
-| ------------------------------------------ | -------------------------- | ---------------------------------------------------- |
-| macOS on Apple Silicon                     | `aarch64-apple-darwin`     | `macos-15` runner; locally on macOS 27 arm64         |
-| Linux x64 (glibc)                          | `x86_64-unknown-linux-gnu` | `ubuntu-24.04` runner (every PR, in the `check` job) |
+| Platform (owner decision, 18 October 2026) | Target triple              | Built and smoke-tested on                       |
+| ------------------------------------------ | -------------------------- | ----------------------------------------------- |
+| macOS on Apple Silicon                     | `aarch64-apple-darwin`     | `macos-15` runner; locally on macOS 27 arm64    |
+| Linux x64 (glibc)                          | `x86_64-unknown-linux-gnu` | `ubuntu-24.04` runner (every PR, `browser` job) |
 
 Windows, Intel macOS, musl and other architectures are not built or advertised until they are validated. `tools/package.mjs` refuses other hosts.
 
@@ -84,9 +84,9 @@ Name availability (checked 23 October 2026): `resourcefitlens` on npm and crates
 
 1. Choose the version. Update `version` in `package.json` and `crates/resourcefitlens/Cargo.toml` (they must match; packaging fails otherwise), run `cargo build` to refresh `Cargo.lock`, and move the `Unreleased` notes in `CHANGELOG.md` under the version.
 2. Merge that change through the normal PR gate.
-3. Tag the merge commit `v<version>` and push the tag.
-4. Run **Release archives (manual)** on the tag with `publish` unchecked first: inspect both artifacts' contents, inventories and smoke logs.
-5. Run it again with `publish` checked. The workflow re-verifies checksums and creates a **draft** release with all assets.
+3. Run **Release candidate validation** on main and wait for it to pass. Pull requests start it only when release tools change, so nothing else checks the packaged inspector with real Docker.
+4. Tag the merge commit `v<version>` and push the tag.
+5. Run **Release archives (manual)** on the tag with `publish` checked. It builds and smoke-tests both archives, verifies the checksums again and then creates a **draft** release with all assets. Any failure means no draft. Leave `publish` unchecked to try the build without a draft.
 6. Review the draft (assets, checksums, notes) and run `gh attestation verify` on both archives, then publish it.
 
 ### Rollback

@@ -4,6 +4,8 @@ All notable changes to ResourceFitLens are recorded here. Versions follow [Seman
 
 ## Unreleased
 
+- The footer of the inspector is a page area of its own for screen readers.
+
 ## 0.2.0 - 2026-12-24
 
 Summary: [release notes](docs/release-notes/v0.2.0.md).

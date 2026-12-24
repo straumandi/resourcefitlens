@@ -1,4 +1,4 @@
-// Runs the live browser journeys against the packaged binary, so the UI and sample
+// Runs the browser journeys against the packaged binary, so the UI and sample
 // assets that users receive are exercised, not only the source checkout. Requires `pnpm package`.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -30,7 +30,7 @@ try {
       'exec',
       'playwright',
       'test',
-      ...(realEngine ? ['--config', 'playwright.release.config.mjs'] : ['--grep', '@live']),
+      ...(realEngine ? ['--config', 'playwright.release.config.mjs'] : []),
       ...process.argv.slice(2).filter((arg) => arg !== '--real-engine'),
     ],
     {

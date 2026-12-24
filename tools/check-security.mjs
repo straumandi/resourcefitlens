@@ -20,7 +20,7 @@ for (const [name, tool] of Object.entries(tools)) {
     throw new Error(`${name}: expected ${tool.version}; install the reviewed manifest version.`);
 }
 run('actionlint', ['-color']);
-run('zizmor', ['--offline', '--format', 'plain', '.github/workflows']);
+run('zizmor', ['--offline', '--format', 'plain', '.github']);
 // Scan current source, including new files; exclude ignored dependencies/builds and staged/unstaged deletions.
 const deleted = new Set(run('git', ['ls-files', '--deleted', '-z'], true).split('\0'));
 const files = [

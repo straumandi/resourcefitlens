@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 
 export function verifyGate(jobs) {
-  assert.equal(jobs.check?.result, 'success', 'Baseline must succeed.');
-  assert.equal(jobs.security?.result, 'success', 'Security must succeed.');
-  const required = jobs.check?.outputs?.engine;
+  for (const job of ['check', 'browser', 'visual', 'security'])
+    assert.equal(jobs[job]?.result, 'success', `The ${job} job must succeed.`);
+  // A repository with an engine job decides in its own scope job; the others state it in check.
+  const decision = jobs.scope ?? jobs.check;
+  assert.equal(decision.result, 'success', 'The engine decision must succeed.');
+  const required = decision.outputs?.engine;
   assert.ok(required === 'true' || required === 'false', 'Engine applicability must be explicit.');
   if (required === 'true')
     assert.equal(jobs.engine?.result, 'success', 'Required real engine checks must succeed.');

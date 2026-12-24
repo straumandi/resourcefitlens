@@ -2,7 +2,7 @@
 
 # Agent engineering contract
 
-Shared standard: 1.2.0. Tooling decisions: docs/engineering/TOOLING.md.
+Shared standard: 1.3.0. Tooling decisions: docs/engineering/TOOLING.md.
 
 ## Start here
 - Read this file, [engineering standard](docs/engineering/STANDARD.md), and [project invariants](docs/engineering/PROJECT.md).

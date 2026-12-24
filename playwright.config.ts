@@ -4,8 +4,8 @@ export default defineConfig({
   failOnFlakyTests: !!process.env.CI,
   retries: 0,
   testDir: './tests/e2e',
-  fullyParallel: false,
-  workers: 1,
+  fullyParallel: true,
+  workers: 2,
   timeout: 30000,
   reporter: [['list']],
   outputDir: 'test-results',
@@ -31,12 +31,14 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'pnpm dev --port 5173 --strictPort',
+      command:
+        'pnpm build:web && pnpm exec vite preview --config apps/web/vite.config.ts --host 127.0.0.1 --port 5173 --strictPort',
       url: 'http://127.0.0.1:5173',
       reuseExistingServer: !process.env.CI,
     },
     {
-      command: 'pnpm dev:site --port 5174 --strictPort',
+      command:
+        'pnpm build:site && pnpm exec vite preview --config apps/site/vite.config.ts --host 127.0.0.1 --port 5174 --strictPort',
       url: 'http://127.0.0.1:5174/resourcefitlens/',
       reuseExistingServer: !process.env.CI,
     },

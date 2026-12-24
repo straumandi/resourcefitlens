@@ -1,11 +1,23 @@
 import { parseReport, parseSessionInfo } from '../../packages/contracts';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { mkdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { experimentSession, session } from '../support/session.mjs';
-const preview = (name: string) =>
-  process.env.PREVIEW_DIR ? path.join(process.env.PREVIEW_DIR, name) : test.info().outputPath(name);
+/** Review images, only taken with PREVIEW_DIR set. Pixel baselines live in tests/visual. */
+async function shot(
+  page: import('@playwright/test').Page,
+  name: string,
+  options: {
+    fullPage?: boolean;
+    clip?: { x: number; y: number; width: number; height: number };
+  } = {
+    fullPage: true,
+  },
+) {
+  const dir = process.env.PREVIEW_DIR;
+  if (dir) await page.screenshot({ path: path.join(dir, name), ...options });
+}
 async function audit(page: import('@playwright/test').Page) {
   const a = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
@@ -21,7 +33,6 @@ const fact = (page: import('@playwright/test').Page, label: string) =>
 test('limits, run evidence, themes, export, and mobile', async ({ page }) => {
   // Without a stored choice the theme follows the system; these journeys start dark.
   await page.emulateMedia({ colorScheme: 'dark' });
-  if (process.env.PREVIEW_DIR) await mkdir(process.env.PREVIEW_DIR, { recursive: true });
   await page.goto('/');
   await expect(
     page.getByRole('heading', { name: '1.9.0 runs out of memory at this limit. 1.8.2 passes.' }),
@@ -29,10 +40,10 @@ test('limits, run evidence, themes, export, and mobile', async ({ page }) => {
   await page.getByRole('button', { name: 'Run 1 of 1.9.0' }).click();
   await expect(fact(page, 'Out-of-memory stop (OOMKilled)')).toHaveText('Yes');
   await audit(page);
-  await page.screenshot({ path: preview('app-dark.png'), fullPage: true });
+  await shot(page, 'app-dark.png');
   await page.getByRole('button', { name: 'Switch to light theme' }).click();
   await audit(page);
-  await page.screenshot({ path: preview('app-light.png'), fullPage: true });
+  await shot(page, 'app-light.png');
   await page.getByRole('option', { name: /^512 MiB, 1 CPU/ }).click();
   await expect(
     page.getByRole('heading', { name: 'Both releases pass at this limit.' }),
@@ -54,11 +65,9 @@ test('limits, run evidence, themes, export, and mobile', async ({ page }) => {
   await page.getByRole('button', { name: 'Close dialog' }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: preview('app-mobile.png'), fullPage: true });
+  await shot(page, 'app-mobile.png');
 });
-test('live Rust session imports evidence and preserves inconclusive state @live', async ({
-  page,
-}) => {
+test('live Rust session imports evidence and preserves inconclusive state', async ({ page }) => {
   const s = await session();
   try {
     await page.goto(s.url);
@@ -117,7 +126,7 @@ test('live Rust session imports evidence and preserves inconclusive state @live'
     await s.close();
   }
 });
-test('contract errors stop malformed evidence before upload and before rendering @live', async ({
+test('contract errors stop malformed evidence before upload and before rendering', async ({
   page,
 }) => {
   const s = await session();
@@ -181,7 +190,6 @@ test('project site uses only bundled illustrative data and states the release bo
 test('site explorer, accessibility and mobile', async ({ page }) => {
   // Without a stored choice the theme follows the system; these journeys start dark.
   await page.emulateMedia({ colorScheme: 'dark' });
-  if (process.env.PREVIEW_DIR) await mkdir(process.env.PREVIEW_DIR, { recursive: true });
   await page.goto('http://127.0.0.1:5174/resourcefitlens/');
   await expect(
     page.getByRole('heading', { name: 'Ship the change. Know its limits.' }),
@@ -190,7 +198,7 @@ test('site explorer, accessibility and mobile', async ({ page }) => {
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   });
-  await page.screenshot({ path: preview('site-desktop.png'), fullPage: true });
+  await shot(page, 'site-desktop.png');
   await page.getByRole('button', { name: 'Switch to light theme' }).first().click();
   await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toHaveCount(2);
   await audit(page);
@@ -200,7 +208,7 @@ test('site explorer, accessibility and mobile', async ({ page }) => {
   ).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: preview('site-mobile.png'), fullPage: true });
+  await shot(page, 'site-mobile.png');
 });
 test('install commands and agent setup work with the keyboard', async ({ page }) => {
   await page.goto('http://127.0.0.1:5174/resourcefitlens/');
@@ -245,6 +253,7 @@ test('accessibility baseline: text floor and keyboard list', async ({ page }) =>
     page.getByRole('heading', { name: '1.9.0 runs out of memory at this limit. 1.8.2 passes.' }),
   ).toBeVisible();
   expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
+  await expect(page.getByRole('contentinfo')).toContainText('No telemetry.');
   // The list is one tab stop; the arrow keys choose within it, Home and End jump.
   const options = page.getByRole('option');
   await options.first().focus();
@@ -315,23 +324,14 @@ test('creator attribution is accessible on app and site with reduced motion', as
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
-      await page.screenshot({
-        path: preview(
-          'creator-resourcefitlens-' +
-            colorScheme +
-            (url.includes('5174') ? '-site.png' : '-app.png'),
-        ),
-        fullPage: false,
-      });
     }
   }
 });
 
-test('experiment console stays readable and scrollable across layouts', async ({ page }) => {
-  // Twelve app/site/theme/viewport combinations each include an axe audit.
-  test.setTimeout(60000);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  for (const colorScheme of ['light', 'dark'] as const) {
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`experiment console stays readable and scrollable across layouts (${colorScheme})`, async ({
+    page,
+  }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     for (const width of [360, 768, 1280]) {
       await page.setViewportSize({ width, height: 1200 });
@@ -362,28 +362,12 @@ test('experiment console stays readable and scrollable across layouts', async ({
           await expect(first).toBeFocused();
         }
         await audit(page);
-        await page.goto(url);
-        await page.screenshot({
-          path: preview(
-            `redesign-${url.includes('5174') ? 'site' : 'app'}-${colorScheme}-${width}.png`,
-          ),
-          fullPage: true,
-        });
-        if (width === 1280 && url.includes('5174')) {
-          const hero = await page.locator('.s-hero').boundingBox();
-          if (!hero) throw new Error('Expected visible hero');
-          await page.screenshot({
-            path: preview(`hero-${colorScheme}.png`),
-            fullPage: true,
-            clip: { x: 0, y: 0, width, height: Math.ceil(hero.y + hero.height) },
-          });
-        }
       }
     }
-  }
-});
+  });
+}
 
-test('omitted optional health evidence stays unknown @live', async ({ page }) => {
+test('omitted optional health evidence stays unknown', async ({ page }) => {
   const s = await session();
   const report = parseReport(JSON.parse(await readFile('packages/contracts/demo.json', 'utf8')));
   const trial = report.cells[0].candidate.trials[0];
@@ -399,7 +383,7 @@ test('omitted optional health evidence stays unknown @live', async ({ page }) =>
     await s.close();
   }
 });
-test('sampled resource evidence is labelled and missing samples stay unavailable @live', async ({
+test('sampled resource evidence is labelled and missing samples stay unavailable', async ({
   page,
 }) => {
   const s = await session();
@@ -442,7 +426,7 @@ test('sampled resource evidence is labelled and missing samples stay unavailable
   }
 });
 
-test('browser run: review, consent, follow, cancel, recover and inspect a run @live', async ({
+test('browser run: review, consent, follow, cancel, recover and inspect a run', async ({
   page,
 }) => {
   const s = await experimentSession({ hold: true });
@@ -501,13 +485,13 @@ test('browser run: review, consent, follow, cancel, recover and inspect a run @l
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
-    await page.screenshot({ path: preview('run-mobile.png'), fullPage: true });
+    await shot(page, 'run-mobile.png');
   } finally {
     await s.close();
   }
 });
 
-test('browser run: a completed run is inspected as measured evidence @live', async ({ page }) => {
+test('browser run: a completed run is inspected as measured evidence', async ({ page }) => {
   const s = await experimentSession();
   try {
     await page.goto(s.url);
@@ -522,13 +506,13 @@ test('browser run: a completed run is inspected as measured evidence @live', asy
     // A finished run offers the reviewed plan again for another run.
     await panel.getByText('Review the plan and run it again').click();
     await expect(panel.getByRole('button', { name: 'Start run' })).toBeDisabled();
-    await page.screenshot({ path: preview('run-complete.png'), fullPage: true });
+    await shot(page, 'run-complete.png');
   } finally {
     await s.close();
   }
 });
 
-test('browser run: an analysis-only session previews plans without a start control @live', async ({
+test('browser run: an analysis-only session previews plans without a start control', async ({
   page,
 }) => {
   const s = await experimentSession({ allowRuns: false });
