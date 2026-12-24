@@ -31,7 +31,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup # zizmor: ignore[self-repository] actionlint 1.7.12 rejects $/
         with:
-          rust-cache: release
+          rust-cache: package
       # Without --with-deps: the runner image already has Chrome's system libraries.
       - run: pnpm exec playwright install --only-shell chromium
       - run: pnpm package

@@ -2,7 +2,7 @@ name: Set up the project
 description: Installs the pinned Node, pnpm and Rust versions and the locked packages, from caches.
 inputs:
   rust-cache:
-    description: Which Cargo build cache to use, debug or release.
+    description: Which Cargo build cache to use, debug (pnpm check) or package (pnpm package).
     required: true
 runs:
   using: composite
