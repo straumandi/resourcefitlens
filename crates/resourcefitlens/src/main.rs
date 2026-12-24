@@ -6,6 +6,7 @@ mod model;
 mod preflight;
 mod privacy;
 mod process;
+mod progress;
 mod runner;
 mod runs;
 mod server;
@@ -24,6 +25,13 @@ use std::path::PathBuf;
 struct Cli {
     #[command(subcommand)]
     command: Commands,
+}
+#[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+enum ProgressFormat {
+    /// One line per trial, for people
+    Text,
+    /// Every trial and every step, for programs
+    Json,
 }
 #[derive(Subcommand)]
 enum Commands {
@@ -81,6 +89,10 @@ enum Commands {
         /// Confirm that you reviewed the plan: its images and workload will run
         #[arg(long)]
         trust: bool,
+        /// What to print on stderr while it runs. `json` prints one JSON object per line
+        /// (schema: `resourcefitlens schema --contract progress`)
+        #[arg(long, value_enum, default_value_t = ProgressFormat::Text)]
+        progress: ProgressFormat,
     },
     /// Serve the inspector with reviewed plans; with --allow-runs the browser may start them
     Session {
@@ -118,8 +130,9 @@ enum Commands {
     /// Emit a JSON Schema for frontend and tooling contracts
     Schema {
         /// `report` is the portable report format; `api` covers local API payloads;
-        /// `plan` is the input of `plan`, `run` and `session`; `brief` is `compare --brief`
-        #[arg(long, default_value = "report", value_parser = ["report", "api", "plan", "brief"])]
+        /// `plan` is the input of `plan`, `run` and `session`; `brief` is `compare --brief`;
+        /// `progress` is one line of `run --progress json`
+        #[arg(long, default_value = "report", value_parser = ["report", "api", "plan", "brief", "progress"])]
         contract: String,
     },
 }
@@ -141,8 +154,13 @@ async fn run(cli: Cli) -> Result<u8> {
         Commands::Schema { contract } => {
             let schema = match contract.as_str() {
                 "api" => schemars::schema_for!(api::ApiContract),
-                "brief" => {
-                    let mut schema = schemars::schema_for!(brief::Brief).to_value();
+                "brief" | "progress" => {
+                    let mut schema = if contract == "brief" {
+                        schemars::schema_for!(brief::Brief)
+                    } else {
+                        schemars::schema_for!(progress::ProgressLine)
+                    }
+                    .to_value();
                     brief::standard_formats(&mut schema);
                     println!("{}", serde_json::to_string_pretty(&schema)?);
                     return Ok(0);
@@ -228,7 +246,7 @@ async fn run(cli: Cli) -> Result<u8> {
             println!(
                 "{}",
                 serde_json::to_string_pretty(
-                    &serde_json::json!({"status":"validated (no Docker operations)","totalTrials":p.budgets.len()*p.repetitions*2,"work":runner::work_summary(&p),"plan":p,"limits":"CPU quotas, not dedicated cores. One HTTP target per trial; no supporting services. A workload script runs only after run --trust."})
+                    &serde_json::json!({"status":"validated (no Docker operations)","totalTrials":p.total_trials(),"work":runner::work_summary(&p),"plan":p,"limits":"CPU quotas, not dedicated cores. One HTTP target per trial; no supporting services. A workload script runs only after run --trust."})
                 )?
             );
             Ok(0)
@@ -237,17 +255,28 @@ async fn run(cli: Cli) -> Result<u8> {
             config,
             output,
             trust,
+            progress: ProgressFormat::Text,
         } => {
-            anyhow::ensure!(
-                trust,
-                "Review the plan and local images, then use --trust to allow Docker execution"
-            );
-            let mut p: runner::Plan = serde_json::from_value(read(&config)?)?;
-            runner::load_workload(&mut p, &config)?;
-            let e = runner::run(p, &output, runner::interrupted(), &terminal_progress).await?;
-            let report = model::analyze(serde_json::to_value(e)?)?;
-            render(&report);
-            Ok(report.verdict.exit_code)
+            let p = trusted_plan(&config, trust)?;
+            execute(p, &output, &terminal_progress).await
+        }
+        Commands::Run {
+            config,
+            output,
+            trust,
+            progress: ProgressFormat::Json,
+        } => {
+            let mut lines = progress::Lines::new(progress::stderr);
+            let result = match trusted_plan(&config, trust) {
+                Ok(p) => {
+                    lines.start(p.total_trials());
+                    execute(p, &output, &|event| lines.apply(event)).await
+                }
+                Err(e) => Err(e),
+            };
+            // The last line carries the error, so stderr stays JSON to the end.
+            lines.finish(&result);
+            Ok(result.unwrap_or(2))
         }
         Commands::Cleanup { ledger } => {
             let value: runner::Ledger =
@@ -292,6 +321,26 @@ async fn run(cli: Cli) -> Result<u8> {
             }
         }
     }
+}
+fn trusted_plan(config: &std::path::Path, trust: bool) -> Result<runner::Plan> {
+    anyhow::ensure!(
+        trust,
+        "Review the plan and local images, then use --trust to allow Docker execution"
+    );
+    let mut p: runner::Plan = serde_json::from_value(read(config)?)?;
+    runner::load_workload(&mut p, config)?;
+    runner::validate(&p)?;
+    Ok(p)
+}
+async fn execute(
+    p: runner::Plan,
+    output: &std::path::Path,
+    progress: runner::Progress<'_>,
+) -> Result<u8> {
+    let e = runner::run(p, output, runner::interrupted(), progress).await?;
+    let report = model::analyze(serde_json::to_value(e)?)?;
+    render(&report);
+    Ok(report.verdict.exit_code)
 }
 /// The terminal view of a CLI run's progress; stdout stays reserved for the summary.
 fn terminal_progress(event: runner::Event) {

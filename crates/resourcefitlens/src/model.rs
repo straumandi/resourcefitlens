@@ -404,7 +404,7 @@ pub fn validate_budgets(budgets: &[Budget]) -> Result<()> {
     }
     Ok(())
 }
-fn evaluate(t: &Trial, p: &Policy) -> EvaluatedTrial {
+pub(crate) fn evaluate(t: &Trial, p: &Policy) -> EvaluatedTrial {
     let (outcome, reason, valid) = if t.error.is_some() {
         (
             TrialOutcome::Invalid,

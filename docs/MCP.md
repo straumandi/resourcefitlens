@@ -45,7 +45,7 @@ The same comparison is available in a terminal: `resourcefitlens compare experim
 
 ## What it cannot do
 
-- **It cannot run a plan**, contact Docker or start any other program. `resourcefitlens run` needs `--trust`, which states that a person reviewed the plan. The agent has to show you the plan and run that command in the shell, where your client can ask you.
+- **It cannot run a plan**, contact Docker or start any other program. `resourcefitlens run` needs `--trust`, which states that a person reviewed the plan. The agent has to show you the plan and run that command in the shell, where your client can ask you. With `--progress json` it can follow the run; see [progress for programs](RUNNER.md#progress-for-programs).
 - It writes no file.
 - It reads only inside the project folder. Paths and links that lead outside are refused.
 - Names, image references, host descriptions and error messages in the evidence do reach the agent and therefore its model provider.
