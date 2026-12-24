@@ -14,8 +14,9 @@ must be refreshed for each final release commit rather than copying old test cou
   output, `--json`, exit codes and the UI; bundles record planned repetitions and
   capture completion so partial or cancelled runs cannot pass. See
   [outcome semantics](OUTCOMES.md) and [CI usage](CI.md).
-- Illustrative sample, per-budget/version/trial evidence, honest median-of-trial-p95,
-  keyboard/tabs/search/export and both themes/mobile layouts.
+- Inspector with the result in one sentence, a grouped list of limits, one answer per
+  limit and the evidence of every run; illustrative sample, honest median-of-trial-p95,
+  keyboard, search, export, both themes and mobile layouts.
 - Experimental trusted Docker/k6 built-in HTTP runner: local images, target IDs,
   readiness, separate warmup/measurement, inspected configured limits/final state,
   partial output and owned-resource ledger cleanup.

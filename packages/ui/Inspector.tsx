@@ -1,161 +1,99 @@
 import { CreatorCredit } from './CreatorCredit';
 import { RunPanel } from './Runs';
-import { useState, useEffect } from 'react';
-import {
-  ArrowRight,
-  AlertTriangle,
-  Cpu,
-  MemoryStick,
-  Activity,
-  FlaskConical,
-  Info,
-  ChevronRight,
-  ShieldCheck,
-  Layers,
-  Search,
-  Check,
-  X,
-  Minus,
-  ArrowDown,
-  CircleAlert,
-} from 'lucide-react';
+import { Fragment, useMemo, useState } from 'react';
+import { ArrowRight, ChevronDown, ChevronRight } from 'lucide-react';
 import recordedSample from '../contracts/demo.json';
 import {
   apiErrorMessage,
   parseExperiment,
   parseReport,
-  type CellOutcome,
+  type Budget,
+  type Cell,
   type EvaluatedTrial,
-  type GroupOutcome,
+  type Group as Runs,
   type Report,
-  type TrialOutcome,
-  type VerdictOutcome,
 } from '../contracts';
+import { AppHeader, Copy, Export, Import, plural, useReport } from './shared';
 import {
-  AppHeader,
-  Badge,
-  Export,
-  Heading,
-  Import,
-  Copy,
-  plural,
-  useReport,
-  useSearch,
-} from './shared';
-const TABS = ['trials', 'policy'] as const;
-type TabId = (typeof TABS)[number];
+  Answer,
+  Next,
+  Opening,
+  Section,
+  Tag,
+  Workbench,
+  type Filter,
+  type Group,
+} from './workbench';
+import {
+  answer,
+  capital,
+  limit,
+  mib,
+  ms,
+  next,
+  opening,
+  percent,
+  reason,
+  releaseNames,
+  releaseWords,
+  rules,
+  runWord,
+  verdictWords,
+  type Names,
+} from './wording';
 // The bundled example is checked like any other boundary input; it renders nothing otherwise.
 const sample = parseReport(recordedSample, 'The bundled example');
-const number = (v: number | null | undefined, unit: string) =>
-  v == null ? 'Unavailable' : `${Number(v.toFixed(1))}${unit}`;
-type Outcome = TrialOutcome | GroupOutcome | CellOutcome;
-// The engine's report verdict; the CLI exit code is the same value.
-const verdictLabels: Record<VerdictOutcome, string> = {
-  pass: 'Pass',
-  regression: 'Regression',
-  inconclusive: 'Inconclusive',
-};
-const labels: Record<Outcome, string> = {
-  pass: 'Pass',
-  fail: 'Fail',
-  regression: 'Regression',
-  stable: 'Both pass',
-  both_fail: 'Both fail',
-  inconclusive: 'Inconclusive',
-  improved: 'Improved',
-  oom: 'OOM',
-  target_failed: 'Target exited',
-  threshold_failed: 'Threshold fail',
-  invalid: 'Invalid',
-};
-const tone = (s: Outcome) =>
-  ['pass', 'stable', 'improved'].includes(s)
-    ? 'good'
-    : ['fail', 'regression', 'oom', 'target_failed', 'threshold_failed', 'both_fail'].includes(s)
-      ? 'bad'
-      : 'neutral';
-function Status({ value }: { value: Outcome }) {
-  const Icon = tone(value) === 'good' ? Check : tone(value) === 'bad' ? X : Minus;
-  return (
-    <Badge tone={tone(value)}>
-      <Icon size={12} aria-hidden="true" />
-      {labels[value]}
-    </Badge>
-  );
-}
+const VERSIONS = ['baseline', 'candidate'] as const;
+
 export function Inspector({ embedded = false }: { embedded?: boolean }) {
   const { report, token, setReport, error, loading } = useReport<Report>(sample, parseReport);
-  const e = report.experiment;
-  const [selected, setSelected] = useState(report.cells[0]?.budget.id ?? '');
-  const [filter, setFilter] = useState('all');
-  const [search, setSearch] = useState('');
-  const [variant, setVariant] = useState<'baseline' | 'candidate'>('candidate');
-  const [repetition, setRepetition] = useState(1);
-  const [tab, setTab] = useState<TabId>('trials');
   // Set when the shown report is a run of this session rather than imported evidence.
   const [runLabel, setRunLabel] = useState('');
+  const [shown, setShown] = useState(0);
+  const e = report.experiment;
+  const illustrative = e.source.includes('illustrative');
   // Embedded in the site, the page owns h1 and the section h2; the inspector starts at h3.
   const level = (n: number) => (embedded ? n + 2 : n);
-  const searchRef = useSearch();
-  useEffect(() => {
-    setSelected(report.cells[0]?.budget.id ?? '');
-    setRepetition(1);
-  }, [report]);
-  const cell = report.cells.find((c) => c.budget.id === selected) ?? report.cells[0];
-  const visible = report.cells.filter(
-    (c) =>
-      (filter === 'all' || c.outcome === filter) &&
-      `${c.budget.memoryMiB} ${c.budget.cpu}`.includes(search),
-  );
-  const trial =
-    cell?.[variant].trials.find((t) => t.repetition === repetition) ?? cell?.[variant].trials[0];
-  const illustrative = e.source.includes('illustrative');
   const Workspace = embedded ? 'section' : 'main';
+  const show = (next: Report, label: string) => {
+    setRunLabel(label);
+    setReport(next);
+    setShown((n) => n + 1);
+  };
   return (
     <div
-      className={'inspector resourcefitlens-app ' + (embedded ? 'embedded' : '')}
+      className={'inspector ' + (embedded ? 'embedded' : '')}
       id={embedded ? 'sample-inspector' : 'top'}
     >
       {!embedded && (
-        <a className="skip" href="#workspace">
-          Skip to budget matrix
+        <a className="skip" href="#result">
+          Skip to the result
         </a>
       )}
-      <AppHeader
-        label={
-          illustrative
-            ? 'Illustrative sample · not measured'
-            : runLabel || 'Imported experiment evidence'
-        }
-      >
+      <AppHeader label={illustrative ? 'Example data' : runLabel || 'Imported evidence'}>
         <Import<Report>
           token={embedded ? '' : token}
-          onImport={(r) => {
-            setRunLabel('');
-            setReport(r);
-          }}
+          onImport={(r) => show(r, '')}
           checkInput={parseExperiment}
           parseResult={parseReport}
           errorMessage={apiErrorMessage}
         />
         <Export report={report} />
       </AppHeader>
-      <Workspace id="workspace" tabIndex={-1}>
-        <div className="workspace-title">
-          <div>
-            <div className="eyebrow">
-              RELEASE COMPARISON <span>/</span> RESOURCE BUDGETS
-            </div>
-            <Heading level={level(1)}>What does the next release need?</Heading>
-            <p>Same workload. Explicit limits. Every trial visible.</p>
-          </div>
-          <Badge tone={illustrative ? 'warn' : 'accent'}>
-            {illustrative ? 'Illustrative sample' : runLabel ? 'Measured run' : 'Evidence imported'}
-          </Badge>
-        </div>
+      <Workspace id="workspace">
+        {!embedded && (
+          <RunPanel
+            token={token}
+            headingLevel={level(2)}
+            onEvidence={(r, label) => {
+              show(r, label);
+              document.getElementById('result')?.focus();
+            }}
+          />
+        )}
         {loading && (
           <p role="status" className="notice">
-            Loading experiment evidence…
+            Loading the experiment…
           </p>
         )}
         {error && (
@@ -163,514 +101,381 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             {error}
           </p>
         )}
-        {!embedded && (
-          <RunPanel
-            token={token}
-            headingLevel={level(2)}
-            onEvidence={(r, label) => {
-              setRunLabel(label);
-              setReport(r);
-              document.getElementById('workspace')?.focus();
-            }}
-          />
-        )}
         {illustrative && (
-          <div className="sample-notice">
-            <FlaskConical size={17} />
-            <span>
-              These numbers demonstrate the interface and policy. They are not benchmark
-              measurements.
-            </span>
-          </div>
+          <p className="notice">
+            <strong>Example data.</strong> These numbers show how the tool works. They are not
+            measurements.
+          </p>
         )}
         {e.completion !== 'complete' && (
-          <div className="incomplete-notice" role="status">
-            <CircleAlert size={17} aria-hidden="true" />
-            <span>
-              <strong>
-                This run {e.completion === 'cancelled' ? 'was cancelled' : 'ended early'}.
-              </strong>{' '}
-              {plural(e.trials.length, 'trial was', 'trials were')} recorded of{' '}
-              {e.budgets.length * e.plannedRepetitions * 2} planned, so the comparison cannot pass.
-              If the runner was interrupted on your machine, remove its leftover containers with{' '}
-              <code>resourcefitlens cleanup --ledger &lt;output&gt;.owned.json</code>.
-            </span>
-          </div>
-        )}
-        <div className="release-pair">
-          <div>
-            <small>BASELINE</small>
-            <code>{e.baseline}</code>
-          </div>
-          <ArrowRight size={20} />
-          <div>
-            <small>CANDIDATE</small>
-            <code>{e.candidate}</code>
-          </div>
-          <div className="release-meta">
-            <Layers size={16} />
-            {plural(report.cells.length, 'tested budget', 'tested budgets')} <span>·</span>{' '}
-            {plural(e.trials.length, 'recorded trial', 'recorded trials')}
-          </div>
-        </div>
-        <div className="experiment-context">
-          <div>
-            <Activity size={17} />
-            <span>
-              <small>WORKLOAD</small>
-              {e.workload}
-              {e.workloadIdentity && (
-                <details className="workload-identity">
-                  <summary>Workload identity</summary>
-                  <dl>
-                    <dt>Kind</dt>
-                    <dd>
-                      {e.workloadIdentity.kind === 'script' ? 'User k6 script' : 'Built-in GET'}
-                    </dd>
-                    {e.workloadIdentity.sha256 && (
-                      <>
-                        <dt>Script SHA-256</dt>
-                        <dd>
-                          <code>{e.workloadIdentity.sha256}</code>
-                        </dd>
-                      </>
-                    )}
-                    <dt>Generator</dt>
-                    <dd>
-                      <code>{e.workloadIdentity.generator}</code> · k6{' '}
-                      {e.workloadIdentity.k6Version}
-                    </dd>
-                    <dt>Phases</dt>
-                    <dd>{e.workloadIdentity.phases}</dd>
-                  </dl>
-                </details>
-              )}
-            </span>
-          </div>
-          <div>
-            <Cpu size={17} />
-            <span>
-              <small>HOST CONTEXT</small>
-              {e.host}
-            </span>
-          </div>
-        </div>
-        <div
-          className={'verdict-line ' + tone(report.verdict.outcome)}
-          aria-label="Report verdict"
-          role="group"
-        >
-          <span className="verdict-label">
-            VERDICT · {verdictLabels[report.verdict.outcome].toUpperCase()} · CLI EXIT{' '}
-            {report.verdict.exitCode}
-          </span>
-          <p>
-            {report.verdict.summary}
-            {e.completion !== 'complete' &&
-              ` Capture ${e.completion}; ${plural(e.plannedRepetitions, 'repetition', 'repetitions')} were planned per version and budget.`}
+          <p className="notice incomplete" role="status">
+            <strong>
+              This run {e.completion === 'cancelled' ? 'was cancelled' : 'ended early'}.
+            </strong>{' '}
+            {plural(e.trials.length, 'trial was', 'trials were')} recorded of{' '}
+            {e.budgets.length * e.plannedRepetitions * 2} planned. If the runner was interrupted on
+            your machine, remove its leftover containers with{' '}
+            <code>resourcefitlens cleanup --ledger &lt;output&gt;.owned.json</code>.
           </p>
-        </div>
-        <div className="resourcefitlens-summary">
-          <div>
-            <span className="summary-number">{report.verdict.regressions}</span>
-            <div>
-              <strong>changed to failure</strong>
-              <small>baseline pass → candidate fail</small>
-            </div>
-            <AlertTriangle size={19} />
-          </div>
-          <div>
-            <span className="summary-number">{report.verdict.stable}</span>
-            <div>
-              <strong>still passing</strong>
-              <small>under this tested workload</small>
-            </div>
-            <ShieldCheck size={20} />
-          </div>
-          <div>
-            <span className="summary-number">{report.verdict.inconclusive}</span>
-            <div>
-              <strong>inconclusive</strong>
-              <small>insufficient valid evidence</small>
-            </div>
-            <Info size={20} />
-          </div>
-        </div>
-        <div className="matrix-workspace">
-          <section className="matrix-panel" aria-label="Budget comparison">
-            <div className="panel-heading">
-              <div>
-                <span className="eyebrow">
-                  <span className="step-number">01</span> COMPARE THE BUDGETS
-                </span>
-                <Heading level={level(2)}>Where behavior changes</Heading>
-              </div>
-              <Badge>
-                {plural(e.policy.minValidTrials, 'valid trial', 'valid trials')} required
-              </Badge>
-            </div>
-            <div className="matrix-controls">
-              <div className="filter-row" role="group" aria-label="Budget filter">
-                {[
-                  ['all', 'All budgets'],
-                  ['regression', 'Regressions'],
-                  ['inconclusive', 'Inconclusive'],
-                ].map(([v, l]) => (
-                  <button key={v} aria-pressed={filter === v} onClick={() => setFilter(v)}>
-                    {l}
-                  </button>
-                ))}
-              </div>
-              <label className="search compact">
-                <Search size={15} />
-                <input
-                  ref={searchRef}
-                  value={search}
-                  onChange={(ev) => setSearch(ev.target.value)}
-                  placeholder="Budget…"
-                  aria-label="Search budgets"
-                />
-              </label>
-            </div>
-            <div
-              className="matrix-scroll"
-              tabIndex={0}
-              role="region"
-              aria-label="Scrollable budget table"
-            >
-              <table className="budget-table">
-                <caption className="sr-only">
-                  Baseline and candidate policy outcomes by memory and CPU budget. Select a budget
-                  for trial evidence.
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Memory / CPU</th>
-                    <th scope="col">Baseline</th>
-                    <th scope="col">Candidate</th>
-                    <th scope="col">Change</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((c) => (
-                    <tr
-                      key={c.budget.id}
-                      className={cell?.budget.id === c.budget.id ? 'selected' : ''}
-                    >
-                      <th scope="row">
-                        <button
-                          aria-label={`${c.budget.memoryMiB} MiB ${c.budget.cpu} CPU: ${labels[c.outcome]}`}
-                          onClick={() => {
-                            setSelected(c.budget.id);
-                            setRepetition(1);
-                          }}
-                          aria-pressed={cell?.budget.id === c.budget.id}
-                        >
-                          <span>
-                            <MemoryStick size={16} />
-                            <strong>
-                              {c.budget.memoryMiB}
-                              <small> MiB</small>
-                            </strong>
-                          </span>{' '}
-                          <span>
-                            {c.budget.cpu} CPU
-                            <ChevronRight size={14} />
-                          </span>
-                        </button>
-                      </th>
-                      <td>
-                        <Status value={c.baseline.outcome} />
-                        <small>
-                          {number(c.baseline.medianTrialP95Ms, ' ms')}
-                          <span> median trial p95</span>
-                        </small>
-                      </td>
-                      <td>
-                        <Status value={c.candidate.outcome} />
-                        <small>
-                          {number(c.candidate.medianTrialP95Ms, ' ms')}
-                          <span> median trial p95</span>
-                        </small>
-                      </td>
-                      <td>
-                        <Status value={c.outcome} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {!visible.length && (
-                <div className="empty">
-                  <Search size={25} />
-                  <Heading level={level(3)}>No matching budgets</Heading>
-                  <p>Try all budgets or clear the search.</p>
-                  <button
-                    className="button"
-                    onClick={() => {
-                      setFilter('all');
-                      setSearch('');
-                    }}
-                  >
-                    Clear filters
-                  </button>
-                </div>
-              )}
-            </div>
-            <p className="matrix-hint">
-              <ArrowRight size={14} /> Scroll across to compare all columns
-            </p>
-            {cell && (
-              <a className="detail-jump" href="#budget-detail">
-                Inspect selected budget evidence <ArrowDown size={15} />
-              </a>
-            )}
-            <div className="policy-strip">
-              <ShieldCheck size={16} />
-              <span>
-                Policy: p95 ≤ {e.policy.p95MaxMs} ms · errors ≤ {e.policy.errorRateMax * 100}% · ≤{' '}
-                {plural(e.policy.allowedFailures, 'failed trial', 'failed trials')}
-              </span>
-            </div>
-          </section>
-          {cell && (
-            <aside
-              id="budget-detail"
-              className="cell-panel"
-              aria-label="Selected budget evidence"
-              tabIndex={-1}
-            >
-              <div className="panel-heading">
-                <div>
-                  <span className="eyebrow">
-                    <span className="step-number">02</span> FOLLOW THE EVIDENCE
-                  </span>
-                  <Heading level={level(2)}>
-                    {cell.budget.memoryMiB} MiB <span>/</span> {cell.budget.cpu} CPU
-                  </Heading>
-                </div>
-                <Status value={cell.outcome} />
-              </div>
-              <article className={'finding ' + tone(cell.outcome)}>
-                <span className="finding-label">COMPARISON FINDING</span>
-                <Heading level={level(3)}>{cell.title}</Heading>
-                <p>{cell.explanation}</p>
-              </article>
-              <div className="tabs" role="tablist" aria-label="Budget evidence">
-                {(
-                  [
-                    ['trials', 'Repetitions'],
-                    ['policy', 'Policy & context'],
-                  ] as const
-                ).map(([value, label]) => (
-                  <button
-                    id={`tab-${value}`}
-                    key={value}
-                    role="tab"
-                    aria-selected={tab === value}
-                    aria-controls="cell-evidence"
-                    tabIndex={tab === value ? 0 : -1}
-                    onClick={() => setTab(value)}
-                    onKeyDown={(ev) => {
-                      const i = TABS.indexOf(tab);
-                      const next =
-                        ev.key === 'ArrowRight'
-                          ? TABS[(i + 1) % TABS.length]
-                          : ev.key === 'ArrowLeft'
-                            ? TABS[(i - 1 + TABS.length) % TABS.length]
-                            : ev.key === 'Home'
-                              ? TABS[0]
-                              : ev.key === 'End'
-                                ? TABS[TABS.length - 1]
-                                : null;
-                      if (!next) return;
-                      ev.preventDefault();
-                      setTab(next);
-                      document.getElementById('tab-' + next)?.focus();
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <div id="cell-evidence" role="tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0}>
-                {tab === 'trials' ? (
-                  <>
-                    <div className="variant-select" role="group" aria-label="Trial version">
-                      {(['baseline', 'candidate'] as const).map((v) => (
-                        <button
-                          key={v}
-                          aria-pressed={variant === v}
-                          onClick={() => {
-                            setVariant(v);
-                            setRepetition(1);
-                          }}
-                        >
-                          {v === 'baseline' ? 'Baseline' : 'Candidate'}
-                          <Status value={cell[v].outcome} />
-                        </button>
-                      ))}
-                    </div>
-                    <p className="group-reason">
-                      {cell[variant].recordedTrials} of {cell[variant].plannedTrials} planned
-                      repetitions recorded. {cell[variant].reason}
-                    </p>
-                    <div className="trial-buttons" role="group" aria-label="Repetitions">
-                      {cell[variant].trials.map((t) => (
-                        <button
-                          key={t.repetition}
-                          aria-pressed={trial?.repetition === t.repetition}
-                          onClick={() => setRepetition(t.repetition)}
-                        >
-                          <span>Trial {t.repetition}</span>
-                          <Status value={t.outcome} />
-                        </button>
-                      ))}
-                    </div>
-                    {trial ? (
-                      <TrialDetail trial={trial} headingLevel={level(3)} />
-                    ) : (
-                      <div className="empty">
-                        <Heading level={level(3)}>No trial evidence</Heading>
-                        <p>This version has no recorded repetitions for this budget.</p>
-                      </div>
-                    )}
-                    <Copy
-                      value={`${cell.budget.memoryMiB} MiB / ${cell.budget.cpu} CPU\n${cell.title}\n${cell.explanation}\nSource: ${e.source}`}
-                    />
-                  </>
-                ) : (
-                  <>
-                    <Heading level={level(3)}>Transparent decision policy</Heading>
-                    <div className="provenance">
-                      <span>Minimum valid trials</span>
-                      <strong>{e.policy.minValidTrials}</strong>
-                      <span>Allowed failed trials</span>
-                      <strong>{e.policy.allowedFailures}</strong>
-                      <span>Planned repetitions</span>
-                      <strong>{e.plannedRepetitions}</strong>
-                      <span>Capture</span>
-                      <strong>{e.completion}</strong>
-                      <span>p95 threshold</span>
-                      <strong>≤ {e.policy.p95MaxMs} ms</strong>
-                      <span>Error threshold</span>
-                      <strong>≤ {e.policy.errorRateMax * 100}%</strong>
-                      <span>Valid baseline / candidate</span>
-                      <strong>
-                        {cell.baseline.validTrials} / {cell.candidate.validTrials}
-                      </strong>
-                    </div>
-                    {report.warnings.map((w) => (
-                      <p className="limit" key={w}>
-                        <Info size={16} />
-                        {w}
-                      </p>
-                    ))}
-                  </>
-                )}
-              </div>
-            </aside>
-          )}
-        </div>
-        <div className="app-footer">
-          <span>
-            <span className="status-dot" />
-            Local analysis · no telemetry
-          </span>
-          <span>A tested budget is not a production recommendation.</span>
-          {!embedded && <CreatorCredit />}
+        )}
+        <div id="result" className="comparison" tabIndex={-1}>
+          <Comparison key={shown} report={report} level={level} />
         </div>
       </Workspace>
+      <div className="app-footer">
+        <span>Runs on your computer. No telemetry.</span>
+        <span>A tested limit is not a production recommendation.</span>
+        {!embedded && <CreatorCredit />}
+      </div>
     </div>
   );
 }
-const percent = (v: number | null | undefined) =>
-  v == null ? 'Unavailable' : `${Number((v * 100).toFixed(1))}%`;
-function TrialDetail({ trial: t, headingLevel }: { trial: EvaluatedTrial; headingLevel: number }) {
+
+/** A full image digest is too long for the first line; the evidence section shows it whole. */
+const shortImage = (s: string) => s.replace(/(sha256:[0-9a-f]{12})[0-9a-f]{52}/i, '$1…');
+/** The images as they were given, and the engine's verdict with the CLI exit code. */
+function Verdict({ report }: { report: Report }) {
+  const { word, tone } = verdictWords[report.verdict.outcome];
   return (
-    <div className="trial-detail">
-      <div className="trial-title">
-        <Heading level={headingLevel}>Trial {t.repetition} evidence</Heading>
-        <Badge tone={t.valid ? 'accent' : 'warn'}>
-          {t.valid ? 'Valid for policy' : 'Not valid for policy'}
-        </Badge>
-      </div>
-      <p className="trial-reason">{t.reason}</p>
-      <div className="metric-grid">
+    <div role="group" aria-label="Report verdict">
+      <dl className="builds">
         <div>
-          <small>REQUESTS</small>
-          <strong>{t.requests?.toLocaleString() ?? 'Unavailable'}</strong>
+          <dt>Baseline</dt>
+          <dd>
+            <code>{shortImage(report.experiment.baseline)}</code>
+          </dd>
         </div>
         <div>
-          <small>TRIAL P95</small>
-          <strong>{number(t.p95Ms, ' ms')}</strong>
+          <dt>Candidate</dt>
+          <dd>
+            <code>{shortImage(report.experiment.candidate)}</code>
+          </dd>
         </div>
         <div>
-          <small>ERROR RATE</small>
-          <strong>{number(t.errorRate == null ? null : t.errorRate * 100, '%')}</strong>
+          <dt>Verdict</dt>
+          <dd>
+            <Tag tone={tone}>{word}</Tag> CLI exit code {report.verdict.exitCode}
+          </dd>
         </div>
-        <div>
-          <small>SAMPLED PEAK MEMORY</small>
-          <strong>{number(t.peakMemoryMiB, ' MiB')}</strong>
-          {t.targetResources && t.targetResources.samples > 0 && (
-            <span className="metric-note">
-              Largest of {plural(t.targetResources.samples, 'sample', 'samples')}; short spikes can
-              be missed
-            </span>
-          )}
-        </div>
-      </div>
-      <details className="state-evidence">
-        <summary>Container & collection evidence</summary>
-        <dl>
-          <div>
-            <dt>Limits verified</dt>
-            <dd>{t.limitsVerified ? 'Yes' : 'No'}</dd>
-          </div>
-          <div>
-            <dt>Generator healthy</dt>
-            <dd>{t.generatorHealthy == null ? 'Unknown' : t.generatorHealthy ? 'Yes' : 'No'}</dd>
-          </div>
-          <div>
-            <dt>OOMKilled</dt>
-            <dd>{t.oomKilled == null ? 'Unknown' : String(t.oomKilled)}</dd>
-          </div>
-          <div>
-            <dt>Target exit code</dt>
-            <dd>{t.exitCode ?? 'Unknown'}</dd>
-          </div>
-          <div>
-            <dt>Target CPU (of quota)</dt>
-            <dd>{percent(t.targetResources?.cpuUtilization)}</dd>
-          </div>
-          <div>
-            <dt>CPU throttled periods</dt>
-            <dd>
-              {t.targetResources?.throttledPeriods == null || t.targetResources.periods == null
-                ? 'Unavailable'
-                : `${t.targetResources.throttledPeriods} of ${t.targetResources.periods}`}
-            </dd>
-          </div>
-          <div>
-            <dt>Generator CPU (of host)</dt>
-            <dd>{percent(t.generatorResources?.cpuUtilization)}</dd>
-          </div>
-          <div>
-            <dt>Resource samples (measured phase)</dt>
-            <dd>
-              {t.targetResources || t.generatorResources
-                ? `${t.targetResources?.samples ?? 0} target · ${t.generatorResources?.samples ?? 0} generator`
-                : 'Unavailable'}
-            </dd>
-          </div>
-        </dl>
-        <p>{t.evidence}</p>
-        {t.error && (
-          <p className="error-text">
-            <strong>Trial error:</strong> {t.error}
-          </p>
-        )}
-      </details>
+      </dl>
     </div>
+  );
+}
+const FILTERS: Filter<Cell>[] = [
+  { id: 'regression', label: 'Newly failing', test: (c) => c.outcome === 'regression' },
+  { id: 'inconclusive', label: 'Not decided', test: (c) => c.outcome === 'inconclusive' },
+];
+function groupCells(cells: readonly Cell[], names: Names): Group<Cell>[] {
+  const groups: [Cell['outcome'], string][] = [
+    ['regression', `Only ${names.candidate} fails`],
+    ['inconclusive', 'Not enough evidence'],
+    ['both_fail', 'Both fail'],
+    ['improved', `Only ${names.candidate} passes`],
+    ['stable', 'Both pass'],
+  ];
+  return groups
+    .map(([id, title]) => ({ id, title, items: cells.filter((c) => c.outcome === id) }))
+    .filter((g) => g.items.length);
+}
+const cellId = (c: Cell) => c.budget.id;
+const cellText = (c: Cell) => `${limit(c.budget)} ${c.budget.memoryMiB} ${c.budget.cpu}`;
+
+function Comparison({ report, level }: { report: Report; level: (n: number) => number }) {
+  const names = useMemo(() => releaseNames(report), [report]);
+  const groups = useMemo(() => groupCells(report.cells, names), [report, names]);
+  const [chosen, setChosen] = useState('');
+  // A report can replace the example while this stays mounted; its limits may have other names.
+  const cell = report.cells.find((c) => c.budget.id === chosen) ?? groups[0]?.items[0];
+  const { title, rest } = opening(report, names);
+  return (
+    <>
+      <Opening level={level(1)} title={title} aside={<Verdict report={report} />}>
+        {rest}
+      </Opening>
+      <Workbench
+        label="Limits"
+        searchLabel="Search limits"
+        placeholder="Find a limit"
+        groups={groups}
+        filters={FILTERS}
+        idOf={cellId}
+        textOf={cellText}
+        selected={cell?.budget.id ?? ''}
+        onSelect={setChosen}
+        detailLabel="Selected limit"
+        back="All limits"
+        level={level(2)}
+        empty={<p className="wb-empty">This experiment tested no limits.</p>}
+        row={(c) => (
+          <>
+            <span>{limit(c.budget)}</span>
+            {c.candidate.medianTrialP95Ms == null ? (
+              <span />
+            ) : (
+              <span className="wb-row-end">
+                <span className="sr-only">95% of answers within </span>
+                {ms(c.candidate.medianTrialP95Ms)}
+              </span>
+            )}
+            <small>{reason(c, report, names)}</small>
+          </>
+        )}
+      >
+        {cell && (
+          <LimitDetail
+            key={cell.budget.id}
+            cell={cell}
+            report={report}
+            names={names}
+            level={level}
+          />
+        )}
+      </Workbench>
+    </>
+  );
+}
+
+function LimitDetail({
+  cell,
+  report,
+  names,
+  level,
+}: {
+  cell: Cell;
+  report: Report;
+  names: Names;
+  level: (n: number) => number;
+}) {
+  const e = report.experiment;
+  const { title, why } = answer(cell, report, names);
+  const decided = rules(report);
+  return (
+    <>
+      <Answer
+        level={level(2)}
+        title={title}
+        subject={
+          <>
+            <strong>{limit(cell.budget)}</strong>
+            <span className="outcomes">
+              {VERSIONS.map((v, i) => (
+                <Fragment key={v}>
+                  {i > 0 && <ArrowRight size={14} aria-hidden="true" />}
+                  <Tag tone={releaseWords[cell[v].outcome].tone}>
+                    {capital(names[v])} {releaseWords[cell[v].outcome].word}
+                  </Tag>
+                </Fragment>
+              ))}
+            </span>
+          </>
+        }
+        action={
+          <Copy
+            value={`${limit(cell.budget)}\n${title}\n${why}\nNext: ${next(cell)}\nSource: ${e.source}`}
+          />
+        }
+      >
+        {why}
+      </Answer>
+      <Section level={level(3)} title="Every run">
+        <RunTable cell={cell} report={report} names={names} />
+      </Section>
+      <Next>{next(cell)}</Next>
+      <Section level={level(3)} title="How it was decided">
+        <table className="wb-table rules">
+          <tbody>
+            <tr>
+              <th scope="row">A run passes when</th>
+              <td>{decided.run}</td>
+            </tr>
+            <tr>
+              <th scope="row">A release passes when</th>
+              <td>{decided.release}</td>
+            </tr>
+            <tr>
+              <th scope="row">Load</th>
+              <td>{e.workload}</td>
+            </tr>
+            <tr>
+              <th scope="row">Computer</th>
+              <td>{e.host}</td>
+            </tr>
+          </tbody>
+        </table>
+      </Section>
+      <details className="wb-more">
+        <summary>Where this comes from, and its limits</summary>
+        <dl className="wb-facts">
+          <dt>Source</dt>
+          <dd>{e.source}</dd>
+          <dt>Baseline image</dt>
+          <dd>
+            <code>{e.baseline}</code>
+          </dd>
+          <dt>Candidate image</dt>
+          <dd>
+            <code>{e.candidate}</code>
+          </dd>
+          <dt>Verdict</dt>
+          <dd>{report.verdict.summary}</dd>
+          <dt>Recording</dt>
+          <dd>
+            {e.completion}; {plural(e.plannedRepetitions, 'run', 'runs')} planned per release and
+            limit
+          </dd>
+          {e.workloadIdentity && (
+            <>
+              <dt>Load script</dt>
+              <dd>
+                {e.workloadIdentity.kind === 'script' ? 'Your k6 script' : 'Built-in GET request'}
+                {e.workloadIdentity.sha256 && (
+                  <>
+                    , SHA-256 <code>{e.workloadIdentity.sha256}</code>
+                  </>
+                )}
+              </dd>
+              <dt>Load generator</dt>
+              <dd>
+                <code>{e.workloadIdentity.generator}</code>, k6 {e.workloadIdentity.k6Version}
+              </dd>
+              <dt>Phases</dt>
+              <dd>{e.workloadIdentity.phases}</dd>
+            </>
+          )}
+        </dl>
+        {report.warnings.map((w) => (
+          <p key={w}>{w}</p>
+        ))}
+      </details>
+    </>
+  );
+}
+
+function RunTable({ cell, report, names }: { cell: Cell; report: Report; names: Names }) {
+  const [open, setOpen] = useState('');
+  return (
+    <table className="wb-table runs">
+      <thead>
+        <tr>
+          <th scope="col">Run</th>
+          <th scope="col">Result</th>
+          <th scope="col">95% of answers within</th>
+          <th scope="col">Peak memory</th>
+        </tr>
+      </thead>
+      {VERSIONS.map((v) => (
+        <tbody key={v}>
+          <tr className="release">
+            <th scope="rowgroup" colSpan={4}>
+              {capital(names[v])}
+              <small>{coverage(cell[v])}</small>
+            </th>
+          </tr>
+          {cell[v].trials.map((t) => {
+            const id = `${v}-${t.repetition}`;
+            const { word, tone } = runWord(t, report);
+            const Chevron = open === id ? ChevronDown : ChevronRight;
+            return (
+              <Fragment key={id}>
+                <tr>
+                  <th scope="row">
+                    <button
+                      className="wb-link"
+                      aria-expanded={open === id}
+                      aria-label={`Run ${t.repetition} of ${names[v]}`}
+                      onClick={() => setOpen(open === id ? '' : id)}
+                    >
+                      <Chevron size={14} aria-hidden="true" /> {t.repetition}
+                    </button>
+                  </th>
+                  <td>
+                    <Tag tone={tone}>{word}</Tag>
+                  </td>
+                  <td>{ms(t.p95Ms)}</td>
+                  <td>
+                    <Memory trial={t} budget={cell.budget} />
+                  </td>
+                </tr>
+                {open === id && (
+                  <tr className="evidence">
+                    <td colSpan={4}>
+                      <Evidence trial={t} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      ))}
+    </table>
+  );
+}
+/** The engine's own reason, preceded by the counts it was computed from. */
+const coverage = (g: Runs) =>
+  `${g.recordedTrials} of ${plural(g.plannedTrials, 'planned run', 'planned runs')} recorded. ${g.reason}`;
+
+function Memory({ trial: t, budget }: { trial: EvaluatedTrial; budget: Budget }) {
+  return (
+    <>
+      {t.peakMemoryMiB != null && (
+        <span className="meter" aria-hidden="true">
+          <i style={{ width: `${Math.min(100, (t.peakMemoryMiB / budget.memoryMiB) * 100)}%` }} />
+        </span>
+      )}
+      {mib(t.peakMemoryMiB)}
+    </>
+  );
+}
+const known = (v: boolean | null | undefined) => (v == null ? 'Unknown' : v ? 'Yes' : 'No');
+function Evidence({ trial: t }: { trial: EvaluatedTrial }) {
+  const { targetResources: target, generatorResources: generator } = t;
+  const facts: [string, string][] = [
+    ['Counts for the decision', t.valid ? 'Yes' : 'No'],
+    ['Requests', t.requests?.toLocaleString('en-US') ?? 'Not measured'],
+    ['Failed requests', percent(t.errorRate)],
+    ['Limits verified', known(t.limitsVerified)],
+    ['Out-of-memory stop (OOMKilled)', known(t.oomKilled)],
+    ['Exit code', t.exitCode == null ? 'Unknown' : String(t.exitCode)],
+    ['Load generator healthy', known(t.generatorHealthy)],
+    ['CPU used, of its limit', percent(target?.cpuUtilization)],
+    [
+      'CPU slowed down (throttled periods)',
+      target?.throttledPeriods == null || target.periods == null
+        ? 'not measured'
+        : `${target.throttledPeriods} of ${target.periods}`,
+    ],
+    ['CPU used by the load generator, of the computer', percent(generator?.cpuUtilization)],
+    [
+      'Resource samples',
+      target || generator
+        ? `${target?.samples ?? 0} of the release, ${generator?.samples ?? 0} of the load generator`
+        : 'not measured',
+    ],
+  ];
+  return (
+    <>
+      <p>{t.reason}</p>
+      {t.error && (
+        <p className="error-text">
+          <strong>Error:</strong> {t.error}
+        </p>
+      )}
+      <dl className="wb-facts">
+        {facts.map(([name, value]) => (
+          <Fragment key={name}>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </Fragment>
+        ))}
+      </dl>
+      {!!target?.samples && t.peakMemoryMiB != null && (
+        <p>
+          The peak memory is the largest of {plural(target.samples, 'sample', 'samples')}. Short
+          spikes can be missed.
+        </p>
+      )}
+      <p>{t.evidence}</p>
+    </>
   );
 }

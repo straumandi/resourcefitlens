@@ -15,35 +15,38 @@ async function audit(page: import('@playwright/test').Page) {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   });
 }
-test('matrix workflow, trial evidence, themes, export, and mobile', async ({ page }) => {
+/** The value next to a label in the open evidence of a run. */
+const fact = (page: import('@playwright/test').Page, label: string) =>
+  page.locator('.evidence dt', { hasText: label }).locator('xpath=following-sibling::dd[1]');
+test('limits, run evidence, themes, export, and mobile', async ({ page }) => {
   // Without a stored choice the theme follows the system; these journeys start dark.
   await page.emulateMedia({ colorScheme: 'dark' });
   if (process.env.PREVIEW_DIR) await mkdir(process.env.PREVIEW_DIR, { recursive: true });
   await page.goto('/');
   await expect(
-    page.getByRole('heading', { name: 'The candidate fails this tested budget.' }),
+    page.getByRole('heading', { name: '1.9.0 runs out of memory at this limit. 1.8.2 passes.' }),
   ).toBeVisible();
-  await page.getByText('Container & collection evidence').click();
-  await expect(page.getByText('OOMKilled', { exact: true })).toBeVisible();
-  await expect(page.getByText('true', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Run 1 of 1.9.0' }).click();
+  await expect(fact(page, 'Out-of-memory stop (OOMKilled)')).toHaveText('Yes');
   await audit(page);
   await page.screenshot({ path: preview('app-dark.png'), fullPage: true });
   await page.getByRole('button', { name: 'Switch to light theme' }).click();
   await audit(page);
   await page.screenshot({ path: preview('app-light.png'), fullPage: true });
-  await page.getByRole('button', { name: /512 MiB.*1 CPU.*Both pass/ }).click();
+  await page.getByRole('option', { name: /^512 MiB, 1 CPU/ }).click();
   await expect(
-    page.getByRole('heading', { name: 'Both versions pass this tested budget.' }),
+    page.getByRole('heading', { name: 'Both releases pass at this limit.' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Trial 2 Pass', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Trial 2 evidence' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Policy & context' }).click();
-  await expect(page.getByRole('heading', { name: 'Transparent decision policy' })).toBeVisible();
+  await page.getByRole('button', { name: 'Run 2 of 1.8.2' }).click();
+  await expect(fact(page, 'Counts for the decision')).toHaveText('Yes');
+  await expect(page.getByRole('row', { name: /^A run passes when/ })).toContainText(
+    '95% of the answers take 300 ms or less, and at most 1% of the requests fail',
+  );
   await page.keyboard.press('Control+k');
-  await expect(page.getByRole('textbox', { name: 'Search budgets' })).toBeFocused();
-  await page.getByRole('textbox', { name: 'Search budgets' }).fill('99999');
-  await expect(page.getByRole('heading', { name: 'No matching budgets' })).toBeVisible();
-  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page.getByRole('textbox', { name: 'Search limits' })).toBeFocused();
+  await page.getByRole('textbox', { name: 'Search limits' }).fill('99999');
+  await expect(page.getByRole('heading', { name: 'Nothing matches' })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear search and filter' }).click();
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download JSON' }).click();
@@ -60,7 +63,7 @@ test('live Rust session imports evidence and preserves inconclusive state @live'
   try {
     await page.goto(s.url);
     await expect(
-      page.getByRole('heading', { name: 'What does the next release need?' }),
+      page.getByRole('heading', { name: '1.9.0 fails at 4 of 6 limits that 1.8.2 passed.' }),
     ).toBeVisible();
     expect(page.url()).not.toContain('session=');
     await page.getByRole('button', { name: 'Open evidence' }).click();
@@ -78,16 +81,21 @@ test('live Rust session imports evidence and preserves inconclusive state @live'
     await page.getByRole('button', { name: 'Analyze evidence' }).click();
     await page.getByRole('button', { name: 'Close dialog' }).click();
     await expect(
-      page.getByRole('heading', { name: 'There is not enough valid evidence.' }),
+      page.getByRole('heading', { name: 'There is not enough evidence to compare the releases.' }),
     ).toBeVisible();
-    await expect(page.getByText('Evidence imported', { exact: true })).toBeVisible();
-    await expect(page.locator('.finding.neutral')).toBeVisible();
-    await expect(page.locator('.finding.bad')).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: 'There is not enough evidence at this limit.' }),
+    ).toBeVisible();
+    await expect(page.getByText('Imported evidence', { exact: true })).toBeVisible();
+    await expect(page.locator('.wb-tag.bad')).toHaveCount(0);
     // The engine verdict and CLI exit code are shown as computed, never recomputed in the UI.
     const verdict = page.getByRole('group', { name: 'Report verdict' });
-    await expect(verdict).toContainText('VERDICT · INCONCLUSIVE · CLI EXIT 2');
-    await expect(verdict).toContainText('6 of 6 budgets lack the valid evidence');
-    await expect(page.getByText(/0 of 3 planned repetitions recorded\. Only 0 of 3/)).toBeVisible();
+    await expect(verdict).toContainText('inconclusive CLI exit code 2');
+    await page.getByText('Where this comes from, and its limits').click();
+    await expect(page.getByText(/6 of 6 budgets lack the valid evidence/)).toBeVisible();
+    await expect(
+      page.getByText(/0 of 3 planned runs recorded\. Only 0 of 3/).first(),
+    ).toBeVisible();
     // A cancelled capture is announced before any numbers, with the recovery command.
     await page.getByRole('button', { name: 'Open evidence' }).click();
     data.completion = 'cancelled';
@@ -147,7 +155,7 @@ test('contract errors stop malformed evidence before upload and before rendering
     );
     expect(uploads).toHaveLength(1);
     await page.getByRole('button', { name: 'Close dialog' }).click();
-    await expect(page.getByText('Evidence imported', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Imported evidence', { exact: true })).toHaveCount(0);
   } finally {
     await s.close();
   }
@@ -160,7 +168,7 @@ test('project site uses only bundled illustrative data and states the release bo
   await page.goto('http://127.0.0.1:5174/resourcefitlens/');
   await page.getByRole('link', { name: 'Try it in the browser' }).click();
   await expect(
-    page.getByRole('heading', { name: 'The candidate fails this tested budget.' }),
+    page.getByRole('heading', { name: '1.9.0 runs out of memory at this limit. 1.8.2 passes.' }),
   ).toBeVisible();
   // No visitor upload, hosted experiment or local session: one origin and no API calls.
   expect(requests.filter((url) => new URL(url).origin !== 'http://127.0.0.1:5174')).toEqual([]);
@@ -188,7 +196,7 @@ test('site explorer, accessibility and mobile', async ({ page }) => {
   await audit(page);
   await page.getByRole('link', { name: 'Try it in the browser' }).click();
   await expect(
-    page.getByRole('heading', { name: 'The candidate fails this tested budget.' }),
+    page.getByRole('heading', { name: '1.9.0 runs out of memory at this limit. 1.8.2 passes.' }),
   ).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -231,24 +239,25 @@ async function smallestVisibleFontSize(page: import('@playwright/test').Page) {
     return min;
   });
 }
-test('accessibility baseline: text floor, keyboard tabs and plurals', async ({ page }) => {
+test('accessibility baseline: text floor and keyboard list', async ({ page }) => {
   await page.goto('/');
   await expect(
-    page.getByRole('heading', { name: 'The candidate fails this tested budget.' }),
+    page.getByRole('heading', { name: '1.9.0 runs out of memory at this limit. 1.8.2 passes.' }),
   ).toBeVisible();
   expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
-  await expect(page.getByText(/6 tested budgets/).first()).toBeVisible();
-  const first = page.getByRole('tab', { name: 'Repetitions' });
-  const last = page.getByRole('tab', { name: 'Policy & context' });
-  await expect(last).toHaveAttribute('tabindex', '-1');
-  await first.focus();
+  // The list is one tab stop; the arrow keys choose within it, Home and End jump.
+  const options = page.getByRole('option');
+  await options.first().focus();
   await page.keyboard.press('End');
-  await expect(last).toBeFocused();
-  await expect(last).toHaveAttribute('aria-selected', 'true');
+  await expect(options.last()).toBeFocused();
+  await expect(options.last()).toHaveAttribute('aria-selected', 'true');
+  await expect(options.first()).toHaveAttribute('tabindex', '-1');
   await page.keyboard.press('Home');
-  await expect(first).toBeFocused();
-  await page.keyboard.press('ArrowLeft');
-  await expect(last).toBeFocused();
+  await expect(options.first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(
+    page.getByRole('heading', { name: /^1.9.0 is too slow at this limit/ }),
+  ).toBeVisible();
 });
 test('theme follows the system and survives blocked storage', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
@@ -264,14 +273,17 @@ test('theme follows the system and survives blocked storage', async ({ page }) =
   await page.getByRole('button', { name: 'Switch to dark theme' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(
-    page.getByRole('heading', { name: 'The candidate fails this tested budget.' }),
+    page.getByRole('heading', { name: '1.9.0 runs out of memory at this limit. 1.8.2 passes.' }),
   ).toBeVisible();
 });
 test('site keeps one heading outline and the text floor', async ({ page }) => {
   await page.goto('http://127.0.0.1:5174/resourcefitlens/');
   await expect(page.locator('h1')).toHaveCount(1);
   await expect(
-    page.getByRole('heading', { level: 3, name: 'What does the next release need?' }),
+    page.getByRole('heading', {
+      level: 3,
+      name: '1.9.0 fails at 4 of 6 limits that 1.8.2 passed.',
+    }),
   ).toBeVisible();
   expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
 });
@@ -337,22 +349,17 @@ test('experiment console stays readable and scrollable across layouts', async ({
             (el) => el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0,
           ),
         ).toBe(true);
-        const tableRegion = page.getByRole('region', { name: 'Scrollable budget table' });
         if (width === 360) {
-          await tableRegion.focus();
-          await page.keyboard.press('ArrowRight');
-          await expect.poll(() => tableRegion.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
-          const stickyBudgetVisible = await tableRegion.evaluate((el) => {
-            const budget = el.querySelector('tbody th')!.getBoundingClientRect();
-            const region = el.getBoundingClientRect();
-            return Math.abs(budget.left - region.left) < 2 && budget.right <= region.right;
-          });
-          expect(stickyBudgetVisible).toBe(true);
-          await tableRegion.evaluate((el) => {
-            el.scrollLeft = 0;
-          });
-          await page.getByRole('link', { name: 'Inspect selected budget evidence' }).click();
-          await expect(page.locator('#budget-detail')).toBeFocused();
+          // The list and the answer take turns, and focus follows.
+          const first = page.getByRole('option').first();
+          await first.click();
+          await expect(first).toBeHidden();
+          await expect(page.getByRole('region', { name: 'Selected limit' })).toBeFocused();
+          await page.getByRole('button', { name: 'Run 1 of 1.9.0' }).click();
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+          await audit(page);
+          await page.getByRole('button', { name: 'All limits' }).click();
+          await expect(first).toBeFocused();
         }
         await audit(page);
         await page.goto(url);
@@ -385,20 +392,9 @@ test('omitted optional health evidence stays unknown @live', async ({ page }) =>
   await page.route('**/api/report', (route) => route.fulfill({ json: report }));
   try {
     await page.goto(s.url);
-    await page.getByText('Container & collection evidence').click();
-    const evidence = page.locator('.state-evidence');
-    await expect(
-      evidence
-        .locator('div')
-        .filter({ has: page.getByText('Generator healthy', { exact: true }) })
-        .locator('dd'),
-    ).toHaveText('Unknown');
-    await expect(
-      evidence
-        .locator('div')
-        .filter({ has: page.getByText('OOMKilled', { exact: true }) })
-        .locator('dd'),
-    ).toHaveText('Unknown');
+    await page.getByRole('button', { name: 'Run 1 of 1.9.0' }).click();
+    await expect(fact(page, 'Load generator healthy')).toHaveText('Unknown');
+    await expect(fact(page, 'Out-of-memory stop (OOMKilled)')).toHaveText('Unknown');
   } finally {
     await s.close();
   }
@@ -428,20 +424,19 @@ test('sampled resource evidence is labelled and missing samples stay unavailable
   await page.route('**/api/report', (route) => route.fulfill({ json: report }));
   try {
     await page.goto(s.url);
-    await expect(page.getByText('Largest of 11 samples; short spikes can be missed')).toBeVisible();
-    await page.getByText('Container & collection evidence').click();
-    const row = (label: string) =>
-      page
-        .locator('.state-evidence div')
-        .filter({ has: page.getByText(label, { exact: true }) })
-        .locator('dd');
-    await expect(row('Target CPU (of quota)')).toHaveText('41.3%');
-    await expect(row('CPU throttled periods')).toHaveText('0 of 99');
-    await expect(row('Generator CPU (of host)')).toHaveText('0.1%');
-    await expect(row('Resource samples (measured phase)')).toHaveText('11 target · 10 generator');
-    await page.getByRole('button', { name: 'Baseline' }).first().click();
-    await expect(row('Target CPU (of quota)')).toHaveText('Unavailable');
-    await expect(row('Resource samples (measured phase)')).toHaveText('Unavailable');
+    await page.getByRole('button', { name: 'Run 1 of 1.9.0' }).click();
+    await expect(
+      page.getByText('The peak memory is the largest of 11 samples. Short spikes can be missed.'),
+    ).toBeVisible();
+    await expect(fact(page, 'CPU used, of its limit')).toHaveText('41.3%');
+    await expect(fact(page, 'CPU slowed down')).toHaveText('0 of 99');
+    await expect(fact(page, 'CPU used by the load generator')).toHaveText('0.08%');
+    await expect(fact(page, 'Resource samples')).toHaveText(
+      '11 of the release, 10 of the load generator',
+    );
+    await page.getByRole('button', { name: 'Run 1 of 1.8.2' }).click();
+    await expect(fact(page, 'CPU used, of its limit')).toHaveText('not measured');
+    await expect(fact(page, 'Resource samples')).toHaveText('not measured');
   } finally {
     await s.close();
   }
@@ -484,9 +479,9 @@ test('browser run: review, consent, follow, cancel, recover and inspect a run @l
       'Evidence saved as run-',
     );
     await page.getByRole('button', { name: 'Inspect evidence' }).click();
-    await expect(page.getByText('Measured run', { exact: true })).toBeVisible();
+    await expect(page.getByText('Measured run · this session')).toBeVisible();
     await expect(page.getByRole('group', { name: 'Report verdict' })).toContainText(
-      'VERDICT · INCONCLUSIVE · CLI EXIT 2',
+      'inconclusive CLI exit code 2',
     );
     await expect(
       page.getByRole('status').filter({ hasText: 'This run was cancelled.' }),
@@ -523,9 +518,9 @@ test('browser run: a completed run is inspected as measured evidence @live', asy
     await expect(progress).toContainText('Complete', { timeout: 30000 });
     await expect(progress).toContainText('2 of 2 trials recorded');
     await page.getByRole('button', { name: 'Inspect evidence' }).click();
-    await expect(page.getByText('Measured run', { exact: true })).toBeVisible();
     await expect(page.getByText('Measured run · this session')).toBeVisible();
     // A finished run offers the reviewed plan again for another run.
+    await panel.getByText('Review the plan and run it again').click();
     await expect(panel.getByRole('button', { name: 'Start run' })).toBeDisabled();
     await page.screenshot({ path: preview('run-complete.png'), fullPage: true });
   } finally {
@@ -560,12 +555,12 @@ test('keyboard only: dialogs return focus to the control that opened them', asyn
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(trigger).toBeFocused();
   }
-  // Empty search: the next action is reachable and restores the matrix.
-  await page.getByPlaceholder('Budget…').fill('9999');
-  const clear = page.getByRole('button', { name: 'Clear filters' });
+  // Empty search: the next action is reachable and restores the list.
+  await page.getByPlaceholder('Find a limit').fill('9999');
+  const clear = page.getByRole('button', { name: 'Clear search and filter' });
   await clear.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'No matching budgets' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Nothing matches' })).toHaveCount(0);
 });
 
 test('browser run: a pending or refused plan selection never retains consent for the previous plan', async ({

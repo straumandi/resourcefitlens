@@ -1,6 +1,6 @@
 import { readJson } from '../contracts/response.mjs';
 import logo from '../../assets/logo.svg';
-import { useState, useEffect, useRef, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { Sun, Moon, Download, Upload, X, Copy as CopyIcon, Check, ArrowRight } from 'lucide-react';
@@ -55,9 +55,6 @@ export function Heading({
 }) {
   const Tag = `h${Math.min(Math.max(level, 1), 6)}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
   return <Tag className={className}>{children}</Tag>;
-}
-export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: string }) {
-  return <span className={'badge ' + tone}>{children}</span>;
 }
 /** Shows the recorded sample until a live session report has been validated by `parse`. */
 export function useReport<T>(sample: T, parse: (data: unknown) => T) {
@@ -298,28 +295,11 @@ export function AppHeader({ label, children }: { label: string; children: ReactN
   return (
     <header className="app-header">
       <Brand />
-      <div className="header-center">
-        <span className="status-dot" />
-        {label}
-      </div>
+      <div className="header-center">{label}</div>
       <div className="header-actions">
         {children}
         <Theme />
       </div>
     </header>
   );
-}
-export function useSearch() {
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        ref.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, []);
-  return ref;
 }
