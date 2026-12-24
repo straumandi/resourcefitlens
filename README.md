@@ -92,6 +92,13 @@ Evidence bundles record `plannedRepetitions` and `completion` (`complete`, `canc
 
 ## Use with AI agents
 
+**As a Claude Code plugin.** This sets up the MCP tools and the skill below for all your projects. Install the `resourcefitlens` program first and make sure that it is on your `PATH`; the plugin does not contain the program, and it cannot start an experiment. In Claude Code:
+
+```text
+/plugin marketplace add straumandi/resourcefitlens
+/plugin install resourcefitlens@resourcefitlens
+```
+
 **As MCP tools** (since 0.1.1). `resourcefitlens mcp` lets an agent check a plan while it writes one and read the evidence of a finished run. It never contacts Docker and cannot run a plan. Register it from the project folder:
 
 ```sh

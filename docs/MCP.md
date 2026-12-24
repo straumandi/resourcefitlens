@@ -19,6 +19,17 @@ Clients that use a JSON file, such as a shared `.mcp.json` for Claude Code, take
 
 The project is the folder in which the client starts the server. To choose another one, add `--root /path/to/project`.
 
+### Claude Code plugin
+
+The plugin registers this server and adds the [ResourceFitLens skill](https://github.com/straumandi/resourcefitlens/blob/main/skills/resourcefitlens/SKILL.md) in one step. It does not contain the program: `resourcefitlens` must be installed and on the `PATH` with which Claude Code starts.
+
+```sh
+claude plugin marketplace add straumandi/resourcefitlens
+claude plugin install resourcefitlens@resourcefitlens
+```
+
+The server gets the folder of the open Claude Code project as `--root`. If you registered the server before with `claude mcp add`, remove that entry with `claude mcp remove resourcefitlens`; otherwise Claude Code may offer the same tools twice.
+
 ## Tools
 
 | Tool               | Input                                                     | Answer                                                                                                                                                |
