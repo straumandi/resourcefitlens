@@ -81,9 +81,10 @@ jobs:
           # cargo-deny only reads Cargo.lock, so the runner's own Rust is enough.
           RUSTUP_TOOLCHAIN: stable
         run: PATH="$PWD/.tools/bin:$PATH" pnpm check:security
-  # Decides whether the real Docker trials are needed (tools/engine-risk.mjs).
+  # Decides whether the real Docker trials are needed (tools/engine-risk.mjs). Jobs of a few seconds
+  # use GitHub-hosted runners: they start in 2 seconds, Sengi in 9 or more.
   scope:
-    runs-on: sengi-basic-2-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       engine: ${{ steps.risk.outputs.engine }}
@@ -147,7 +148,7 @@ jobs:
   quality-gate:
     if: always()
     needs: [check, browser, visual, security, scope, engine]
-    runs-on: sengi-basic-2-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
