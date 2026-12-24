@@ -414,6 +414,9 @@ pre {
   .app-header {
     padding-inline: 18px;
   }
+  .app-header .brand {
+    min-height: 40px;
+  }
   .app-header .preview,
   .header-actions .button svg {
     display: none;
