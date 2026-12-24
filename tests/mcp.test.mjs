@@ -79,11 +79,50 @@ test('an agent checks a plan and reads the evidence on both protocol revisions',
       assert.ok(all.budgets[0].candidate.oomKills > 0);
       assert.match(all.limits[0], /not benchmark measurements/);
       assert.ok(!('trials' in all));
+      assert.equal(all.budgets.length, 6, 'every tested budget is listed');
+      const stable = all.budgets.filter((b) => b.outcome === 'stable');
+      assert.ok(stable.length > 0);
+      for (const b of stable) {
+        assert.ok(!('baseline' in b) && b.memoryMiB > 0 && b.cpu > 0, JSON.stringify(b));
+        assert.ok(b.baselineP95Ms > 0 && b.candidateP95Ms > 0, JSON.stringify(b));
+      }
+      const full = await ask('compare_releases', {
+        path: 'evidence.json',
+        budget: stable[0].budget,
+      });
+      assert.equal(full.budgets[0].candidate.outcome, 'pass');
       const { budget } = all.budgets[0];
       const one = await ask('compare_releases', { path: 'evidence.json', budget });
       assert.deepEqual([one.budgets.length, one.trials.length], [1, 6]);
       assert.deepEqual(await client.close(), { code: 0, stray: [] });
     }
+  } finally {
+    p.remove();
+  }
+});
+
+test('the tool list and the answers stay small', async () => {
+  const p = project();
+  try {
+    const client = connect(bin, ['--root', p.root]);
+    await client.initialize();
+    const bytes = (value) => Buffer.byteLength(JSON.stringify(value));
+    const answer = async (...call) => (await client.call(...call)).structuredContent;
+    for (const [what, size, limit] of [
+      ['tools/list', bytes((await client.request('tools/list')).result.tools), 11_300],
+      [
+        'compare_releases',
+        bytes(await answer('compare_releases', { path: 'evidence.json' })),
+        3_800,
+      ],
+      ['check_plan', bytes(await answer('check_plan', { path: 'plan.json' })), 650],
+    ]) {
+      assert.ok(
+        size <= limit,
+        `${what} is ${size} bytes, the limit is ${limit}. Shorten it, or raise the limit and give the reason in the pull request.`,
+      );
+    }
+    await client.close();
   } finally {
     p.remove();
   }

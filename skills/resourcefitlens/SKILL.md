@@ -80,6 +80,8 @@ Versions after 0.1.0 print a short answer directly. `--budget 128-1` adds the tr
 resourcefitlens compare experiment.json --brief
 ```
 
+A `stable` budget without `baseline` and `candidate` is complete: every trial of both releases passed there, and only the limits and p95 are shown.
+
 | Exit code | `verdict.outcome`                                                               |
 | --------- | ------------------------------------------------------------------------------- |
 | 0         | Pass: every budget was decided and the candidate broke none                     |
