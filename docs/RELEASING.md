@@ -38,9 +38,9 @@ The binary finds its assets in `../share/resourcefitlens` relative to its own re
 ### Install, verify and uninstall
 
 ```sh
-shasum -a 256 -c resourcefitlens-0.1.2-aarch64-apple-darwin.SHA256SUMS   # Linux: sha256sum -c
-tar -xzf resourcefitlens-0.1.2-aarch64-apple-darwin.tar.gz -C ~/.local/opt
-ln -s ~/.local/opt/resourcefitlens-0.1.2-aarch64-apple-darwin/bin/resourcefitlens ~/.local/bin/resourcefitlens
+shasum -a 256 -c resourcefitlens-0.2.0-aarch64-apple-darwin.SHA256SUMS   # Linux: sha256sum -c
+tar -xzf resourcefitlens-0.2.0-aarch64-apple-darwin.tar.gz -C ~/.local/opt
+ln -s ~/.local/opt/resourcefitlens-0.2.0-aarch64-apple-darwin/bin/resourcefitlens ~/.local/bin/resourcefitlens
 resourcefitlens demo
 ```
 

@@ -1,6 +1,6 @@
 # Implementation status
 
-This describes version 0.1.2. Date and exact
+This describes version 0.2.0. Date and exact
 check evidence live in [the release record](RELEASE_CHECK_RECORD.md); that record
 must be refreshed for each final release commit rather than copying old test counts.
 
