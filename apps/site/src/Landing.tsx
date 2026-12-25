@@ -215,8 +215,8 @@ export function Landing({ children }: { children: ReactNode }) {
               <InstallCode product="resourcefitlens" version={version} />
               <InstallNotes product="resourcefitlens">
                 <p>
-                  Reading results needs nothing else. Running a comparison needs Docker and two
-                  local images of an HTTP service.
+                  npm needs Node 22 or newer. Running a comparison needs Docker and two local images
+                  of an HTTP service.
                 </p>
               </InstallNotes>
             </div>

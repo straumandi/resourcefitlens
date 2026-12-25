@@ -28,6 +28,6 @@
     "npm/launcher.mjs": "52e671b42479c4dfe37368f300b12d8f7d1de89ced6a638d75e16e82e3b6af6e",
     "tools/npm-package.mjs": "23f9b7fe46aa259080b6300f79ce900c9a9988dcc7847ef558980fe4adc878ba",
     "tools/npm-package.test.mjs": "caa6e1090a7cc28c373a39931b5a3189dbe05ca44847efe728a7e46ff31c9d58",
-    "tools/smoke-npm.mjs": "1db3971d45cf2dc4497471d19913da8457da14a1ff1abf1b884a7bf0adacb259"
+    "tools/smoke-npm.mjs": "c0cbdbf6b922214a86ca15a46b3f4d9f954b2808dc923756897ca890faeb0458"
   }
 }

@@ -4,7 +4,7 @@
 
 <p align="center"><a href="#get-started">Get started</a> · <a href="docs/STATUS.md">What works</a> · <a href="docs/RUNNER.md">Experimental runner</a> · <a href="docs/IMPLEMENTATION_PLAN.md">Full roadmap</a></p>
 
-> **Version 0.3.0.** [Download](https://github.com/straumandi/resourcefitlens/releases/tag/v0.3.0) a self-contained archive for macOS on Apple Silicon or Linux x64. Comparing evidence, exporting reports and the inspector work without Docker. The Docker/k6 runner detects real memory and CPU-limit regressions on macOS arm64 and Linux x64, and is labelled **experimental** because its own measurement overhead has not been quantified yet. [What is proven, and what is not](#experimental-dockerk6-runner). The bundled sample is illustrative.
+> **Version 0.3.0.** [Download](https://github.com/straumandi/resourcefitlens/releases/tag/v0.3.0) a self-contained archive for macOS on Apple Silicon or Linux x64. It is also [on npm](https://www.npmjs.com/package/@straumandi/resourcefitlens). Comparing evidence, exporting reports and the inspector work without Docker. The Docker/k6 runner detects real memory and CPU-limit regressions on macOS arm64 and Linux x64, and is labelled **experimental** because its own measurement overhead has not been quantified yet. [What is proven, and what is not](#experimental-dockerk6-runner). The bundled sample is illustrative.
 
 ## One release question
 
@@ -22,9 +22,19 @@ Missing metrics, zero requests, unknown resource enforcement, or an unhealthy/un
 
 ## Get started
 
+### With npm, pnpm, Yarn or Bun
+
+```sh
+npx @straumandi/resourcefitlens demo                  # opens the illustrative example in your browser
+npm install --save-dev @straumandi/resourcefitlens    # or: pnpm add -D, yarn add -D, bun add -d
+npx resourcefitlens plan my.plan.json                 # or: pnpm exec, yarn, bunx
+```
+
+This needs Node 22 or newer on **macOS on Apple Silicon** or **Linux x64** (glibc 2.34 or newer, not Alpine). It is the same program as in the release archive, without install scripts. To have `resourcefitlens` on your `PATH` for every project, use `npm install --global @straumandi/resourcefitlens`.
+
 ### From a release archive
 
-Archives for **macOS on Apple Silicon** and **Linux x64** contain the binary, the browser UI and the examples, and need nothing else installed. Download, verify and extract:
+Archives for **macOS on Apple Silicon** and **Linux x64** (glibc 2.34 or newer) contain the binary, the browser UI and the examples, and need nothing else installed. Download, verify and extract:
 
 ```sh
 # macOS on Apple Silicon. On Linux x64 use resourcefitlens-0.3.0-x86_64-unknown-linux-gnu and sha256sum -c.
@@ -92,7 +102,7 @@ Evidence bundles record `plannedRepetitions` and `completion` (`complete`, `canc
 
 ## Use with AI agents
 
-**As a Claude Code plugin.** This sets up the MCP tools and the skill below for all your projects. Install the `resourcefitlens` program first and make sure that it is on your `PATH`; the plugin does not contain the program, and it cannot start an experiment. In Claude Code:
+**As a Claude Code plugin.** This sets up the MCP tools and the skill below for all your projects. It gets the program from npm, so you only need Node 22 or newer with npm. It cannot start an experiment. In Claude Code:
 
 ```text
 /plugin marketplace add straumandi/resourcefitlens
@@ -102,8 +112,8 @@ Evidence bundles record `plannedRepetitions` and `completion` (`complete`, `canc
 **As MCP tools** (since 0.1.1). `resourcefitlens mcp` lets an agent check a plan while it writes one and read the evidence of a finished run. It never contacts Docker and cannot run a plan. Register it from the project folder:
 
 ```sh
-claude mcp add resourcefitlens -- resourcefitlens mcp      # Claude Code
-codex mcp add resourcefitlens -- resourcefitlens mcp       # Codex
+claude mcp add resourcefitlens -- npx -y @straumandi/resourcefitlens mcp    # Claude Code
+codex mcp add resourcefitlens -- npx -y @straumandi/resourcefitlens mcp     # Codex
 ```
 
 Other clients and the exact limits are in [the MCP guide](docs/MCP.md).

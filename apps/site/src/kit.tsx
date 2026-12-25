@@ -55,17 +55,9 @@ function Lines({ code }: { code: string }) {
 }
 
 /** A block to copy. Several snippets become tabs; one snippet shows its label. */
-export function Code({
-  name,
-  snippets,
-  start = 0,
-}: {
-  name: string;
-  snippets: readonly Snippet[];
-  start?: number;
-}) {
+export function Code({ name, snippets }: { name: string; snippets: readonly Snippet[] }) {
   const id = useId();
-  const [index, setIndex] = useState(start);
+  const [index, setIndex] = useState(0);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const current = snippets[index] ?? snippets[0];
   const tabbed = snippets.length > 1;
@@ -129,7 +121,7 @@ export function Code({
   );
 }
 
-/** Verified download for the visitor's system first; the other systems are one tab away. */
+/** npm first, because the readers have Node; verified downloads are one tab away. */
 export function InstallCode({ product, version }: { product: string; version: string }) {
   const archive = (target: string, check: string) =>
     [
@@ -141,12 +133,20 @@ export function InstallCode({ product, version }: { product: string; version: st
       '',
       `${product} demo  # opens the example in your browser`,
     ].join('\n');
-  const linux = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
   return (
     <Code
       name="Install commands"
-      start={linux ? 1 : 0}
       snippets={[
+        {
+          label: 'npm',
+          code: [
+            `npx @straumandi/${product} demo  # opens the example in your browser`,
+            '',
+            '# Install it for all your projects. Or: pnpm add -g, bun add -g',
+            `npm install --global @straumandi/${product}`,
+            `${product} --help`,
+          ].join('\n'),
+        },
         { label: 'macOS', code: archive('aarch64-apple-darwin', 'shasum -a 256 -c') },
         { label: 'Linux', code: archive('x86_64-unknown-linux-gnu', 'sha256sum -c') },
         {
@@ -169,8 +169,8 @@ export function InstallNotes({ product, children }: { product: string; children?
     <div className="s-notes">
       {children}
       <p>
-        Linux needs glibc 2.39 or newer, for example Ubuntu 24.04. There is no version for Windows
-        or Intel Macs yet.
+        It runs on Macs with Apple Silicon and on Linux x64 with glibc 2.34 or newer, for example
+        Ubuntu 22.04. There is no version for Windows or Intel Macs yet.
       </p>
       <p>
         If you download with a browser, macOS says “Not Opened”, because Apple hasn’t checked the
@@ -190,7 +190,7 @@ export function InstallNotes({ product, children }: { product: string; children?
 
 /** Registering the MCP server, for the clients people use most. */
 export function AgentSetup({ product, trust = false }: { product: string; trust?: boolean }) {
-  const command = `${product} mcp${trust ? ' --trust' : ''}`;
+  const command = `npx -y @straumandi/${product} mcp${trust ? ' --trust' : ''}`;
   return (
     <Code
       name="Agent setup"
@@ -200,7 +200,7 @@ export function AgentSetup({ product, trust = false }: { product: string; trust?
         {
           label: 'Other clients',
           code: JSON.stringify(
-            { mcpServers: { [product]: { command: product, args: command.split(' ').slice(1) } } },
+            { mcpServers: { [product]: { command: 'npx', args: command.split(' ').slice(1) } } },
             null,
             2,
           ),
