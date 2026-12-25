@@ -20,8 +20,8 @@ jobs:
         with:
           rust-cache: debug
       - run: pnpm check
-  # Builds the Linux x64 release archive and tests it as users get it: the smoke test and all
-  # browser journeys use the packaged binary (docs/RELEASING.md).
+  # Builds the Linux x64 release archive and tests it as users get it: the smoke test, the
+  # npm packages and all browser journeys use the packaged binary (docs/RELEASING.md).
   browser:
     runs-on: sengi-basic-2-ubuntu-2404
     timeout-minutes: 15
@@ -36,6 +36,8 @@ jobs:
       - run: pnpm exec playwright install --only-shell chromium
       - run: pnpm package
       - run: pnpm smoke:package
+      - run: pnpm package:npm
+      - run: pnpm smoke:npm
       - run: pnpm test:packaged-ui
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()

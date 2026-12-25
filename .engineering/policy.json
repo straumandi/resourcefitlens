@@ -23,6 +23,11 @@
     "tools/quality-gate.mjs": "35171a0a11bfc9a8fb43e0cd977915721b6422221a1bfdeb272fbe1865e573e7",
     "tools/quality-gate.test.mjs": "10c76aa8abca88660f30882710917dc982798dbb1ffe1a1de83d1576927111cb",
     "docs/engineering/STANDARD.md": "d1a91ab1f739980e87af8bbae77b211261eefcfc07d651379f057411eb0079ee",
-    "docs/engineering/TOOLING.md": "9970e0b509cc8fd4cbcd13f56766d75009cb3154c226e51f1ad7be23fb7f2740"
+    "docs/engineering/TOOLING.md": "9970e0b509cc8fd4cbcd13f56766d75009cb3154c226e51f1ad7be23fb7f2740",
+    ".github/workflows/npm.yml": "76af8ba842b88d91487b6bddbf6ea8aa7fd0a60253cf160a21622d78c3c500a8",
+    "npm/launcher.mjs": "52e671b42479c4dfe37368f300b12d8f7d1de89ced6a638d75e16e82e3b6af6e",
+    "tools/npm-package.mjs": "23f9b7fe46aa259080b6300f79ce900c9a9988dcc7847ef558980fe4adc878ba",
+    "tools/npm-package.test.mjs": "caa6e1090a7cc28c373a39931b5a3189dbe05ca44847efe728a7e46ff31c9d58",
+    "tools/smoke-npm.mjs": "1db3971d45cf2dc4497471d19913da8457da14a1ff1abf1b884a7bf0adacb259"
   }
 }

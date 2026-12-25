@@ -74,11 +74,34 @@ gh attestation verify resourcefitlens-<version>-<target>.tar.gz --repo straumand
 
 The draft-release job creates the attestations after it verifies the checksums, and stops before creating a draft if signing fails. The package job has no signing permission, because it installs dependencies and runs build scripts. The attestations are public and permanent, also for a draft that is later deleted.
 
-## npm launcher (documented approach, not yet published)
+## npm packages
 
-The esbuild/Biome pattern fits if npm distribution is wanted: a `resourcefitlens` launcher package whose `bin` script resolves `@resourcefitlens/cli-darwin-arm64` or `@resourcefitlens/cli-linux-x64` (one package per release archive, `os`/`cpu` fields, `optionalDependencies` of the launcher) and spawns its binary with inherited stdio. No `postinstall` download; npm's lockfile hashes cover the shipped binary.
+`pnpm package:npm` turns finished release archives into npm packages. They contain the same program, byte for byte:
 
-Name availability (checked 23 October 2026): `resourcefitlens` on npm and crates.io and the `@resourcefitlens` scope packages were unregistered. Availability is not ownership. The owner must create the npm scope/package (and, if wanted, the crate) before any release names them.
+| Package                                    | Content                                                                       |
+| ------------------------------------------ | ----------------------------------------------------------------------------- |
+| `@straumandi/resourcefitlens`              | A small launcher, which starts the program from the package for this computer |
+| `@straumandi/resourcefitlens-darwin-arm64` | The program for macOS on Apple Silicon                                        |
+| `@straumandi/resourcefitlens-linux-x64`    | The program for Linux x64 with glibc                                          |
+
+- The platform packages are optional dependencies with `os`, `cpu` and `libc`, so npm, pnpm, Yarn and Bun install only the matching one. There are no install scripts, because pnpm and Bun block them.
+- The scope is the owner's npm account, so nobody else can publish under it. A separate scope for each product would need three npm organizations.
+- `pnpm smoke:npm` serves the packages from a registry on this computer, runs and installs them, talks to the MCP server and stops the program through the launcher. Add `--with npm,pnpm,yarn,bun` to test all four package managers. Pull requests test npm.
+
+**Publish npm packages (manual)** (`.github/workflows/npm.yml`) downloads the published GitHub release, verifies its attestations, builds and tests the packages, and publishes them if `publish` is checked. npm accepts this workflow through [trusted publishing](https://docs.npmjs.com/trusted-publishers), so the repository has no npm token, and npm shows the provenance of each version.
+
+npm can trust a workflow only for a package that exists. So the owner publishes the first version by hand, with the packages that the workflow built without `publish`. After `npm trust`, the workflow has to publish a version within two days, or npm drops the setting:
+
+```sh
+npm login
+gh run download <run-id> --name npm-packages --dir npm-packages
+for file in $(jq --raw-output '.[].file' npm-packages/packages.json); do
+  npm publish "./npm-packages/$file" --access public
+done
+for name in $(jq --raw-output '.[].name' npm-packages/packages.json); do
+  npm trust github "$name" --file npm.yml --repo straumandi/resourcefitlens --allow-publish
+done
+```
 
 ## Release procedure (owner)
 
@@ -88,12 +111,13 @@ Name availability (checked 23 October 2026): `resourcefitlens` on npm and crates
 4. Tag the merge commit `v<version>` and push the tag.
 5. Run **Release archives (manual)** on the tag with `publish` checked. It builds and smoke-tests both archives, verifies the checksums again and then creates a **draft** release with all assets. Any failure means no draft. Leave `publish` unchecked to try the build without a draft.
 6. Review the draft (assets, checksums, notes) and run `gh attestation verify` on both archives, then publish it.
+7. Run **Publish npm packages (manual)** on `main` with `publish` checked. A version on npm can't be replaced, so publish it only after the GitHub release.
 
 ### Rollback
 
 - A draft can be deleted freely.
 - A published GitHub release with a defect: edit it back to a draft or delete it, and publish a fixed patch version. Never replace assets under an existing version or move a published tag.
-- npm, if used later: `npm deprecate resourcefitlens@<version> "<reason>"`; `npm unpublish` only within npm's 72-hour window and only for an immediate safety problem.
+- npm: `npm deprecate @straumandi/resourcefitlens@<version> "<reason>"` and publish a fixed patch version. `npm unpublish` works only for a short time and only for an immediate safety problem.
 - crates.io, if used later: `cargo yank --version <version>`.
 
 ## Package integrity and source identity

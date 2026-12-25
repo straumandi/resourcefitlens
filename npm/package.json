@@ -1,0 +1,27 @@
+{
+  "name": "@straumandi/resourcefitlens",
+  "description": "Tests whether a new release of a service still fits its memory and CPU limits. Command line, local inspector and MCP server for coding agents.",
+  "keywords": [
+    "containers",
+    "docker",
+    "k6",
+    "mcp",
+    "memory",
+    "performance"
+  ],
+  "homepage": "https://straumandi.github.io/resourcefitlens/",
+  "bugs": "https://github.com/straumandi/resourcefitlens/issues",
+  "license": "MIT",
+  "author": "Andreas Armanious (https://github.com/straumandi)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/straumandi/resourcefitlens.git"
+  },
+  "bin": {
+    "resourcefitlens": "launcher.mjs"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  }
+}
