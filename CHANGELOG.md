@@ -4,6 +4,8 @@ All notable changes to ResourceFitLens are recorded here. Versions follow [Seman
 
 ## Unreleased
 
+- Release archives can be turned into npm packages for npm, pnpm, Yarn and Bun. They are tested, but not on npm yet. See [releasing](docs/RELEASING.md#npm-packages).
+
 ## 0.3.0 - 2026-12-24
 
 Summary: [release notes](docs/release-notes/v0.3.0.md).

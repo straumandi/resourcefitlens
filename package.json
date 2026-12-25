@@ -18,7 +18,7 @@
     "test:validation": "node --test tests/validation.test.mjs",
     "test:contracts": "node --test tests/contracts.test.mjs",
     "demo:record": "node scripts/record-demo.mjs",
-    "lint": "oxlint --deny-warnings apps packages tests scripts tools playwright.config.ts",
+    "lint": "oxlint --deny-warnings apps packages tests scripts tools npm playwright.config.ts",
     "check:policy": "node tools/check-policy.mjs && node --test tools/*.test.mjs",
     "contracts:generate": "node tools/check-contracts.mjs --write",
     "check:contracts": "node tools/check-contracts.mjs",
@@ -29,6 +29,8 @@
     "test:visual": "node tools/visual.mjs",
     "test:packaged-ui": "node tools/packaged-ui.mjs",
     "smoke:package": "node tools/smoke-package.mjs",
+    "package:npm": "node tools/npm-package.mjs",
+    "smoke:npm": "node tools/smoke-npm.mjs",
     "validate:release": "node tools/release-validation.mjs",
     "test:release-browser": "node tools/packaged-ui.mjs --real-engine"
   },
