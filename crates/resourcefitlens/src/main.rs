@@ -4,6 +4,7 @@ mod output;
 mod api;
 mod assets;
 mod brief;
+mod folder;
 mod mcp;
 mod model;
 mod preflight;
@@ -126,9 +127,10 @@ enum Commands {
         after_help = "Example:\n  claude mcp add resourcefitlens -- resourcefitlens mcp\n  codex mcp add resourcefitlens -- resourcefitlens mcp\n\nThe tools check plans and compare saved evidence inside the project folder. They never contact Docker and cannot run a plan."
     )]
     Mcp {
-        /// Project folder. Files outside it are never read
-        #[arg(long, default_value = ".")]
-        root: PathBuf,
+        /// Project folder. Files outside it are never read. Without it: the folder that is open
+        /// in the client if it says so, otherwise the current folder
+        #[arg(long, env = "CLAUDE_PROJECT_DIR")]
+        root: Option<PathBuf>,
     },
     /// Emit a JSON Schema for frontend and tooling contracts
     Schema {
@@ -175,7 +177,7 @@ async fn run(cli: Cli) -> Result<u8> {
             Ok(0)
         }
         Commands::Mcp { root } => {
-            mcp::serve(&root).await?;
+            mcp::serve(root.as_deref()).await?;
             Ok(0)
         }
         Commands::Demo { no_browser, port } => {

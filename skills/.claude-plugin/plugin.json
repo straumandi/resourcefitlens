@@ -19,9 +19,7 @@
         "${CLAUDE_PLUGIN_ROOT}",
         "-y",
         "@straumandi/resourcefitlens@0.3.2",
-        "mcp",
-        "--root",
-        "${CLAUDE_PROJECT_DIR}"
+        "mcp"
       ]
     }
   }
