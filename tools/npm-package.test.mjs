@@ -49,9 +49,9 @@ test('the entry for the MCP Registry describes the npm package', () => {
   const [entry] = server.packages;
   assert.equal(entry.identifier, main.name);
   assert.equal(entry.version, undefined);
-  assert.deepEqual(entry.packageArguments[0], { type: 'positional', value: 'mcp' });
-  // Only a person can trust a project.
-  assert.ok(!entry.packageArguments.some(({ name }) => name === '--trust'));
+  // Nothing to fill in: the server finds the open project. --trust is not here, because only a
+  // person can trust a project.
+  assert.deepEqual(entry.packageArguments, [{ type: 'positional', value: 'mcp' }]);
 });
 
 test('the launcher explains why it cannot start', () => {

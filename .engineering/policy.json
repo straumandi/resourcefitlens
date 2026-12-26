@@ -28,7 +28,7 @@
     ".github/workflows/mcp-registry.yml": "bb77d3d251d1b41db42e2747d8b7d2f40e2e3250067bc06b478a8ad1efec83e7",
     "npm/launcher.mjs": "52e671b42479c4dfe37368f300b12d8f7d1de89ced6a638d75e16e82e3b6af6e",
     "tools/npm-package.mjs": "23f9b7fe46aa259080b6300f79ce900c9a9988dcc7847ef558980fe4adc878ba",
-    "tools/npm-package.test.mjs": "56b58c19fbacccbd9d22a7d6d3b77ae4bf8bcbb3d425e4236eb64e74c0574dc8",
+    "tools/npm-package.test.mjs": "b2007797fecbff39a4d2b97e5add54c8f6775ea975d189ccc50fe2addc6ce443",
     "tools/smoke-npm.mjs": "0cab6d7d37b51d4c46f3ebd1625980abf9fa087c17940f74b82dde896fd6c4d5"
   }
 }

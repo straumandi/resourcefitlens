@@ -4,7 +4,7 @@
 
 <p align="center"><a href="#get-started">Get started</a> · <a href="docs/STATUS.md">What works</a> · <a href="docs/RUNNER.md">Experimental runner</a> · <a href="docs/IMPLEMENTATION_PLAN.md">Full roadmap</a></p>
 
-> **Version 0.3.2.** [Download](https://github.com/straumandi/resourcefitlens/releases/tag/v0.3.2) a self-contained archive for macOS on Apple Silicon or Linux x64. It is also [on npm](https://www.npmjs.com/package/@straumandi/resourcefitlens). Comparing evidence, exporting reports and the inspector work without Docker. The Docker/k6 runner detects real memory and CPU-limit regressions on macOS arm64 and Linux x64, and is labelled **experimental** because its own measurement overhead has not been quantified yet. [What is proven, and what is not](#experimental-dockerk6-runner). The bundled sample is illustrative.
+> **Version 0.3.3.** [Download](https://github.com/straumandi/resourcefitlens/releases/tag/v0.3.3) a self-contained archive for macOS on Apple Silicon or Linux x64. It is also [on npm](https://www.npmjs.com/package/@straumandi/resourcefitlens). Comparing evidence, exporting reports and the inspector work without Docker. The Docker/k6 runner detects real memory and CPU-limit regressions on macOS arm64 and Linux x64, and is labelled **experimental** because its own measurement overhead has not been quantified yet. [What is proven, and what is not](#experimental-dockerk6-runner). The bundled sample is illustrative.
 
 ## One release question
 
@@ -37,9 +37,9 @@ This needs Node 22 or newer on **macOS on Apple Silicon** or **Linux x64** (glib
 Archives for **macOS on Apple Silicon** and **Linux x64** (glibc 2.34 or newer) contain the binary, the browser UI and the examples, and need nothing else installed. Download, verify and extract:
 
 ```sh
-# macOS on Apple Silicon. On Linux x64 use resourcefitlens-0.3.2-x86_64-unknown-linux-gnu and sha256sum -c.
-name=resourcefitlens-0.3.2-aarch64-apple-darwin
-curl -fLO "https://github.com/straumandi/resourcefitlens/releases/download/v0.3.2/$name.{tar.gz,cdx.json,SHA256SUMS}"
+# macOS on Apple Silicon. On Linux x64 use resourcefitlens-0.3.3-x86_64-unknown-linux-gnu and sha256sum -c.
+name=resourcefitlens-0.3.3-aarch64-apple-darwin
+curl -fLO "https://github.com/straumandi/resourcefitlens/releases/download/v0.3.3/$name.{tar.gz,cdx.json,SHA256SUMS}"
 shasum -a 256 -c "$name.SHA256SUMS"
 tar -xzf "$name.tar.gz"
 cd "$name"
@@ -51,7 +51,7 @@ Open the illustrative demo in your browser:
 bin/resourcefitlens demo
 ```
 
-The archives are not signed or notarized by Apple. If you download with a browser instead of `curl`, macOS blocks the program with "Not Opened". After the checksum passes, run `xattr -d com.apple.quarantine resourcefitlens-0.3.2-aarch64-apple-darwin.tar.gz` and extract again.
+The archives are not signed or notarized by Apple. If you download with a browser instead of `curl`, macOS blocks the program with "Not Opened". After the checksum passes, run `xattr -d com.apple.quarantine resourcefitlens-0.3.3-aarch64-apple-darwin.tar.gz` and extract again.
 
 After closing the demo session with Ctrl+C, try the archive's own examples (no source
 tools or Docker needed):
