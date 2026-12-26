@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { readFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { once } from 'node:events';
+import { createServer } from 'node:net';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { validateApiError, validateReport } from '../packages/contracts/generated/validators.js';
@@ -515,4 +517,34 @@ test('replacement daemon blocks scheduling and cleanup, preserving the original 
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('a session keeps running when nobody reads its start message', async () => {
+  const reserved = createServer().listen(0, '127.0.0.1');
+  await once(reserved, 'listening');
+  const { port } = reserved.address();
+  await new Promise((resolve) => reserved.close(resolve));
+  // The reader is gone before the program prints, as after `demo | head`.
+  const child = spawn(bin, ['demo', '--no-browser', '--port', String(port)], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  child.stdout.destroy();
+  let errors = '';
+  child.stderr.on('data', (data) => (errors += data));
+  const exited = once(child, 'exit');
+  try {
+    let status;
+    for (let i = 0; i < 100 && !status && child.exitCode === null; i++) {
+      status = await fetch(`http://127.0.0.1:${port}/`).then(
+        (response) => response.status,
+        () => undefined,
+      );
+      if (!status) await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.equal(status, 200, errors);
+  } finally {
+    child.kill('SIGINT');
+  }
+  const [code] = await exited;
+  assert.equal(code, 0, errors);
 });

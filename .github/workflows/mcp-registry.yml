@@ -1,0 +1,50 @@
+name: Publish in the MCP Registry (manual)
+# Owner-triggered, after the npm packages are published: lists this version in the public MCP
+# Registry. This is not part of npm.yml, because npm trusts every job of that file, and the
+# registry's own program runs here. It logs in as this repository, so there is no token.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish in the MCP Registry. A published version can't be changed
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: mcp-registry
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download mcp-publisher
+        env:
+          VERSION: v1.8.41
+          SHA256: 19c312e8ca959461cdcd66dd64439a0cbfba0ba0ad546faf9ab2b69d66955821
+        run: |
+          file="$RUNNER_TEMP/mcp-publisher.tar.gz"
+          curl --fail --silent --show-error --location --output "$file" \
+            "https://github.com/modelcontextprotocol/registry/releases/download/$VERSION/mcp-publisher_linux_amd64.tar.gz"
+          echo "$SHA256  $file" | sha256sum --check
+          tar -xzf "$file" -C "$RUNNER_TEMP" mcp-publisher
+      - name: Add the version and validate
+        run: |
+          jq --arg version "$(jq --raw-output .version package.json)" \
+            '.version = $version | .packages[].version = $version' npm/server.json > "$RUNNER_TEMP/server.json"
+          cat "$RUNNER_TEMP/server.json"
+          "$RUNNER_TEMP/mcp-publisher" validate "$RUNNER_TEMP/server.json"
+      # npm can need some minutes to show a new version. A repeated run changes nothing.
+      - name: Publish
+        if: inputs.publish
+        run: |
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish --skip-existing --retry-timeout 20m "$RUNNER_TEMP/server.json"

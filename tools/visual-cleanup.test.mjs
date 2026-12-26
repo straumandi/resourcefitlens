@@ -67,7 +67,8 @@ test('cleanup addresses only the ID created by this invocation', async () => {
   assert.deepEqual(r.commands.at(-1), ['rm', '-f', 'a'.repeat(64)]);
 });
 test('a deadline kills the attached client and returns failure', async () => {
-  const r = await run('hang', '0.01');
+  // Three seconds: on a busy computer, the stand-in for Docker needs a moment to start.
+  const r = await run('hang', '0.05');
   assert.equal(r.status, 1, r.stderr);
   assert.match(r.stderr, /exceeded/);
   assert.ok(r.commands.some((c) => c[0] === 'rm' && c[2] === 'a'.repeat(64)));

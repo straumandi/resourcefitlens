@@ -202,19 +202,20 @@ test('a run that never starts still ends with one readable line', async () => {
   }
 });
 
-test('a reader that closes the pipe does not stop the run or its cleanup', async () => {
-  const t = await fixture();
-  try {
-    const child = spawn(bin, [...t.args, '--progress', 'json'], {
-      env: t.env,
-      stdio: ['ignore', 'ignore', 'pipe'],
-    });
-    child.stderr.once('data', () => child.stderr.destroy());
-    assert.equal(await new Promise((resolve) => child.once('exit', resolve)), 0);
-    assert.equal(JSON.parse(await readFile(t.out, 'utf8')).completion, 'complete');
-    const docker = JSON.parse(await readFile(t.state, 'utf8'));
-    assert.deepEqual([docker.containers, docker.networks], [{}, {}]);
-  } finally {
-    await t.close();
-  }
-});
+for (const format of ['text', 'json'])
+  test(`a reader that closes the pipe does not stop the run or its cleanup (${format})`, async () => {
+    const t = await fixture();
+    try {
+      const child = spawn(bin, [...t.args, '--progress', format], {
+        env: t.env,
+        stdio: ['ignore', 'ignore', 'pipe'],
+      });
+      child.stderr.once('data', () => child.stderr.destroy());
+      assert.equal(await new Promise((resolve) => child.once('exit', resolve)), 0);
+      assert.equal(JSON.parse(await readFile(t.out, 'utf8')).completion, 'complete');
+      const docker = JSON.parse(await readFile(t.state, 'utf8'));
+      assert.deepEqual([docker.containers, docker.networks], [{}, {}]);
+    } finally {
+      await t.close();
+    }
+  });

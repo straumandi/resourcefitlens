@@ -38,9 +38,9 @@ The binary finds its assets in `../share/resourcefitlens` relative to its own re
 ### Install, verify and uninstall
 
 ```sh
-shasum -a 256 -c resourcefitlens-0.3.1-aarch64-apple-darwin.SHA256SUMS   # Linux: sha256sum -c
-tar -xzf resourcefitlens-0.3.1-aarch64-apple-darwin.tar.gz -C ~/.local/opt
-ln -s ~/.local/opt/resourcefitlens-0.3.1-aarch64-apple-darwin/bin/resourcefitlens ~/.local/bin/resourcefitlens
+shasum -a 256 -c resourcefitlens-0.3.2-aarch64-apple-darwin.SHA256SUMS   # Linux: sha256sum -c
+tar -xzf resourcefitlens-0.3.2-aarch64-apple-darwin.tar.gz -C ~/.local/opt
+ln -s ~/.local/opt/resourcefitlens-0.3.2-aarch64-apple-darwin/bin/resourcefitlens ~/.local/bin/resourcefitlens
 resourcefitlens demo
 ```
 
@@ -103,6 +103,12 @@ for name in $(jq --raw-output '.[].name' npm-packages/packages.json); do
 done
 ```
 
+## MCP Registry
+
+The [MCP Registry](https://registry.modelcontextprotocol.io) is the public list from which editors and other directories take MCP servers. The entry is `io.github.straumandi/resourcefitlens`, described by `npm/server.json`. It only points to the npm package. The registry accepts it because `mcpName` in the package names the same server.
+
+**Publish in the MCP Registry (manual)** (`.github/workflows/mcp-registry.yml`) adds the version and validates the entry, and publishes it if `publish` is checked. It logs in as this repository, so there is no token. To update `mcp-publisher`, first verify the signature of the new version, then change the version and the checksum in the workflow.
+
 ## Release procedure (owner)
 
 1. Choose the version. Update `version` in `package.json`, `crates/resourcefitlens/Cargo.toml` and `skills/.claude-plugin/plugin.json` (twice: also in `args`; they must match; packaging or `pnpm check` fails otherwise), run `cargo build` to refresh `Cargo.lock`, and move the `Unreleased` notes in `CHANGELOG.md` under the version.
@@ -112,12 +118,14 @@ done
 5. Run **Release archives (manual)** on the tag with `publish` checked. It builds and smoke-tests both archives, verifies the checksums again and then creates a **draft** release with all assets. Any failure means no draft. Leave `publish` unchecked to try the build without a draft.
 6. Review the draft (assets, checksums, notes) and run `gh attestation verify` on both archives, then publish it.
 7. Run **Publish npm packages (manual)** on `main` with `publish` checked. A version on npm can't be replaced, so publish it only after the GitHub release. Do it soon: the Claude Code plugin on `main` already asks for this version. npm can take a few minutes to show a new version, and longer for a new package, even after the workflow has passed.
+8. Run **Publish in the MCP Registry (manual)** on `main` with `publish` checked. It waits up to 20 minutes for the version on npm.
 
 ### Rollback
 
 - A draft can be deleted freely.
 - A published GitHub release with a defect: edit it back to a draft or delete it, and publish a fixed patch version. Never replace assets under an existing version or move a published tag.
 - npm: `npm deprecate @straumandi/resourcefitlens@<version> "<reason>"` and publish a fixed patch version. `npm unpublish` works only for a short time and only for an immediate safety problem.
+- MCP Registry: publish a fixed version. A version can be marked as deprecated or deleted with `mcp-publisher status`.
 - crates.io, if used later: `cargo yank --version <version>`.
 
 ## Package integrity and source identity
