@@ -130,14 +130,16 @@ async function checkLauncher(launcher, options) {
     const child = spawn(process.execPath, [launcher, 'demo', '--no-browser'], options);
     const timer = setTimeout(() => child.kill('SIGKILL'), 60_000);
     let out = '';
-    let url;
     child.stderr.on('data', (d) => (out += d));
-    for await (const chunk of child.stdout) {
-      out += chunk;
-      url = /http:\/\/127\.0\.0\.1:\d+\//.exec(out)?.[0];
-      if (url) break;
-    }
-    assert.ok(url, out);
+    // Read on after the address: the program ends if it can't print the rest of its message.
+    const url = await new Promise((resolve, reject) => {
+      child.stdout.on('data', (d) => {
+        out += d;
+        const found = /http:\/\/127\.0\.0\.1:\d+\//.exec(out);
+        if (found) resolve(found[0]);
+      });
+      child.once('close', () => reject(new Error(`No address: ${out}`)));
+    });
     assert.equal((await fetch(url)).status, 200);
     child.kill(signal);
     const [code, ended] = await once(child, 'exit');

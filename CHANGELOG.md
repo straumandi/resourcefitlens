@@ -4,6 +4,10 @@ All notable changes to ResourceFitLens are recorded here. Versions follow [Seman
 
 ## Unreleased
 
+## 0.3.1 - 2026-12-26
+
+Summary: [release notes](docs/release-notes/v0.3.1.md).
+
 - New: `@straumandi/resourcefitlens` on npm, for npm, pnpm, Yarn and Bun. Try it with `npx @straumandi/resourcefitlens demo`. It is the same program as in the release archives.
 - The Claude Code plugin starts the program through npm. You no longer have to install it first, but you need Node 22 or newer with npm.
 - Linux: the documentation asked for glibc 2.39. The program also works with glibc 2.34 and newer, for example on Ubuntu 22.04 and Debian 12.
