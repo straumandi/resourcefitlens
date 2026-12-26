@@ -1,18 +1,18 @@
 //! Model Context Protocol server for coding agents, over stdin and stdout.
 //!
-//! It only reads plans and evidence inside one project folder that the person chose when they
-//! registered the server. It starts no process, never contacts Docker and writes no file.
+//! It only reads plans and evidence inside one project folder, see `folder`. It starts no process, never contacts Docker and writes no file.
 //! Running a plan stays in the CLI on purpose: `run --trust` states that a person reviewed it,
 //! and an agent must not be able to give that approval through this server.
 use crate::{
     brief::{self, Brief, PlanCheck},
+    folder::Folder,
     model,
     privacy::Redactor,
     runner,
 };
 use anyhow::{Context, Result, ensure};
 use rmcp::{
-    Json, ServerHandler, ServiceExt,
+    Json, Peer, RoleServer, ServerHandler, ServiceExt,
     handler::server::{router::tool::ToolRouter, wrapper::Parameters},
     schemars, tool, tool_handler, tool_router,
 };
@@ -49,8 +49,8 @@ struct CompareReleases {
 
 #[derive(Clone)]
 struct Server {
-    /// Canonical project folder. Nothing outside it is read.
-    root: Arc<PathBuf>,
+    /// Nothing outside it is read.
+    folder: Folder,
     tools: ToolRouter<Self>,
 }
 /// Resolves a path supplied by the model. Links are followed before the check, so a link that
@@ -70,7 +70,7 @@ fn confine(root: &Path, path: &str) -> Result<PathBuf> {
     Ok(resolved)
 }
 impl Server {
-    fn new(root: PathBuf) -> Self {
+    fn new(folder: Folder) -> Self {
         let mut tools = Self::tool_router();
         for route in tools.map.values_mut() {
             let tool = &mut route.attr;
@@ -80,17 +80,15 @@ impl Server {
                     .for_each(brief::standard_formats);
             }
         }
-        Self {
-            root: Arc::new(root),
-            tools,
-        }
+        Self { folder, tools }
     }
     /// Runs one bounded read off the async threads. The error is the text the model sees.
     async fn read<T: Send + 'static>(
         &self,
+        client: Peer<RoleServer>,
         work: impl FnOnce(&Path) -> Result<T> + Send + 'static,
     ) -> Result<Json<T>, String> {
-        let root = self.root.clone();
+        let root = self.folder.open(&client).await?;
         let result = tokio::task::spawn_blocking(move || {
             work(&root).map_err(|e| {
                 let text = format!("{e:#}").replace(&*root.to_string_lossy(), "<project>");
@@ -120,9 +118,10 @@ impl Server {
     )]
     async fn check_plan(
         &self,
+        client: Peer<RoleServer>,
         Parameters(p): Parameters<CheckPlan>,
     ) -> Result<Json<PlanCheck>, String> {
-        self.read(move |root| {
+        self.read(client, move |root| {
             let plan = match (p.path, p.plan) {
                 (Some(path), None) => {
                     let file = confine(root, &path)?;
@@ -158,9 +157,10 @@ impl Server {
     )]
     async fn compare_releases(
         &self,
+        client: Peer<RoleServer>,
         Parameters(p): Parameters<CompareReleases>,
     ) -> Result<Json<Brief>, String> {
-        self.read(move |root| {
+        self.read(client, move |root| {
             let value: Value = crate::read(&confine(root, &p.path)?)?;
             let report = model::analyze(value).with_context(|| {
                 format!("{} is not usable experiment evidence", crate::safe(&p.path))
@@ -179,19 +179,15 @@ impl Server {
 impl ServerHandler for Server {}
 
 /// Serves until the client closes stdin.
-pub async fn serve(root: &Path) -> Result<()> {
+pub async fn serve(root: Option<&Path>) -> Result<()> {
     use std::io::IsTerminal;
-    let shown = crate::safe(&root.display().to_string());
-    let root = root
-        .canonicalize()
-        .with_context(|| format!("Project folder {shown} could not be opened"))?;
-    ensure!(root.is_dir(), "{shown} is not a folder.");
+    let folder = Folder::new(root)?;
     if std::io::stdin().is_terminal() {
         eprintln!(
             "\n  ResourceFitLens is waiting for an MCP client on stdin. An agent normally starts this\n  command itself, for example after:\n\n    claude mcp add resourcefitlens -- resourcefitlens mcp\n\n  Press Ctrl+C to stop.\n"
         );
     }
-    let service = Server::new(root)
+    let service = Server::new(folder)
         .serve(rmcp::transport::stdio())
         .await
         .context("The MCP session could not start")?;

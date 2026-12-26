@@ -930,6 +930,7 @@ dependencies = [
  "anyhow",
  "axum",
  "clap",
+ "percent-encoding",
  "proptest",
  "rmcp",
  "schemars",

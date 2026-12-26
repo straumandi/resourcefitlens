@@ -5,6 +5,8 @@ All notable changes to ResourceFitLens are recorded here. Versions follow [Seman
 ## Unreleased
 
 - Fixed: a command whose output was not read to the end, for example `resourcefitlens compare … --json | head`, printed an error and ended with exit code 101. It now keeps its real exit code. If the output can't be written, for example because the disk is full, it says so and ends with exit code 2.
+- Fixed: installed for all projects in VS Code, the MCP server started in the home folder and did not find the project. Without `--root` it now uses the folder that is open in the client, if the client says so. See [the MCP guide](docs/MCP.md#set-up).
+- New: one-click installation for Cursor and VS Code, and an extension for Gemini CLI. The plugin for Claude Code also works as a Cursor plugin.
 
 ## 0.3.2 - 2026-12-26
 

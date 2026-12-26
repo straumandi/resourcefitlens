@@ -1,4 +1,5 @@
-// The Claude Code plugin is the folder skills/, listed by .claude-plugin/marketplace.json.
+// The plugin for Claude Code and Cursor is the folder skills/, listed by marketplace.json in
+// .claude-plugin/ and .cursor-plugin/. Gemini CLI installs the whole repository instead.
 // It is not the repository root: Claude Code would copy everything and warn about the lockfile.
 // Claude Code shows an update only when `version` changes, so it has to follow the release.
 import test from 'node:test';
@@ -12,6 +13,8 @@ const json = (file) => JSON.parse(read(file));
 const product = json('package.json').name.replace('-workspace', '');
 const plugin = json('skills/.claude-plugin/plugin.json');
 const marketplace = json('.claude-plugin/marketplace.json');
+const cursor = json('skills/.cursor-plugin/plugin.json');
+const gemini = json('gemini-extension.json');
 
 test('the plugin has the version of the program', () => {
   const crate = read(`crates/${product}/Cargo.toml`).match(/^version = "([^"]+)"/m)?.[1];
@@ -21,6 +24,8 @@ test('the plugin has the version of the program', () => {
     'Update skills/.claude-plugin/plugin.json with the release version.',
   );
   assert.equal(plugin.version, json('package.json').version);
+  assert.equal(cursor.version, crate, 'Update skills/.cursor-plugin/plugin.json.');
+  assert.equal(gemini.version, crate, 'Update gemini-extension.json.');
 });
 
 test('the marketplace offers the skills folder as the plugin', () => {
@@ -33,23 +38,47 @@ test('the marketplace offers the skills folder as the plugin', () => {
   assert.match(read(`skills/${product}/SKILL.md`), new RegExp(`^name: ${product}$`, 'm'));
 });
 
+test('Cursor and Gemini CLI get the same plugin', () => {
+  for (const key of ['name', 'description', 'homepage', 'repository', 'license', 'keywords'])
+    assert.deepEqual(cursor[key], plugin[key], key);
+  assert.deepEqual([gemini.name, gemini.description], [product, plugin.description]);
+  assert.deepEqual(json('.cursor-plugin/marketplace.json').plugins, [
+    { name: product, source: 'skills', description: plugin.description },
+  ]);
+});
+
+test('the directories can show an icon and what the plugin does', () => {
+  const icon = fs.readFileSync(path.join(root, 'skills', cursor.logo));
+  assert.equal(cursor.logo, 'assets/icon.png', 'Claude looks for the icon here.');
+  // The size of a PNG is in its first header.
+  assert.deepEqual([icon.readUInt32BE(16), icon.readUInt32BE(20)], [512, 512]);
+  assert.match(read('skills/README.md'), /What runs, and what it can see/);
+});
+
 test('the plugin starts only the MCP server and never grants trust', () => {
-  assert.deepEqual(Object.keys(plugin.mcpServers), [product]);
-  const { command, args, ...rest } = plugin.mcpServers[product];
-  assert.equal(command, 'npx');
-  assert.deepEqual(
-    args.slice(0, 5),
-    // npm reads .npmrc and node_modules of the prefix. With the project's own, a repository could
-    // choose another program, which would then start as soon as the project is opened.
-    ['--prefix', '${CLAUDE_PLUGIN_ROOT}', '-y', `@straumandi/${product}@${plugin.version}`, 'mcp'],
-    'The plugin starts the npm package of its own version.',
-  );
-  assert.ok(args.includes('${CLAUDE_PROJECT_DIR}'), 'The server works on the open project.');
-  assert.ok(!args.includes('--trust'), 'Only a person can trust a project.');
-  assert.deepEqual(rest, {});
-  for (const part of ['hooks', 'commands', 'agents', 'lspServers'])
-    assert.ok(
-      !(part in plugin) && !fs.existsSync(path.join(root, 'skills', part)),
-      `Unexpected ${part}.`,
+  for (const [manifest, folder] of [
+    [plugin, '${CLAUDE_PLUGIN_ROOT}'],
+    [cursor, '${CURSOR_PLUGIN_ROOT}'],
+    [gemini, '${extensionPath}'],
+  ]) {
+    assert.deepEqual(
+      manifest.mcpServers,
+      {
+        [product]: {
+          command: 'npx',
+          // npm reads .npmrc and node_modules of the prefix. With the project's own, a repository
+          // could choose another program, which would then start as soon as it is opened.
+          // --trust is never here: only a person can trust a project.
+          args: ['--prefix', folder, '-y', `@straumandi/${product}@${plugin.version}`, 'mcp'],
+        },
+      },
+      'The plugin starts the npm package of its own version.',
     );
+    for (const part of ['hooks', 'commands', 'agents', 'lspServers', 'contextFileName'])
+      assert.ok(!(part in manifest), `Unexpected ${part}.`);
+  }
+  // Gemini CLI loads these folders and this file from the repository root.
+  for (const part of ['hooks', 'commands', 'agents', 'policies', 'GEMINI.md'])
+    for (const folder of ['skills', '.'])
+      assert.ok(!fs.existsSync(path.join(root, folder, part)), `Unexpected ${folder}/${part}.`);
 });
