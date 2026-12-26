@@ -2,7 +2,8 @@
 
 ## 0.3.1 release candidate (26 December 2026)
 
-Checked at `1f812aa`; only this record was added afterwards. The tagged commit's own evidence is its
+Checked at `1f812aa`; only this record and a fix in the npm smoke test were added
+afterwards. The tagged commit's own evidence is its
 _Release archives (manual)_ run. This record does not approve publication.
 
 | Item                    | Result                                                                                                                                                            |
