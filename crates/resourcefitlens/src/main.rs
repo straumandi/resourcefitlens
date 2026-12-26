@@ -1,3 +1,6 @@
+// First, so that its macros apply to every module.
+#[macro_use]
+mod output;
 mod api;
 mod assets;
 mod brief;
@@ -139,7 +142,7 @@ enum Commands {
 #[tokio::main]
 async fn main() -> std::process::ExitCode {
     match run(Cli::parse()).await {
-        Ok(code) => std::process::ExitCode::from(code),
+        Ok(code) => output::exit_code(code),
         Err(e) => {
             eprintln!(
                 "\n  ResourceFitLens couldn't complete this request.\n\n  {}\n",
@@ -343,13 +346,9 @@ async fn execute(
     Ok(report.verdict.exit_code)
 }
 /// The terminal view of a CLI run's progress; stdout stays reserved for the summary.
-/// A closed stderr must not end the run: eprintln! would, before the cleanup.
 fn terminal_progress(event: runner::Event) {
-    use std::io::Write;
-    let mut err = std::io::stderr().lock();
-    let _ = match event {
-        runner::Event::Pinned(c) => writeln!(
-            err,
+    match event {
+        runner::Event::Pinned(c) => eprintln!(
             "  Docker context: {} · {} · Engine {} / API {} · {} CPUs / {} bytes · {} · cgroup {}",
             safe(&c.context),
             safe(&privacy::Redactor::from_env().redact(&c.endpoint)),
@@ -364,13 +363,12 @@ fn terminal_progress(event: runner::Event) {
             budget,
             variant,
             repetition,
-        } => writeln!(
-            err,
+        } => eprintln!(
             "  {} MiB / {} CPU · {variant} · repetition {repetition}",
             budget.memory_mi_b, budget.cpu
         ),
-        _ => Ok(()),
-    };
+        _ => {}
+    }
 }
 fn render(r: &model::Report) {
     use std::io::IsTerminal;
