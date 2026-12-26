@@ -20,13 +20,6 @@
         {
           "type": "positional",
           "value": "mcp"
-        },
-        {
-          "type": "named",
-          "name": "--root",
-          "description": "The project folder. Files outside it are never read.",
-          "format": "filepath",
-          "isRequired": true
         }
       ]
     }
