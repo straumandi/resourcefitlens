@@ -4,6 +4,8 @@ All notable changes to ResourceFitLens are recorded here. Versions follow [Seman
 
 ## Unreleased
 
+- Fixed: a command whose output was not read to the end, for example `resourcefitlens compare … --json | head`, printed an error and ended with exit code 101. It now keeps its real exit code. If the output can't be written, for example because the disk is full, it says so and ends with exit code 2.
+
 ## 0.3.2 - 2026-12-26
 
 Summary: [release notes](docs/release-notes/v0.3.2.md).
