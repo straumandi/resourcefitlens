@@ -4,6 +4,14 @@ All notable changes to ResourceFitLens are recorded here. Versions follow [Seman
 
 ## Unreleased
 
+## 0.3.2 - 2026-12-26
+
+Summary: [release notes](docs/release-notes/v0.3.2.md).
+
+- Fixed: `run` stopped halfway and left its Docker network behind if its output was closed, for example by `2>&1 | head`. It now finishes and cleans up. `cleanup --ledger` removes what an earlier version left.
+- Fixed: the local session ended with an error if its output was closed while it started, for example by a script that only reads the address.
+- The MCP server is listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.straumandi/resourcefitlens`.
+
 ## 0.3.1 - 2026-12-26
 
 Summary: [release notes](docs/release-notes/v0.3.1.md).

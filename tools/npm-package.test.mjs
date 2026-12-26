@@ -38,6 +38,22 @@ test('no npm package runs a script or brings other dependencies', () => {
   assert.deepEqual(main.bin, { [program]: 'launcher.mjs' });
 });
 
+test('the entry for the MCP Registry describes the npm package', () => {
+  const server = json('npm/server.json');
+  // The registry accepts a package only if it names the same server, and publishes for its owner.
+  assert.equal(server.name, `io.github.straumandi/${program}`);
+  assert.equal(manifests(main, '1.2.3').main.mcpName, server.name);
+  assert.ok(server.description.length <= 100, 'The registry allows 100 characters.');
+  assert.equal(server.version, undefined, 'The workflow adds the version.');
+  assert.equal(server.packages.length, 1);
+  const [entry] = server.packages;
+  assert.equal(entry.identifier, main.name);
+  assert.equal(entry.version, undefined);
+  assert.deepEqual(entry.packageArguments[0], { type: 'positional', value: 'mcp' });
+  // Only a person can trust a project.
+  assert.ok(!entry.packageArguments.some(({ name }) => name === '--trust'));
+});
+
 test('the launcher explains why it cannot start', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'launcher ü '));
   const launch = (optionalDependencies) => {

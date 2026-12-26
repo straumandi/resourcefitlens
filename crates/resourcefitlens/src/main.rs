@@ -343,9 +343,13 @@ async fn execute(
     Ok(report.verdict.exit_code)
 }
 /// The terminal view of a CLI run's progress; stdout stays reserved for the summary.
+/// A closed stderr must not end the run: eprintln! would, before the cleanup.
 fn terminal_progress(event: runner::Event) {
-    match event {
-        runner::Event::Pinned(c) => eprintln!(
+    use std::io::Write;
+    let mut err = std::io::stderr().lock();
+    let _ = match event {
+        runner::Event::Pinned(c) => writeln!(
+            err,
             "  Docker context: {} · {} · Engine {} / API {} · {} CPUs / {} bytes · {} · cgroup {}",
             safe(&c.context),
             safe(&privacy::Redactor::from_env().redact(&c.endpoint)),
@@ -360,12 +364,13 @@ fn terminal_progress(event: runner::Event) {
             budget,
             variant,
             repetition,
-        } => eprintln!(
+        } => writeln!(
+            err,
             "  {} MiB / {} CPU · {variant} · repetition {repetition}",
             budget.memory_mi_b, budget.cpu
         ),
-        _ => {}
-    }
+        _ => Ok(()),
+    };
 }
 fn render(r: &model::Report) {
     use std::io::IsTerminal;

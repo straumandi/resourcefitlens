@@ -9,6 +9,7 @@ use crate::model::{Completion, Experiment, WorkloadKind};
 use crate::runner::{self, Event, Plan};
 use anyhow::{Context, Result, ensure};
 use sha2::{Digest, Sha256};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{
     Arc, Mutex, MutexGuard,
@@ -545,7 +546,11 @@ impl Runs {
         }
         let tasks: Vec<_> = lock(&self.tasks).drain(..).collect();
         if active {
-            eprintln!("\n  Stopping: cancelling the active run and removing its owned resources…");
+            // eprintln! would stop here, before the cleanup, if nobody reads the message.
+            let _ = writeln!(
+                std::io::stderr(),
+                "\n  Stopping: cancelling the active run and removing its owned resources…"
+            );
         }
         for task in tasks {
             let _ = task.await;

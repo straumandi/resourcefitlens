@@ -13,7 +13,7 @@ use axum::{
     routing::{get, post},
 };
 use serde_json::Value;
-use std::sync::Arc;
+use std::{io::Write, sync::Arc};
 use tower_http::services::ServeDir;
 #[derive(Clone)]
 struct Session {
@@ -74,11 +74,12 @@ pub async fn serve(
             runs.banner()
         )
     };
-    if banner_on_stderr {
-        eprintln!("{banner}");
+    // Unlike println! and eprintln!, these do not end the session if nobody reads the message.
+    let _ = if banner_on_stderr {
+        writeln!(std::io::stderr(), "{banner}")
     } else {
-        println!("{banner}");
-    }
+        writeln!(std::io::stdout(), "{banner}")
+    };
     if !no_browser {
         open(&url);
     }

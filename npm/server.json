@@ -1,0 +1,34 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.straumandi/resourcefitlens",
+  "title": "ResourceFitLens",
+  "description": "Compares whether a new release still fits its memory and CPU limits. Read-only.",
+  "websiteUrl": "https://straumandi.github.io/resourcefitlens/",
+  "repository": {
+    "url": "https://github.com/straumandi/resourcefitlens",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@straumandi/resourcefitlens",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        },
+        {
+          "type": "named",
+          "name": "--root",
+          "description": "The project folder. Files outside it are never read.",
+          "format": "filepath",
+          "isRequired": true
+        }
+      ]
+    }
+  ]
+}
