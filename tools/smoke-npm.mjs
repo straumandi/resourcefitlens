@@ -148,6 +148,20 @@ async function checkLauncher(launcher, options) {
   }
 }
 
+/** The documentation promises glibc 2.34. Functions from newer versions have to be optional. */
+async function checkGlibc(project, options) {
+  const file = path.join(project, `node_modules/${main.name}-linux-x64/bin/${program}`);
+  const { stdout } = await ok('readelf', ['--version-info', '--wide', file], options);
+  const needed = [...stdout.matchAll(/Name: GLIBC_2\.(\d+)\S*\s+Flags: (\S+)/g)];
+  assert.ok(needed.length > 0, stdout);
+  const tooNew = needed.filter(([, minor, flags]) => Number(minor) > 34 && flags !== 'WEAK');
+  assert.deepEqual(
+    tooNew.map(([text]) => text),
+    [],
+    `${program} needs a newer glibc than 2.34.`,
+  );
+}
+
 /** Without the platform package, the launcher says what to do. */
 async function checkMissing(project, options) {
   const { name } = packages[0];
@@ -209,6 +223,7 @@ try {
     if (manager === 'npm') {
       const launcher = path.join(project, 'node_modules', main.name, 'launcher.mjs');
       await checkLauncher(launcher, options);
+      if (process.platform === 'linux') await checkGlibc(project, options);
       await checkMissing(project, options);
     }
     console.log(`  ✓ ${manager}: run once, install in a project, MCP server`);

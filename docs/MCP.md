@@ -4,24 +4,33 @@
 
 ## Set up
 
-Install the `resourcefitlens` program first. Then register it, from the project folder:
+Register the server, from the project folder. It needs Node 22 or newer; `npx` downloads the program at the first start:
 
 ```sh
-claude mcp add resourcefitlens -- resourcefitlens mcp      # Claude Code
-codex mcp add resourcefitlens -- resourcefitlens mcp       # Codex
+claude mcp add resourcefitlens -- npx -y @straumandi/resourcefitlens mcp    # Claude Code
+codex mcp add resourcefitlens -- npx -y @straumandi/resourcefitlens mcp     # Codex
 ```
 
 Clients that use a JSON file, such as a shared `.mcp.json` for Claude Code, take the same command:
 
 ```json
-{ "mcpServers": { "resourcefitlens": { "command": "resourcefitlens", "args": ["mcp"] } } }
+{
+  "mcpServers": {
+    "resourcefitlens": {
+      "command": "npx",
+      "args": ["-y", "@straumandi/resourcefitlens", "mcp"]
+    }
+  }
+}
 ```
+
+If `resourcefitlens` is a dev dependency of the project, `npx` starts that version. If you installed the program in another way, write `resourcefitlens` in place of `npx -y @straumandi/resourcefitlens`. If the project allows only another package manager (`devEngines`), npm refuses to run there; use `pnpm dlx @straumandi/resourcefitlens` or `yarn dlx -q @straumandi/resourcefitlens` instead.
 
 The project is the folder in which the client starts the server. To choose another one, add `--root /path/to/project`.
 
 ### Claude Code plugin
 
-The plugin registers this server and adds the [ResourceFitLens skill](https://github.com/straumandi/resourcefitlens/blob/main/skills/resourcefitlens/SKILL.md) in one step. It does not contain the program: `resourcefitlens` must be installed and on the `PATH` with which Claude Code starts.
+The plugin registers this server and adds the [ResourceFitLens skill](https://github.com/straumandi/resourcefitlens/blob/main/skills/resourcefitlens/SKILL.md) in one step. It gets the program from npm, in exactly the version of the plugin, so you only need Node 22 or newer with npm. The first start needs the internet. Files in the project, such as `.npmrc` or `node_modules`, cannot change which program starts.
 
 ```sh
 claude plugin marketplace add straumandi/resourcefitlens

@@ -2,7 +2,7 @@
 name: resourcefitlens
 description: Test whether a new release of an HTTP service still fits its memory and CPU limits. Use when a container is OOM-killed or slower after an update, before lowering a memory or CPU limit, or to compare two Docker images under the same load. Runs both images with Docker and k6 under fixed limits and returns a pass, regression or inconclusive verdict as JSON.
 license: MIT
-compatibility: Needs the resourcefitlens binary (macOS arm64 or Linux x64). Running an experiment also needs a local Docker engine.
+compatibility: Needs the resourcefitlens program (macOS arm64 or Linux x64, also on npm as @straumandi/resourcefitlens). Running an experiment also needs a local Docker engine.
 ---
 
 # Compare two releases under memory and CPU limits
@@ -15,7 +15,7 @@ ResourceFitLens runs a baseline and a candidate image under the same limits and 
 resourcefitlens --version
 ```
 
-If it is missing, tell the user and point to the install steps: https://github.com/straumandi/resourcefitlens#get-started. Verify the published checksum before you run a download. There is no npm package or crate; do not install one with a similar name.
+If it is missing, tell the user and point to the install steps: https://github.com/straumandi/resourcefitlens#get-started. With Node 22 or newer you can also write `npx -y @straumandi/resourcefitlens` in place of `resourcefitlens` in every command below; the first time, this downloads the program from npm, so ask before you do it. Only `@straumandi/resourcefitlens` is the official package; do not install one with a similar name.
 
 If your client offers the ResourceFitLens MCP server, use its `check_plan` tool in step 2 and `compare_releases` in step 4. Running the plan stays a shell command.
 

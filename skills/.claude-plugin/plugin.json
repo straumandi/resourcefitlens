@@ -1,7 +1,7 @@
 {
   "name": "resourcefitlens",
   "version": "0.3.0",
-  "description": "Tests whether a new release of a service still fits its memory and CPU limits. Adds read-only tools that check plans and read results, and a skill for the workflow. Needs the resourcefitlens program.",
+  "description": "Tests whether a new release of a service still fits its memory and CPU limits. Adds read-only tools that check plans and read results, and a skill for the workflow. Needs Node.js 22 or newer with npm.",
   "author": {
     "name": "Andreas Armanious",
     "url": "https://github.com/straumandi"
@@ -13,8 +13,16 @@
   "skills": "./",
   "mcpServers": {
     "resourcefitlens": {
-      "command": "resourcefitlens",
-      "args": ["mcp", "--root", "${CLAUDE_PROJECT_DIR}"]
+      "command": "npx",
+      "args": [
+        "--prefix",
+        "${CLAUDE_PLUGIN_ROOT}",
+        "-y",
+        "@straumandi/resourcefitlens@0.3.0",
+        "mcp",
+        "--root",
+        "${CLAUDE_PROJECT_DIR}"
+      ]
     }
   }
 }

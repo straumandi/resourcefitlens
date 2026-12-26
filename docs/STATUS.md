@@ -72,7 +72,7 @@ recommend production capacity or establish statistical significance.
 
 ## Distribution
 
-There is no npm package or crate. Tagging, publishing, Pages and visibility are owner steps;
+The program is on npm as `@straumandi/resourcefitlens`, for npm, pnpm, Yarn and Bun. There is no crate. Tagging, publishing, Pages and visibility are owner steps;
 see [release readiness](RELEASE_READINESS.md#owner-operated-sequence).
 The [implementation plan](IMPLEMENTATION_PLAN.md) is the broader roadmap; commands
 and endpoints there may be proposals. Use README/--help for current commands.

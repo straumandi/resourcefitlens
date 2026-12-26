@@ -33,7 +33,7 @@ The binary finds its assets in `../share/resourcefitlens` relative to its own re
 
 - Analysis, exports, plan validation and the inspector need **nothing else**: no Node, Rust, pnpm or Docker.
 - The experimental `run --trust` needs a running Docker engine, locally built target images and the local `grafana/k6:1.0.0` image (no automatic pulls). See RUNNER.md.
-- Linux archives are built on Ubuntu 24.04 and need its glibc (2.39) or newer.
+- Linux archives are built on Ubuntu 24.04 and need glibc 2.34 or newer. `pnpm smoke:npm` fails on Linux if the program starts to require a newer one. Functions from newer versions are optional; before glibc 2.39 Linux prints a harmless "weak version" warning about them.
 
 ### Install, verify and uninstall
 
@@ -105,13 +105,13 @@ done
 
 ## Release procedure (owner)
 
-1. Choose the version. Update `version` in `package.json`, `crates/resourcefitlens/Cargo.toml` and `skills/.claude-plugin/plugin.json` (they must match; packaging or `pnpm check` fails otherwise), run `cargo build` to refresh `Cargo.lock`, and move the `Unreleased` notes in `CHANGELOG.md` under the version.
+1. Choose the version. Update `version` in `package.json`, `crates/resourcefitlens/Cargo.toml` and `skills/.claude-plugin/plugin.json` (twice: also in `args`; they must match; packaging or `pnpm check` fails otherwise), run `cargo build` to refresh `Cargo.lock`, and move the `Unreleased` notes in `CHANGELOG.md` under the version.
 2. Merge that change through the normal PR gate.
 3. Run **Release candidate validation** on main and wait for it to pass. Pull requests start it only when release tools change, so nothing else checks the packaged inspector with real Docker.
 4. Tag the merge commit `v<version>` and push the tag.
 5. Run **Release archives (manual)** on the tag with `publish` checked. It builds and smoke-tests both archives, verifies the checksums again and then creates a **draft** release with all assets. Any failure means no draft. Leave `publish` unchecked to try the build without a draft.
 6. Review the draft (assets, checksums, notes) and run `gh attestation verify` on both archives, then publish it.
-7. Run **Publish npm packages (manual)** on `main` with `publish` checked. A version on npm can't be replaced, so publish it only after the GitHub release.
+7. Run **Publish npm packages (manual)** on `main` with `publish` checked. A version on npm can't be replaced, so publish it only after the GitHub release. Do it soon: the Claude Code plugin on `main` already asks for this version.
 
 ### Rollback
 

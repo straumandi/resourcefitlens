@@ -36,8 +36,14 @@ test('the marketplace offers the skills folder as the plugin', () => {
 test('the plugin starts only the MCP server and never grants trust', () => {
   assert.deepEqual(Object.keys(plugin.mcpServers), [product]);
   const { command, args, ...rest } = plugin.mcpServers[product];
-  assert.equal(command, product);
-  assert.equal(args[0], 'mcp');
+  assert.equal(command, 'npx');
+  assert.deepEqual(
+    args.slice(0, 5),
+    // npm reads .npmrc and node_modules of the prefix. With the project's own, a repository could
+    // choose another program, which would then start as soon as the project is opened.
+    ['--prefix', '${CLAUDE_PLUGIN_ROOT}', '-y', `@straumandi/${product}@${plugin.version}`, 'mcp'],
+    'The plugin starts the npm package of its own version.',
+  );
   assert.ok(args.includes('${CLAUDE_PROJECT_DIR}'), 'The server works on the open project.');
   assert.ok(!args.includes('--trust'), 'Only a person can trust a project.');
   assert.deepEqual(rest, {});
