@@ -17,8 +17,6 @@ resourcefitlens --version
 
 If it is missing, tell the user and point to the install steps: https://github.com/straumandi/resourcefitlens#get-started. Only `@straumandi/resourcefitlens` is the official package; do not install one with a similar name.
 
-If your client offers the ResourceFitLens MCP server, use its `check_plan` tool in step 2 and `compare_releases` in step 4. Running the plan stays a shell command.
-
 ## 2. Write a plan
 
 ```json
