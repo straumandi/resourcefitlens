@@ -1,6 +1,6 @@
 # Workloads
 
-A plan uses either the built-in workload (`"requestPath": "/work"`: one GET per iteration) or one user-supplied k6 script (`"workload": {"script": "checkout.js"}`), never both. The built-in workload stays the quickest way to try the product. [fixtures/workloads](../fixtures/workloads) contains a complete example script and plan.
+A plan uses either the built-in workload (`"requestPath": "/work"`: one GET per iteration) or one user-supplied k6 script (`"workload": {"script": "checkout.js"}`), never both. The built-in workload stays the quickest way to try the product. [fixtures/workloads](../fixtures/workloads) contains complete example scripts and plans: `checkout.js` uses GET requests, while `create-order.js` sends a JSON POST and checks the fixture's response. Preview the latter with `cargo run -- plan fixtures/workloads/create-order.plan.json`.
 
 ## The script contract
 

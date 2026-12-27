@@ -12,6 +12,17 @@ import { validateExperiment } from '../packages/contracts/generated/validators.j
 const bin = path.resolve('target/debug/resourcefitlens');
 const example = await readFile('fixtures/workloads/checkout.js', 'utf8');
 
+test('plan accepts the JSON POST example', () => {
+  const result = spawnSync(bin, ['plan', 'fixtures/workloads/create-order.plan.json'], {
+    encoding: 'utf8',
+    timeout: 120_000,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const preview = JSON.parse(result.stdout);
+  assert.equal(preview.work.workload.script, 'create-order.js');
+  assert.deepEqual(preview.work.workload.imports, ['k6', 'k6/http']);
+});
+
 async function setup() {
   const dir = await mkdtemp(path.join(tmpdir(), 'resourcefitlens-workload-'));
   await cp('fixtures/workloads', dir, { recursive: true });
