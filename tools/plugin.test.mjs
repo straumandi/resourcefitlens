@@ -15,6 +15,7 @@ const plugin = json('skills/.claude-plugin/plugin.json');
 const marketplace = json('.claude-plugin/marketplace.json');
 const cursor = json('skills/.cursor-plugin/plugin.json');
 const gemini = json('gemini-extension.json');
+const directory = json('claude-directory/.claude-plugin/plugin.json');
 
 test('the plugin has the version of the program', () => {
   const crate = read(`crates/${product}/Cargo.toml`).match(/^version = "([^"]+)"/m)?.[1];
@@ -26,6 +27,7 @@ test('the plugin has the version of the program', () => {
   assert.equal(plugin.version, json('package.json').version);
   assert.equal(cursor.version, crate, 'Update skills/.cursor-plugin/plugin.json.');
   assert.equal(gemini.version, crate, 'Update gemini-extension.json.');
+  assert.equal(directory.version, crate, 'Update claude-directory/.claude-plugin/plugin.json.');
 });
 
 test('the marketplace offers the skills folder as the plugin', () => {
@@ -49,7 +51,7 @@ test('Cursor and Gemini CLI get the same plugin', () => {
 
 test('the directories can show an icon and what the plugin does', () => {
   const icon = fs.readFileSync(path.join(root, 'skills', cursor.logo));
-  assert.equal(cursor.logo, 'assets/icon.png', 'Claude looks for the icon here.');
+  assert.equal(cursor.logo, 'assets/icon.png', 'The Cursor marketplace shows this file.');
   // The size of a PNG is in its first header.
   assert.deepEqual([icon.readUInt32BE(16), icon.readUInt32BE(20)], [512, 512]);
   assert.match(read('skills/README.md'), /What runs, and what it can see/);
@@ -81,4 +83,38 @@ test('the plugin starts only the MCP server and never grants trust', () => {
   for (const part of ['hooks', 'commands', 'agents', 'policies', 'GEMINI.md'])
     for (const folder of ['skills', '.'])
       assert.ok(!fs.existsSync(path.join(root, folder, part)), `Unexpected ${folder}/${part}.`);
+});
+
+// Anthropic's plugin directory accepts programs, also through npx, only from Verified
+// organizations. The folder claude-directory/ is the plugin without the MCP server.
+test('the plugin for the Claude directory is only the skill', () => {
+  assert.deepEqual(
+    fs
+      .readdirSync(path.join(root, 'claude-directory'), { recursive: true, withFileTypes: true })
+      .filter((entry) => !entry.isDirectory())
+      .map((entry) => path.relative(root, path.join(entry.parentPath, entry.name)))
+      .sort(),
+    [
+      'claude-directory/.claude-plugin/icon.png',
+      'claude-directory/.claude-plugin/plugin.json',
+      'claude-directory/README.md',
+      `claude-directory/skills/${product}/SKILL.md`,
+    ],
+  );
+  const { mcpServers: _server, skills: _skills, description: _description, ...shared } = plugin;
+  const { icon, description, ...rest } = directory;
+  assert.deepEqual(rest, shared);
+  assert.equal(icon, './.claude-plugin/icon.png');
+  assert.match(description, /which you install yourself/);
+  assert.deepEqual(
+    fs.readFileSync(path.join(root, 'claude-directory', icon)),
+    fs.readFileSync(path.join(root, 'skills/assets/icon.png')),
+  );
+  // The same skill, without the sentence that offers npx.
+  const skill = read(`skills/${product}/SKILL.md`);
+  const withoutNpx = skill.replace(/ With Node 22 or newer you can also write `npx .*?do it\./, '');
+  assert.notEqual(withoutNpx, skill);
+  assert.equal(read(`claude-directory/skills/${product}/SKILL.md`), withoutNpx);
+  for (const file of ['README.md', `skills/${product}/SKILL.md`])
+    assert.doesNotMatch(read(`claude-directory/${file}`), /\bnpx\b|npm install|!`/);
 });
