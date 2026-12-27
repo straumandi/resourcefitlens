@@ -111,7 +111,7 @@ Evidence bundles record `plannedRepetitions` and `completion` (`complete`, `canc
 
 **In other editors and agents.** Install the server for [Cursor](https://cursor.com/install-mcp?name=resourcefitlens&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBzdHJhdW1hbmRpL3Jlc291cmNlZml0bGVucyIsIm1jcCJdfQ%3D%3D) or [VS Code](https://vscode.dev/redirect/mcp/install?name=resourcefitlens&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40straumandi%2Fresourcefitlens%22%2C%22mcp%22%5D%7D) with one click, or as a Gemini CLI extension with `gemini extensions install https://github.com/straumandi/resourcefitlens`. It is also in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.straumandi/resourcefitlens`. The server works on the folder that is open in the editor.
 
-[![resourcefitlens on Glama](https://glama.ai/mcp/servers/straumandi/resourcefitlens/badges/score.svg)](https://glama.ai/mcp/servers/straumandi/resourcefitlens) On [Glama](https://glama.ai/mcp/servers/straumandi/resourcefitlens) you can read the server's tools and its rating before you install it.
+[![resourcefitlens on Glama](https://glama.ai/mcp/servers/straumandi/resourcefitlens/badges/score.svg)](https://glama.ai/mcp/servers/straumandi/resourcefitlens) The server is also listed on [Glama](https://glama.ai/mcp/servers/straumandi/resourcefitlens).
 
 **As MCP tools** (since 0.1.1). `resourcefitlens mcp` lets an agent check a plan while it writes one and read the evidence of a finished run. It never contacts Docker and cannot run a plan. Register it from the project folder:
 
