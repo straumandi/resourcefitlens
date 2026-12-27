@@ -102,8 +102,22 @@ test('the plugin for the Claude directory is only the skill', () => {
     ],
   );
   const { mcpServers: _server, skills: _skills, description: _description, ...shared } = plugin;
-  const { icon, description, ...rest } = directory;
+  const {
+    icon,
+    description,
+    displayName,
+    documentationUrl,
+    supportUrl,
+    privacyPolicyUrl,
+    ...rest
+  } = directory;
   assert.deepEqual(rest, shared);
+  assert.equal(displayName.toLowerCase(), product);
+  assert.equal(supportUrl, `${plugin.repository}/issues`);
+  for (const url of [documentationUrl, privacyPolicyUrl]) {
+    const file = url.replace(`${plugin.repository}/blob/main/`, '');
+    assert.ok(fs.existsSync(path.join(root, file)), url);
+  }
   assert.equal(icon, './.claude-plugin/icon.png');
   assert.match(description, /which you install yourself/);
   assert.deepEqual(

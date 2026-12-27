@@ -1,5 +1,6 @@
 {
   "name": "resourcefitlens",
+  "displayName": "ResourceFitLens",
   "version": "0.3.3",
   "description": "Tests whether a new release of an HTTP service still fits its memory and CPU limits. A skill that teaches Claude to plan the test, run it with your agreement and read the result. Uses the free ResourceFitLens program, which you install yourself.",
   "author": {
@@ -10,5 +11,8 @@
   "repository": "https://github.com/straumandi/resourcefitlens",
   "license": "MIT",
   "keywords": ["docker", "k6", "memory", "performance", "containers"],
+  "documentationUrl": "https://github.com/straumandi/resourcefitlens/blob/main/claude-directory/README.md",
+  "supportUrl": "https://github.com/straumandi/resourcefitlens/issues",
+  "privacyPolicyUrl": "https://github.com/straumandi/resourcefitlens/blob/main/PRIVACY.md",
   "icon": "./.claude-plugin/icon.png"
 }

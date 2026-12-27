@@ -10,7 +10,13 @@ The skill uses the ResourceFitLens program, which is not part of this plugin. Fo
 
 ## Use it
 
-Ask, for example: "Does checkout 1.9 still fit in 128 MiB?" Running a test needs a local Docker engine. Comparing saved results does not.
+Running a test needs a local Docker engine. Checking a plan and reading saved results do not. Ask, for example:
+
+- "Does checkout 1.9 still fit in 128 MiB?"
+- "Write a plan that compares these two images at 128 and 512 MiB, and check it."
+- "Read experiment.json and tell me which limits the new release breaks."
+
+If something does not work, see [help](https://github.com/straumandi/resourcefitlens/blob/main/SUPPORT.md).
 
 ## What runs, and what it can see
 
@@ -25,4 +31,4 @@ Checking a plan and comparing saved results only read files. Running a plan star
 
 If you want Claude to have these answers as tools, the program also contains a local MCP server: see the [guide to the tools](https://github.com/straumandi/resourcefitlens/blob/main/docs/MCP.md).
 
-[Source code, MIT license](https://github.com/straumandi/resourcefitlens) · [Report a problem](https://github.com/straumandi/resourcefitlens/issues) · [Report a vulnerability](https://github.com/straumandi/resourcefitlens/blob/main/SECURITY.md)
+[Privacy policy](https://github.com/straumandi/resourcefitlens/blob/main/PRIVACY.md) · [Source code, MIT license](https://github.com/straumandi/resourcefitlens) · [Report a problem](https://github.com/straumandi/resourcefitlens/issues) · [Report a vulnerability](https://github.com/straumandi/resourcefitlens/blob/main/SECURITY.md)
