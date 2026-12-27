@@ -124,11 +124,13 @@ test('the plugin for the Claude directory is only the skill', () => {
     fs.readFileSync(path.join(root, 'claude-directory', icon)),
     fs.readFileSync(path.join(root, 'skills/assets/icon.png')),
   );
-  // The same skill, without the sentence that offers npx.
-  const skill = read(`skills/${product}/SKILL.md`);
-  const withoutNpx = skill.replace(/ With Node 22 or newer you can also write `npx .*?do it\./, '');
-  assert.notEqual(withoutNpx, skill);
-  assert.equal(read(`claude-directory/skills/${product}/SKILL.md`), withoutNpx);
+  // The same skill, without npx and without the MCP server: the directory refuses text about a
+  // server that the plugin does not declare.
+  const skill = read(`skills/${product}/SKILL.md`)
+    .replace(/ With Node 22 or newer you can also write `npx .*?do it\./, '')
+    .replace(/If your client offers the .*? MCP server.*\n\n/, '')
+    .replace(' The MCP tool is `check_imports`.', '');
+  assert.equal(read(`claude-directory/skills/${product}/SKILL.md`), skill);
   for (const file of ['README.md', `skills/${product}/SKILL.md`])
-    assert.doesNotMatch(read(`claude-directory/${file}`), /\bnpx\b|npm install|!`/);
+    assert.doesNotMatch(read(`claude-directory/${file}`), /\bnpx\b|npm install|\bMCP\b|!`/);
 });
