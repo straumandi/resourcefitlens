@@ -328,6 +328,23 @@
   gap: 20px;
   margin-top: 48px;
 }
+/* Stands in index.html, below the page that React draws. */
+.s-listed {
+  min-height: 0;
+  padding-bottom: 32px;
+}
+.s-listed a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--s-muted);
+  font-size: var(--text-sm);
+}
+.s-listed a:hover {
+  color: var(--s-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
 
 @media (max-width: 900px) {
   .s-hero {

@@ -113,6 +113,8 @@ Evidence bundles record `plannedRepetitions` and `completion` (`complete`, `canc
 
 [![resourcefitlens on Glama](https://glama.ai/mcp/servers/straumandi/resourcefitlens/badges/score.svg)](https://glama.ai/mcp/servers/straumandi/resourcefitlens) The server is also listed on [Glama](https://glama.ai/mcp/servers/straumandi/resourcefitlens).
 
+[![ResourceFitLens MCP server](https://mcprush.com/badge/resourcefitlens-mcp/card.svg)](https://mcprush.com/to/resourcefitlens-mcp?ref=badge)
+
 **As MCP tools** (since 0.1.1). `resourcefitlens mcp` lets an agent check a plan while it writes one and read the evidence of a finished run. It never contacts Docker and cannot run a plan. Register it from the project folder:
 
 ```sh
