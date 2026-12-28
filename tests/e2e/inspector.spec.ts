@@ -304,6 +304,20 @@ test('site keeps one heading outline and the text floor', async ({ page }) => {
   expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
 });
 
+test('site links to its Serverdex page in the HTML, without JavaScript', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('http://127.0.0.1:5174/resourcefitlens/');
+  const link = page.getByRole('link', { name: 'ResourceFitLens on Serverdex' });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute(
+    'href',
+    'https://serverdex.io/server/io-github-straumandi-resourcefitlens',
+  );
+  await expect(link).not.toHaveAttribute('rel', /nofollow/);
+  await context.close();
+});
+
 test('creator attribution is accessible on app and site with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const url of ['http://127.0.0.1:5173/', 'http://127.0.0.1:5174/resourcefitlens/']) {
