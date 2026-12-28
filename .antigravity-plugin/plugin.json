@@ -1,0 +1,21 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "resourcefitlens",
+  "displayName": "ResourceFitLens",
+  "version": "0.3.3",
+  "description": "Tests whether a new release of a service still fits its memory and CPU limits. Adds read-only tools that check plans and read results, and a skill for the workflow. Needs Node.js 22 or newer with npm.",
+  "logo": "skills/assets/icon.png",
+  "suggestedPrompts": [
+    "Check my ResourceFitLens plan before I run it.",
+    "Did the new release break a memory or CPU limit in my saved experiment?",
+    "Help me write a plan that compares two Docker images under the same limits."
+  ],
+  "author": {
+    "name": "Andreas Armanious",
+    "url": "https://github.com/straumandi"
+  },
+  "homepage": "https://straumandi.github.io/resourcefitlens/",
+  "repository": "https://github.com/straumandi/resourcefitlens",
+  "license": "MIT",
+  "keywords": ["docker", "k6", "memory", "performance", "containers"]
+}

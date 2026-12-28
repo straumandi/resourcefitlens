@@ -4,6 +4,9 @@ All notable changes to ResourceFitLens are recorded here. Versions follow [Seman
 
 ## Unreleased
 
+- Fixed: clients that speak MCP 2026-07-28, for example Google Antigravity, start the MCP server in another folder, and it did not find the project. Without `--root` it now asks these clients too which folder is open.
+- New: a plugin for Google Antigravity with the MCP server and the skill. See [the MCP guide](docs/MCP.md#set-up).
+
 ## 0.3.3 - 2026-12-27
 
 Summary: [release notes](docs/release-notes/v0.3.3.md).
